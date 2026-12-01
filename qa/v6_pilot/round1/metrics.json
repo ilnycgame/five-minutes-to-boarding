@@ -1,0 +1,224 @@
+{
+ "source_1024/pax_businesswoman_angry.png": {
+  "size": [
+   1024,
+   1536
+  ],
+  "bbox_alpha_gt0": [
+   0,
+   36,
+   998,
+   1506
+  ],
+  "bbox_alpha_gt128": [
+   162,
+   66,
+   916,
+   1504
+  ],
+  "touch_edge_gt0": true,
+  "components": 1046,
+  "stray_components": 1045,
+  "stray_pixels": 3620,
+  "semi_alpha_px": 690448,
+  "haze_px_alpha1_30": 19996,
+  "edge_light_ratio": 0.0331,
+  "baseline_y": 1504,
+  "centroid": [
+   526.4,
+   800.7
+  ],
+  "fill_height_ratio": 0.936
+ },
+ "source_1024/pax_businesswoman_happy.png": {
+  "size": [
+   1024,
+   1536
+  ],
+  "bbox_alpha_gt0": [
+   155,
+   55,
+   914,
+   1504
+  ],
+  "bbox_alpha_gt128": [
+   163,
+   70,
+   911,
+   1502
+  ],
+  "touch_edge_gt0": false,
+  "components": 653,
+  "stray_components": 652,
+  "stray_pixels": 1290,
+  "semi_alpha_px": 667776,
+  "haze_px_alpha1_30": 15170,
+  "edge_light_ratio": 0.0,
+  "baseline_y": 1502,
+  "centroid": [
+   523.9,
+   803.0
+  ],
+  "fill_height_ratio": 0.932
+ },
+ "source_1024/pax_businesswoman_worried.png": {
+  "size": [
+   1024,
+   1536
+  ],
+  "bbox_alpha_gt0": [
+   25,
+   42,
+   970,
+   1504
+  ],
+  "bbox_alpha_gt128": [
+   168,
+   73,
+   913,
+   1501
+  ],
+  "touch_edge_gt0": false,
+  "components": 349,
+  "stray_components": 348,
+  "stray_pixels": 511,
+  "semi_alpha_px": 674210,
+  "haze_px_alpha1_30": 16319,
+  "edge_light_ratio": 0.0,
+  "baseline_y": 1501,
+  "centroid": [
+   525.8,
+   805.0
+  ],
+  "fill_height_ratio": 0.93
+ },
+ "source_1024/staff_male_computer.png": {
+  "size": [
+   1024,
+   1536
+  ],
+  "bbox_alpha_gt0": [
+   0,
+   63,
+   960,
+   1496
+  ],
+  "bbox_alpha_gt128": [
+   147,
+   79,
+   908,
+   1470
+  ],
+  "touch_edge_gt0": true,
+  "components": 677,
+  "stray_components": 676,
+  "stray_pixels": 2000,
+  "semi_alpha_px": 746132,
+  "haze_px_alpha1_30": 13724,
+  "edge_light_ratio": 0.0,
+  "baseline_y": 1470,
+  "centroid": [
+   509.8,
+   860.5
+  ],
+  "fill_height_ratio": 0.906
+ },
+ "v5/pax_businesswoman.png": {
+  "size": [
+   227,
+   345
+  ],
+  "bbox_alpha_gt0": [
+   0,
+   0,
+   227,
+   345
+  ],
+  "bbox_alpha_gt128": [
+   0,
+   0,
+   227,
+   345
+  ],
+  "touch_edge_gt0": true,
+  "components": 1,
+  "stray_components": 0,
+  "stray_pixels": 0,
+  "semi_alpha_px": 1414,
+  "haze_px_alpha1_30": 0,
+  "edge_light_ratio": 0.0,
+  "baseline_y": 345,
+  "centroid": [
+   123.0,
+   178.4
+  ],
+  "fill_height_ratio": 1.0
+ },
+ "v5/staff_male_welcome.png": {
+  "size": [
+   200,
+   348
+  ],
+  "bbox_alpha_gt0": [
+   0,
+   0,
+   200,
+   348
+  ],
+  "bbox_alpha_gt128": [
+   0,
+   0,
+   200,
+   348
+  ],
+  "touch_edge_gt0": true,
+  "components": 1,
+  "stray_components": 0,
+  "stray_pixels": 0,
+  "semi_alpha_px": 1254,
+  "haze_px_alpha1_30": 0,
+  "edge_light_ratio": 0.0,
+  "baseline_y": 348,
+  "centroid": [
+   80.1,
+   159.2
+  ],
+  "fill_height_ratio": 1.0
+ },
+ "v5/staff_female_computer.png": {
+  "size": [
+   235,
+   339
+  ],
+  "bbox_alpha_gt0": [
+   0,
+   0,
+   235,
+   339
+  ],
+  "bbox_alpha_gt128": [
+   0,
+   0,
+   235,
+   339
+  ],
+  "touch_edge_gt0": true,
+  "components": 1,
+  "stray_components": 0,
+  "stray_pixels": 0,
+  "semi_alpha_px": 1328,
+  "haze_px_alpha1_30": 0,
+  "edge_light_ratio": 0.0042,
+  "baseline_y": 339,
+  "centroid": [
+   112.9,
+   189.8
+  ],
+  "fill_height_ratio": 1.0
+ },
+ "lower_body_IoU": {
+  "angry_vs_happy": 0.976,
+  "angry_vs_worried": 0.982,
+  "happy_vs_worried": 0.984
+ }
+}

@@ -1,0 +1,30 @@
+--- /home/claude/fmb/src/art/Sprites.tsx	2026-11-30 17:09:28.136148116 +0800
++++ src/art/Sprites.tsx	2026-12-01 10:04:28.052128572 +0800
+@@ -31,12 +31,12 @@
+ };
+ const POSE_ART: Record<'f' | 'm', Record<StaffPose, ArtKey>> = {
+   f: { welcome: 'v5_staff_female_welcome', scan: 'v5_staff_female_scan', computer: 'v5_staff_female_computer', guide: 'v5_staff_female_guide' },
+-  m: { welcome: 'v5_staff_male_welcome', scan: 'v5_staff_male_check', computer: 'v5_staff_male_check', guide: 'v5_staff_male_welcome' },
++  m: { welcome: 'v5_staff_male_welcome', scan: 'v5_staff_male_check', computer: 'v6_staff_male_computer', guide: 'v5_staff_male_welcome' },
+ };
+ export const staffKey = (g: 'f' | 'm' | undefined, pose: StaffPose = 'welcome'): ArtKey => POSE_ART[g === 'm' ? 'm' : 'f'][pose];
+ export function StaffImg({ g, mood, pose, className, style }: { g: 'f' | 'm' | undefined; mood?: StaffMood; pose?: StaffPose; className?: string; style?: React.CSSProperties }) {
+   const mk = mood ? MOOD_MARK[mood] : null;
+-  const art = staffKey(g, pose || (mood ? MOOD_POSE[mood] : 'welcome'));
++  const art = staffKey(g, (typeof location!=='undefined' && location.search.includes('v6pose=computer')) ? 'computer' : (pose || (mood ? MOOD_POSE[mood] : 'welcome')));
+   return (<div className={`staffimg ${mood ? 'act-' + mood : ''} ${className || ''}`} style={style}>
+     <Img k={art} key={art} className="staff-pose" />
+     {mk && <Img k={mk} key={mood} className={`staff-mark m-${mood}`} />}
+--- /home/claude/fmb/src/art.ts	2026-11-30 16:42:09.345291360 +0800
++++ src/art.ts	2026-12-01 10:04:28.051990682 +0800
+@@ -58,5 +58,9 @@
+ import v5_staff_female_welcome from './assets/v5/staff_female_welcome.png';
+ import v5_staff_male_check from './assets/v5/staff_male_check.png';
+ import v5_staff_male_welcome from './assets/v5/staff_male_welcome.png';
+-export const ART = { bg_gate, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_gateChange, ev_late, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome };
++import v6_bw_happy from './assets/v6/pax_businesswoman_happy.png';
++import v6_bw_worried from './assets/v6/pax_businesswoman_worried.png';
++import v6_bw_angry from './assets/v6/pax_businesswoman_angry.png';
++import v6_staff_male_computer from './assets/v6/staff_male_computer.png';
++export const ART = { v6_bw_happy, v6_bw_worried, v6_bw_angry, v6_staff_male_computer, bg_gate, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_gateChange, ev_late, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome };
+ export type ArtKey = keyof typeof ART;

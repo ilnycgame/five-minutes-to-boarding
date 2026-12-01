@@ -1,0 +1,65 @@
+{
+  "status": "pilot_for_review_not_final",
+  "items": [
+    {
+      "file": "pax_businesswoman_happy.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "alpha_channel": true,
+      "bbox_alpha_gt_128": [
+        163,
+        70,
+        910,
+        1501
+      ],
+      "touches_canvas_edge": false
+    },
+    {
+      "file": "pax_businesswoman_worried.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "alpha_channel": true,
+      "bbox_alpha_gt_128": [
+        168,
+        73,
+        912,
+        1500
+      ],
+      "touches_canvas_edge": false
+    },
+    {
+      "file": "pax_businesswoman_angry.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "alpha_channel": true,
+      "bbox_alpha_gt_128": [
+        162,
+        66,
+        915,
+        1503
+      ],
+      "touches_canvas_edge": false
+    },
+    {
+      "file": "staff_male_computer.png",
+      "size": [
+        1024,
+        1536
+      ],
+      "alpha_channel": true,
+      "bbox_alpha_gt_128": [
+        147,
+        79,
+        907,
+        1469
+      ],
+      "touches_canvas_edge": false
+    }
+  ]
+}
