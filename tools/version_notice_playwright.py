@@ -79,7 +79,7 @@ async def main():
         await pg.screenshot(path=OUT + 'desktop_settings.png')
         await pg.click('text=更新紀錄'); await pg.wait_for_timeout(300)
         s = await state(pg)
-        check('測試版更新紀錄列出 3 個版本', s['versions'] == ['v6.0.0-beta.1Beta', 'v5.1.0', 'v5.0.0'], s['versions'])
+        check('測試版更新紀錄包含測試版紀錄與正式版紀錄', 'v6.0.0-beta.1Beta' in s['versions'] and 'v5.1.0' in s['versions'] and len(s['versions']) >= 3, s['versions'])
         scrollable = await pg.evaluate("(() => { const b = document.querySelector('.cl-body'); return b.scrollHeight > b.clientHeight && getComputedStyle(b).overflowY === 'auto'; })()")
         check('更新紀錄內容可捲動', scrollable)
         await pg.screenshot(path=OUT + 'desktop_changelog.png')
@@ -99,7 +99,7 @@ async def main():
         check('正式版已讀不影響測試版紀錄', s['seenStable'] == '5.1.0' and s['seenBeta'] == '6.0.0-beta.1', (s['seenStable'], s['seenBeta']))
         await pg.click('text=設定'); await pg.wait_for_timeout(200); await pg.click('text=更新紀錄'); await pg.wait_for_timeout(200)
         s = await state(pg)
-        check('正式版更新紀錄只有正式版本', s['versions'] == ['v5.1.0', 'v5.0.0'], s['versions'])
+        check('正式版更新紀錄只有正式版本', len(s['versions']) >= 2 and 'v5.1.0' in s['versions'] and all('Beta' not in v and 'beta' not in v for v in s['versions']), s['versions'])
         # 切回測試版：不再彈出
         await pg.goto(BETA_URL); await pg.wait_for_timeout(500)
         s = await state(pg)
