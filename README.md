@@ -4,8 +4,8 @@ A browser-based airport ground staff simulation game.
 
 機場登機門地勤模擬網頁小遊戲。韓系可愛插畫風，16:9 橫向畫面，可在電腦與手機瀏覽器遊玩。
 
-這個壓縮檔是**目前線上預覽版本的完整原始碼與素材**（V5.1（小規模修正），匯出時間 2026-12-01），未經重寫或簡化。
-`dist/index.html` 與目前發布的預覽版本為同一個檔案（MD5 `b2b57c1c4bf58c2d6cc073c2bac0b330`）。修改內容見第 6～10 節變更紀錄（V5 見第 10 節）。
+**目前正式版：v6.0.0**（2026-12-01 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
+版本號、更新紀錄與發布紀錄見第 13、14 節；各階段修改內容見第 6～12 節。
 
 ---
 
@@ -88,6 +88,7 @@ A browser-based airport ground staff simulation game.
 | 表情切換 | `npx esbuild tools/v6_expressions.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 版本與公告 | `npx esbuild tools/version_notice.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 版本公告情境（瀏覽器） | `python3 tools/version_notice_playwright.py <測試版 dist> <正式版 dist> <截圖資料夾>` |
+| 正式版發布檢查（瀏覽器） | `python3 tools/release_check_playwright.py <docs/index.html> <版本號> <截圖資料夾>` |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
@@ -546,7 +547,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 
 測試（V5.1 建置）：TypeScript 0 錯誤、建置成功；事件規則 69／69、品質檢查 29／29、邏輯回歸 10／10、換登機門告示牌 2／2；電腦與 3 種手機尺寸完整流程截圖，皆無錯誤。未執行：實機、Firefox、Safari 桌面版。
 
-## 12. V6 美術試作（開發分支 `feature/v6-art-pilot`，Draft PR #2，尚未合併）
+## 12. V6 美術試作（PR #2，2026-12-01 合併到 `main`，合併提交 `01e830b`）
 
 | 素材 | 檔案 | 驗收 |
 |---|---|---|
@@ -565,7 +566,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 - **整合方式：** 表情圖只取臉部區域，貼回 V5.1 原始 PNG（`tools/v6_compose_face.py`），臉部以外與原檔逐像素相同。
 - **測試：** 型別 0 錯誤、建置成功、事件規則 68／68、表情切換 8／8、QA 檢查清單 29／29、邏輯回歸 10／10、登機門標示 2／2。尚未測試：實機、Firefox、Safari。
 
-## 13. 版本號與更新公告（Issue #3，開發分支 `feature/version-changelog`）
+## 13. 版本號與更新公告（Issue #3，PR #4）
 
 ### 版本號
 - **唯一來源：** `src/version.ts` 的 `APP_VERSION`、`RELEASE_DATE`。畫面不另外寫死版本號。
@@ -611,3 +612,16 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 
 ### 其他變更
 - 設定頁項目增加，桌面版設定頁改為可以捲動（手機版原本就可以），「重置遊戲進度」可以正常捲到並點擊。
+
+## 14. 發布紀錄
+
+### v6.0.0（2026-12-01，正式版）
+- **內容：** PR #2（V6 美術試作：商務女擔心／生氣表情、男地勤操作電腦）＋ PR #4（版本號與更新公告）。
+- **授權：** 使用者於 2026-12-01 同意發布（記錄於 PR #2、PR #4 留言）；不包含 Issue #5（Final Call）。
+- **流程：**
+  1. PR #2 重新測試後合併到 `main`（`01e830b`）。
+  2. PR #4 的基準改為 `main`，重新測試。
+  3. 版本號改為 `6.0.0`，新增正式版更新紀錄。
+  4. 重新建置 `docs/index.html`，合併 PR #4 部署到 GitHub Pages。
+- **正式版公告：** 老玩家第一次開啟 v6.0.0 時會看到 6.0.0 的更新重點；`6.0.0-beta.1` 紀錄只在測試版顯示。
+- 合併、部署提交編號與正式網站檢查結果記錄在 PR #4 留言。

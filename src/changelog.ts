@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.0.0', date: '2026-12-01', channel: 'stable',
+    items: [
+      '商務女性旅客新增擔心與生氣表情。',
+      '男地勤新增操作電腦動作，處理突發事件時會切換。',
+      '旅客遇到尚未解決的問題或在候機區等候時，會露出擔心的表情。',
+      '新增版本號與更新紀錄，可在「設定 → 更新紀錄」查看。',
+    ],
+  },
+  {
     version: '6.0.0-beta.1', date: '2026-12-01', channel: 'beta',
     items: [
       '商務女性旅客新增擔心與生氣表情。',

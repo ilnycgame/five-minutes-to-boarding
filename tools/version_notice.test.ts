@@ -12,7 +12,8 @@ ok('版本號格式為 semver（可含 -beta.N）', /^\d+\.\d+\.\d+(-beta\.\d+)?
 ok('顯示文字為 v + 版本號', VERSION_TEXT === `v${APP_VERSION}`);
 ok('版本規則只允許 x.y.z 或 x.y.z-beta.N（所有歷史紀錄）', CHANGELOG.every((e) => /^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(e.version)));
 ok('帶 -beta 為測試版、否則為正式版', channelOf('6.0.0-beta.1') === 'beta' && channelOf('5.1.0') === 'stable' && channelOf('6.0.0') === 'stable');
-ok('本分支目前為測試版', CHANNEL === 'beta');
+ok('版本通道與版本號一致', CHANNEL === channelOf(APP_VERSION), CHANNEL);
+ok('6.0.0 正式版紀錄存在且為正式版', currentEntry('6.0.0')?.channel === 'stable');
 
 // --- 更新紀錄 ---
 ok('目前版本有對應的更新紀錄', !!currentEntry(), APP_VERSION);
@@ -23,7 +24,8 @@ ok('每筆紀錄的 channel 與版本號一致', CHANGELOG.every((e) => e.channe
 ok('正式版只看到正式版紀錄', visibleChangelog('stable').every((e) => e.channel === 'stable') && visibleChangelog('stable').length === CHANGELOG.filter((e) => e.channel === 'stable').length);
 ok('測試版看到全部紀錄', visibleChangelog('beta').length === CHANGELOG.length);
 const v6Words = ['生氣表情', '擔心與生氣', '男地勤新增', '版本資訊與更新紀錄'];
-ok('正式版紀錄不含尚未上線的 V6 內容', visibleChangelog('stable').every((e) => e.items.every((t) => !v6Words.some((w) => t.includes(w)))));
+ok('V5 正式版紀錄不含 V6 內容', visibleChangelog('stable').filter((e) => e.version.startsWith('5.')).every((e) => e.items.every((t) => !v6Words.some((w) => t.includes(w)))));
+ok('正式版看不到測試版號', visibleChangelog('stable').every((e) => !e.version.includes('beta')));
 ok('正式版 5.1.0 的公告是 V5.1 內容', currentEntry('5.1.0')?.channel === 'stable' && currentEntry('5.1.0')!.items.some((t) => t.includes('登機門告示牌')));
 
 // --- 公告顯示策略 ---
