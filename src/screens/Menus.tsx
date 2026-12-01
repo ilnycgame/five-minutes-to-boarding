@@ -5,6 +5,8 @@ import { ACHIEVEMENTS, RANK_REWARDS, makeComment } from '../progress';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
+import { VERSION_TEXT, CHANNEL, CHANNEL_LABEL, RELEASE_DATE, COMMIT } from '../version';
+import { visibleChangelog, type ChangelogEntry } from '../changelog';
 
 function Coin({ size = 24 }: { size?: number }) { return <Img k="p_coin" style={{ height: size, verticalAlign: 'middle' }} />; }
 function StarImg({ on, size = 60 }: { on: boolean; size?: number }) { return <Img k="p_star" className={on ? '' : 'star-off'} style={{ height: size }} />; }
@@ -15,6 +17,36 @@ function TopBar({ save, onBack, title }: { save: Save; onBack: () => void; title
       <button className="back2" onClick={() => { audio.play('click'); onBack(); }}><Glyph name="back" size={22} />返回</button>
       <div className="sheet-tag big">{title}</div>
       <div className="wallet2"><Coin /> {save.coins}</div>
+    </div>
+  );
+}
+
+
+// ================= 版本號與更新紀錄 =================
+function VersionTag({ version, beta }: { version: string; beta: boolean }) {
+  return <span className={`ver-tag ${beta ? 'beta' : ''}`}>v{version}{beta && <i>Beta</i>}</span>;
+}
+
+/** 更新公告（mode="notice"，只顯示目前版本）或完整更新紀錄（mode="log"）。內容可捲動。 */
+export function ChangelogDialog({ mode, entries, onClose }: { mode: 'notice' | 'log'; entries: ChangelogEntry[]; onClose: () => void }) {
+  return (
+    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="cl-card" role="dialog" aria-modal="true" aria-label={mode === 'notice' ? '更新公告' : '更新紀錄'}>
+        <div className="cl-head">
+          <div className="ev2-title">{mode === 'notice' ? '更新公告' : '更新紀錄'}</div>
+          {mode === 'notice' && <small>{CHANNEL_LABEL[CHANNEL]}</small>}
+        </div>
+        <div className="cl-body">
+          {entries.map((e) => (
+            <section key={e.version} className="cl-entry">
+              <div className="cl-meta"><VersionTag version={e.version} beta={e.channel === 'beta'} /><span>{e.date}</span></div>
+              <ul>{e.items.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </section>
+          ))}
+          {mode === 'notice' && <p className="cl-foot">之後可以在「設定 → 更新紀錄」再次查看。</p>}
+        </div>
+        <button className="ubtn u-blue wide cl-close" onClick={() => { audio.play('click'); onClose(); }}>{mode === 'notice' ? '知道了' : '關閉'}</button>
+      </div>
     </div>
   );
 }
@@ -64,6 +96,7 @@ export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
         <span className="pill">{RANKS[r].name}</span>
         <span className="pill"><Coin size={22} /> {save.coins}</span>
         <span className="pill">已執勤 {save.flights} 班</span>
+        <span className={`pill ver-pill ${CHANNEL}`} title={COMMIT ? `建置 ${COMMIT}` : undefined}>{VERSION_TEXT}{CHANNEL === 'beta' && <b>{CHANNEL_LABEL.beta}</b>}</span>
       </div>
     </div>
   );
@@ -281,6 +314,7 @@ export function Records({ save, onBack }: { save: Save; onBack: () => void }) {
 // ================= 設定 =================
 export function Settings({ save, setSave, onBack, onReset }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onReset: () => void }) {
   const [confirm, setConfirm] = useState(false);
+  const [log, setLog] = useState(false);
   const tog = (k: keyof Save['settings']) => { audio.play('click'); setSave({ ...save, settings: { ...save.settings, [k]: !save.settings[k] } }); };
   const rows: [keyof Save['settings'], string, string][] = [
     ['sfx', '音效', '掃描聲、提示音、廣播鈴聲'], ['ambient', '機場環境音', '航廈背景環境聲'], ['hints', '設備提示', '已購買櫃檯設備時顯示核對提示'],
@@ -299,9 +333,18 @@ export function Settings({ save, setSave, onBack, onReset }: { save: Save; setSa
           <div><b>重新顯示新手教學</b><small>下一班開始時再看一次前輩的說明</small></div>
           <span className="muted">{save.tutorialSeen ? '重新啟用' : '已啟用'}</span>
         </div>
+        <div className="card set-row ver-row">
+          <div><b>版本資訊</b><small>{RELEASE_DATE} 發布{COMMIT ? `・建置 ${COMMIT}` : ''}</small></div>
+          <span className={`ver-pill ${CHANNEL}`}>{VERSION_TEXT}<b>{CHANNEL_LABEL[CHANNEL]}</b></span>
+        </div>
+        <div className="card set-row" onClick={() => { audio.play('click'); setLog(true); }}>
+          <div><b>更新紀錄</b><small>查看最近幾個版本的更新內容</small></div>
+          <span className="muted">查看</span>
+        </div>
         <div className="card set-row danger" onClick={() => setConfirm(true)}><div><b>重置遊戲進度</b><small>清除遊戲幣、升級與紀錄（無法復原）</small></div></div>
         <p className="muted small center">進度只儲存在這台裝置的瀏覽器中，不需要登入。</p>
       </div>
+      {log && <ChangelogDialog mode="log" entries={visibleChangelog()} onClose={() => setLog(false)} />}
       {confirm && (
         <div className="overlay"><div className="pause2">
           <Img k={staffKey(save.staff)} style={{ height: 110 }} />

@@ -943,3 +943,32 @@ img { -webkit-user-drag: none; user-select: none; }
 /* 背景告示牌的登機門號碼覆蓋層（換登機門事件） */
 .gate-patch { position: absolute; z-index: 2; display: flex; align-items: center; justify-content: flex-start; padding-left: 4px; background: linear-gradient(#5E62A1, #545A92); color: #F9E370; font-weight: 900; font-size: 50px; line-height: 1; letter-spacing: 1px; border-radius: 4px; font-family: "Noto Sans TC", "Huninn", sans-serif; text-shadow: 0 1px 0 rgba(0,0,0,.15); animation: gateflip .6s ease; transform-origin: 50% 50%; pointer-events: none; }
 @keyframes gateflip { 0% { transform: rotateX(90deg); } 60% { transform: rotateX(-12deg); } 100% { transform: rotateX(0); } }
+
+/* ===== 版本號與更新紀錄 ===== */
+.ver-pill { gap: 8px; font-size: 14px; font-weight: 800; color: #7C8798; background: rgba(255,255,255,.78); }
+.ver-pill b { font-size: 12px; font-weight: 900; color: #fff; background: #F0A35E; border-radius: 999px; padding: 2px 8px; }
+.ver-row { cursor: default; }
+.ver-row .ver-pill { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; background: #F4F7FB; color: #45556C; font-size: 17px; }
+.ver-row .ver-pill.stable b { background: #7BC4A8; }
+.cl-card { width: 600px; max-height: 600px; background: #FFFBF8; border-radius: 30px; padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 0 0 4px #fff, 0 16px 40px rgba(60,40,80,.3); animation: cardin .3s cubic-bezier(.2,1.4,.4,1); }
+.cl-head { display: flex; align-items: baseline; justify-content: center; gap: 12px; text-align: center; }
+.cl-head .ev2-title { margin-top: 0; }
+.cl-head small { font-size: 15px; font-weight: 800; color: #F0A35E; }
+.cl-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; min-height: 0; }
+.cl-entry { background: #fff; border: 2px solid #F3E6E3; border-radius: 20px; padding: 12px 18px; }
+.cl-meta { display: flex; align-items: center; gap: 12px; color: #7C8798; font-size: 15px; font-weight: 700; }
+.ver-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 19px; color: #45556C; }
+.ver-tag i { font-style: normal; font-size: 12px; color: #fff; background: #F0A35E; border-radius: 999px; padding: 2px 8px; }
+.cl-entry ul { margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.cl-entry li { font-size: 17px; line-height: 1.5; color: #45556C; }
+.cl-foot { margin: 0; text-align: center; font-size: 14px; color: #7C8798; }
+.cl-close { flex-shrink: 0; min-height: 56px; }
+.m960 .ver-pill { font-size: max(13px, var(--fmin)); }
+.m960 .ver-pill b { font-size: max(12px, var(--fmin)); }
+.m960 .cl-card { width: 560px; max-height: 500px; padding: 16px 20px; gap: 10px; }
+.m960 .cl-head .ev2-title { font-size: 26px; }
+.m960 .cl-head small, .m960 .cl-meta, .m960 .cl-foot { font-size: var(--fmin); }
+.m960 .ver-tag { font-size: max(17px, var(--fbody)); }
+.m960 .ver-tag i { font-size: var(--fmin); }
+.m960 .cl-entry li { font-size: max(16px, var(--fbody)); }
+.m960 .cl-close { min-height: var(--tap); font-size: max(19px, var(--fbody)); }

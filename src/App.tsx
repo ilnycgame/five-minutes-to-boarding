@@ -1,11 +1,14 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import type { Destination, FlightResult, Save } from './types';
-import { loadSave, writeSave, defaultSave, clearSave } from './save';
+import { loadSave, writeSave, defaultSave, clearSave, hasStoredSave } from './save';
+import { APP_VERSION, CHANNEL } from './version';
+import { currentEntry, type ChangelogEntry } from './changelog';
+import { decideNotice, readSeen, writeSeen } from './notice';
 import { RANKS, rankOf } from './data';
 import { ACHIEVEMENTS, RANK_SCENES } from './progress';
 import { audio } from './audio';
 import Game from './screens/Game';
-import { Home, FlightSelect, Staff, Records, Settings, Result } from './screens/Menus';
+import { Home, FlightSelect, Staff, Records, Settings, Result, ChangelogDialog } from './screens/Menus';
 import { Img } from './art/Sprites';
 import { ART } from './art';
 
@@ -37,6 +40,14 @@ export default function App() {
   const [rankUp, setRankUp] = useState<string | null>(null);
   const [gameKey, setGameKey] = useState(0);
   const { s, portrait, mobile, FW, FH } = useScale();
+  // 更新公告：只在啟動時判斷一次（見 notice.ts 的策略說明）
+  const [notice, setNotice] = useState<ChangelogEntry | null>(() => {
+    const entry = currentEntry();
+    const d = decideNotice({ hadSave: hasStoredSave(), save: loadSave(), seen: readSeen(CHANNEL), version: APP_VERSION, hasEntry: !!entry });
+    if (d === 'mark') writeSeen(CHANNEL, APP_VERSION);
+    return d === 'show' ? entry : null;
+  });
+  const closeNotice = () => { writeSeen(CHANNEL, APP_VERSION); setNotice(null); };
 
   const setSave = useCallback((n: Save) => { setSaveState(n); writeSave(n); }, []);
   useEffect(() => { audio.sfxOn = save.settings.sfx; audio.ambOn = save.settings.ambient; if (!save.settings.ambient) audio.stopAmbient(); }, [save.settings]);
@@ -95,6 +106,7 @@ export default function App() {
           // 手機：依實際縮放換算，讓觸控範圍 ≥ 44 CSS px、最小文字 ≥ 12 CSS px
           ['--tap' as any]: `${Math.ceil(46 / s)}px`, ['--fmin' as any]: `${Math.ceil(12.5 / s)}px`, ['--fbody' as any]: `${Math.ceil(14 / s)}px` }}>
         {body}
+        {screen === 'home' && notice && <ChangelogDialog mode="notice" entries={[notice]} onClose={closeNotice} />}
       </div>
       {portrait && (
         <div className="rotate">
