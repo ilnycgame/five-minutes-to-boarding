@@ -1,0 +1,808 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import type { Destination, Pax, Save, FlightResult, EventOption, EventId, GlobalEventId } from '../types';
+import { EVENTS, ISSUE_LINE, hasNeedText, paxSay, rankOf } from '../data';
+import { getDialog, type TalkOption } from '../dialogs';
+import { eventsUnlocked, pickMissions, MISSIONS } from '../progress';
+import { FEATURED, PERSONAS } from '../personas';
+import { generateFlight, computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
+import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
+import type { ArtKey } from '../art';
+import { audio } from '../audio';
+
+type Modal =
+  | { kind: 'pax'; ev: EventId; paxId: number; phase: 'choose' | 'result'; opts: EventOption[]; opt?: EventOption; outcome?: string }
+  | { kind: 'global'; ev: GlobalEventId; phase: 'choose' | 'result'; opts: EventOption[]; opt?: EventOption }
+  | { kind: 'talk'; paxId: number; phase: 'choose' | 'result'; line: string; opts: TalkOption[]; opt?: TalkOption }
+  | null;
+
+interface Popup { id: number; text: string; good: boolean; }
+interface Feedback { id: number; text: string; tone: 'good' | 'bad' | 'info'; who: 'staff' | 'pax'; }
+
+interface G {
+  t: number; total: number; baseTotal: number;
+  pax: Pax[]; late: (Pax & { spawnAt: number })[]; order: Map<number, number>; nextOrder: number;
+  scanning: { id: number; prog: number; dur: number } | null; scanOk: boolean | null;
+  modal: Modal; score: number; violations: number; correct: number; decisions: number;
+  eventsGood: number; eventsTotal: number; globalSat: number;
+  globals: { id: GlobalEventId; at: number; fired: boolean }[];
+  gate: string; log: string[]; ended: boolean; warned: boolean; served: Set<number>;
+  finalCalled?: boolean;
+  talkGood: number; talkTotal: number; recap: FlightResult['recap']; missions: string[]; rank: number; challenge: boolean;
+}
+
+const SPEED = (() => { try { return Number(new URLSearchParams(location.search).get('speed')) || 1; } catch { return 1; } })();
+const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const SCAN_DUR = [1.4, 1.0, 0.6, 0.35];
+const RETRY_OK = [0.5, 0.65, 0.8, 0.95];
+const SPRITE_W = 108;
+const SPRITE_H = SPRITE_W * 170 / 130;
+const FLOOR_Y = 386 - SPRITE_H;
+
+
+export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx }: {
+  dest: Destination; save: Save; firstTime: boolean;
+  onEnd: (r: FlightResult) => void; onQuit: () => void; onToggleSfx: () => void;
+}) {
+  const up = save.upgrades;
+  const hintsOn = save.settings.hints;
+  const gRef = useRef<G>(null as any);
+  const [, setFrame] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [tutorial, setTutorial] = useState(firstTime ? 0 : -1);
+  const [popups, setPopups] = useState<Popup[]>([]);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [closing, setClosing] = useState(false);
+  const fbTimer = useRef<number>();
+  const pid = useRef(1);
+  // 使用最新的 onEnd（避免遊戲中切換音效等設定後，結算時寫回舊的存檔內容）
+  const onEndRef = useRef(onEnd); onEndRef.current = onEnd;
+  const mounted = useRef(true);
+  const lastAct = useRef(0);
+  const endTimer = useRef<number>();
+  useEffect(() => () => { mounted.current = false; window.clearTimeout(endTimer.current); window.clearTimeout(fbTimer.current); }, []);
+
+  // ===== 初始化航班 =====
+  if (!gRef.current) {
+    const rank = rankOf(save.xp);
+    const challenge = !!save.challenge && rank >= 4;
+    const unlocked = eventsUnlocked(rank);
+    const { pax, late } = generateFlight(dest, save, rank, challenge);
+    const total = dest.seconds; // 遊戲內 5:00，所有航線相同
+    const order = new Map<number, number>();
+    pax.forEach((p, i) => order.set(p.id, i));
+    const globals: G['globals'] = [];
+    dest.globals.filter((gid) => unlocked.has(gid)).forEach((gid) => {
+      const chance = dest.id === 'tyo' ? 0.75 : 0.85;
+      if (Math.random() < chance) globals.push({ id: gid, at: gid === 'gateChange' ? rnd(0.18, 0.32) * total : rnd(0.42, 0.58) * total, fired: false });
+    });
+    gRef.current = {
+      t: 0, total, baseTotal: total, pax, late: late.map((p) => ({ ...p, spawnAt: rnd(0.62, 0.74) * total })), order, nextOrder: pax.length + 1,
+      scanning: null, scanOk: null, modal: null, score: 0, violations: 0, correct: 0, decisions: 0,
+      eventsGood: 0, eventsTotal: 0, globalSat: 0, globals, gate: 'B16', log: [], ended: false, warned: false,
+      served: new Set(),
+      talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank), rank, challenge,
+    };
+  }
+  const g = gRef.current;
+  if (SPEED !== 1) (window as any).__fmb = g; // 僅在測試加速模式下開放檢查用
+  const RPG = g.baseTotal / 300; // 每 1 秒遊戲時間 = RPG 秒真實時間
+
+  const redraw = useCallback(() => setFrame((f) => (f + 1) % 1e9), []);
+  const showFb = (text: string, tone: Feedback['tone'], who: Feedback['who'] = 'staff', ms = 2400) => {
+    window.clearTimeout(fbTimer.current);
+    setFeedback({ id: Date.now(), text, tone, who });
+    fbTimer.current = window.setTimeout(() => setFeedback(null), ms);
+  };
+  const greetFor = useRef<number>(0);
+  const [act, setAct] = useState<{ mood: StaffMood; id: number } | null>(null);
+  const actTimer = useRef<number>();
+  const staffAct = (mood: StaffMood, ms = 1400) => { window.clearTimeout(actTimer.current); setAct({ mood, id: Date.now() }); actTimer.current = window.setTimeout(() => setAct(null), ms); };
+  const [scanTip, setScanTip] = useState<{ id: number; ok: boolean } | null>(null);
+  const flashScan = (ok: boolean) => { const id = Date.now(); setScanTip({ id, ok }); window.setTimeout(() => setScanTip((t) => (t && t.id === id ? null : t)), 1300); };
+  const [inspectId, setInspectId] = useState<number | null>(null);
+  const popup = (text: string, good: boolean) => {
+    const id = pid.current++;
+    setPopups((p) => [...p, { id, text, good }]);
+    window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== id)), 1300);
+  };
+  const addScore = (n: number) => { g.score += n; popup((n >= 0 ? '+' : '') + n, n >= 0); }; // 分數可為負，確保錯誤操作確實扣分
+
+  // ===== 規則 =====
+  // 登機節奏（P2-8）：優先登機與第 1 組一開始就開放；其餘組別在前 60% 時間內依序開放；
+  // 70% 時間發布「最後登機廣播」，候機區旅客全部請回櫃檯；最後 1 分鐘提醒尚未登機人數。
+  const groupOpenAt = (grp: number) => grp <= 1 ? 0 : ((grp - 1) / dest.groups) * 0.6 * g.baseTotal;
+  const FINAL_CALL = 0.7;
+  const groupOpen = (grp: number) => grp === 0 || g.t >= groupOpenAt(grp);
+  const allGroupsOpen = () => g.t >= groupOpenAt(dest.groups);
+  const finalCall = () => g.t >= FINAL_CALL * g.baseTotal;
+  const currentGroup = () => { let c = 1; for (let i = 1; i <= dest.groups; i++) if (g.t >= groupOpenAt(i)) c = i; return c; };
+  const counterPax = () => g.pax.find((p) => p.state === 'counter');
+  const queue = () => g.pax.filter((p) => p.state === 'queue' || p.state === 'counter').sort((a, b) => (g.order.get(a.id)! - g.order.get(b.id)!));
+
+  const promote = () => {
+    if (counterPax()) return;
+    const q = queue();
+    if (q[0]) { q[0].state = 'counter'; q[0].line = q[0].line && q[0].wasResolved ? q[0].line : q[0].issue ? ISSUE_LINE[q[0].issue].replace('{dest}', q[0].dest) : q[0].need ? (q[0].need === 'language' ? 'Excuse me, could you help me?' : '不好意思，可以協助我嗎？') : pick(['您好～', '麻煩了！', '這是我的登機證。', '輪到我了嗎？']); g.scanOk = null; }
+  };
+  const finishPax = (p: Pax) => { g.served.add(p.id); };
+  // 完成登機：boarded（一般）或 referred（由協助人員陪同登機）
+  const boardPax = (p: Pax, thank = false, referred = false) => {
+    p.state = 'boarding'; p.boarded = true; p.status = referred ? 'referred' : 'boarded';
+    p.expr = thank ? 'thankful' : 'happy'; p.line = thank ? '謝謝你！' : undefined; finishPax(p); g.scanOk = null;
+    p.note = referred ? '已由協助人員陪同登機' : '已完成登機';
+    staffAct(referred ? 'thankful' : 'success');
+  };
+  // 離開登機門：redirected（非本航班，引導至正確登機門）或 denied（無法登機）
+  const awayPax = (p: Pax, status: 'redirected' | 'denied', validDenial: boolean) => {
+    p.state = 'leaving'; p.status = status; p.validDenial = validDenial;
+    finishPax(p); g.scanOk = null;
+  };
+  // 請旅客稍候：waiting
+  const holdPax = (p: Pax, returnAt: number | undefined) => {
+    p.state = 'waiting'; p.status = 'waiting'; p.returnAt = returnAt; p.scanned = false; p.holdCount++; g.scanOk = null;
+    // 走向候機區時說一句話（2.5 秒後消失），與登機旅客的「謝謝你！」做出區別
+    p.line = pick(['好的，我到旁邊等。', '了解，我先去坐一下。', '好，等你們叫我！']); p.lineUntil = performance.now() + 2500;
+  };
+  // 問題已解決：resolved，旅客留在櫃檯，玩家仍需確認登機
+  const resolvePax = (p: Pax) => {
+    p.issue = null; p.status = 'resolved'; p.wasResolved = true; p.scanned = true; g.scanOk = true;
+  };
+
+  // ===== 結束 =====
+  const endFlight = useCallback((early: boolean) => {
+    if (g.ended) return;
+    g.ended = true; g.scanning = null; g.modal = null;
+    const appeared = g.pax;
+    // 統一的旅客分類（engine.ts classifyPax），結算、任務、成就都使用同一份結果
+    const sum = summarizePax(appeared);
+    const done = appeared.filter((p) => p.boarded);
+    const boarded = sum.boardedAll;
+    const referred = sum.counts.referred;
+    const boardable = sum.boardable;
+    const denied = sum.counts.deniedDocs + sum.counts.deniedByPlayer;
+    const redirected = sum.counts.otherFlight;
+    const waitingLeft = sum.counts.notBoarded;
+    const playerDenied = sum.counts.deniedByPlayer;
+    let satSum = 0; let satN = 0;
+    appeared.forEach((p) => {
+      if (g.served.has(p.id)) { satSum += clamp(p.sat - (100 - p.patience) * 0.25); }
+      else if (classifyPax(p) === 'notBoarded') { satSum += 30; } // 沒被處理到的本班旅客
+      else return;
+      satN++;
+    });
+    const lounge = (save.owned.includes('l_plant') ? 2 : 0) + (save.owned.includes('l_coffee') ? 3 : 0);
+    const sat = Math.round(clamp((satN ? satSum / satN : 60) + g.globalSat * 0.5 + lounge + (early ? 4 : 0)));
+    const timeLeft = Math.max(0, Math.round((g.total - g.t) / RPG));
+    if (early) g.score += timeLeft * 3;
+    const faces = done.map((p) => p.sprite);
+    const validDenied = sum.counts.deniedDocs;
+    // 今日故事回顧：妥善處理＝沒有違規、旅客完成登機（或被正確引導），且需要特別處理的故事選了最佳處理
+    const stories = [...appeared, ...g.late].filter((p) => p.featured).map((p) => {
+      const st = FEATURED.find((f) => f.id === p.featured)!;
+      const needBest = p.featured === 'couple' || p.featured === 'lost_foreigner';
+      const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred');
+      return { title: st.title, text: good ? st.goodEnd : st.badEnd, good };
+    });
+    const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, total: appeared.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
+      validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge };
+    const { stars } = computeStars(base0);
+    const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
+    const missions = g.missions.map((id) => { const m = MISSIONS.find((x) => x.id === id)!; return { id, title: m.title, reward: m.reward, done: m.check(forCheck) }; });
+    const base = { ...base0, missions };
+    const coinMul = 1 + (save.owned.includes('l_poster') ? 0.05 : 0) + (save.owned.includes('l_sofa') ? 0.08 : 0);
+    const coins = Math.round(((dest.reward * (0.45 + 0.3 * stars) + boarded * 3) * coinMul + missions.filter((m) => m.done).reduce((a, m) => a + m.reward, 0)) * (g.challenge ? 1.5 : 1));
+    const xp = Math.max(0, Math.round(g.score / 12 + stars * 25));
+    audio.stopAmbient();
+    setClosing(true);
+    redraw();
+    endTimer.current = window.setTimeout(() => { if (mounted.current) onEndRef.current({ ...base, stars, coins, xp }); }, 1700);
+  }, [dest, save, redraw]);
+
+  // ===== 主迴圈 =====
+  const pausedRef = useRef(false);
+  pausedRef.current = paused || tutorial >= 0;
+  useEffect(() => {
+    audio.startAmbient();
+    audio.play('pa');
+    let raf = 0; let last = performance.now(); let acc = 0;
+    const loop = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now;
+      if (!g.ended && !pausedRef.current && !g.modal) step(dt);
+      acc += dt;
+      if (acc > 0.05) { acc = 0; redraw(); }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    const vis = () => { if (document.hidden) setPaused(true); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); audio.stopAmbient(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function step(dt: number) {
+    g.t += dt;
+    const decay = 1.05 * [1, 0.7, 0.45][up.seats || 0];
+    for (const p of g.pax) {
+      if (p.state === 'queue' || p.state === 'counter') p.patience = clamp(p.patience - dt * decay * (p.kind === 'rush' ? 1.4 : 1));
+      else if (p.state === 'waiting') p.patience = clamp(p.patience - dt * 0.35);
+      if (p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') {
+        if (p.expr !== 'thankful' && p.expr !== 'confused') p.expr = p.patience < 30 ? 'angry' : p.patience < 58 || p.kind === 'rush' ? 'anxious' : 'neutral';
+        if (p.state === 'queue' && p.patience < 30 && !p.line) p.line = '還要排多久啊……';
+      }
+      // 找不到護照：依規定不得登機
+      if (p.state === 'waiting' && p.denyAt !== undefined && g.t >= p.denyAt) {
+        p.denyAt = undefined;
+        awayPax(p, 'denied', true);
+        showFb(`${p.name} 無法提出有效的旅行證件，依規定不得登機。已協助旅客聯繫航空公司櫃檯後續處理。`, 'info', 'staff', 3200);
+        g.log.push(`${p.name}：無有效證件，不得登機`);
+      }
+      if (p.state === 'waiting' && p.returnAt !== undefined && g.t >= p.returnAt) {
+        p.state = 'queue'; p.returnAt = undefined; g.order.set(p.id, g.nextOrder++);
+        p.status = !p.issue && p.wasResolved ? 'resolved' : 'pending';
+        p.lineUntil = undefined;
+        p.line = p.issue ? undefined : p.wasResolved ? '問題處理好了，謝謝！' : '輪到我們這組了！';
+      }
+    }
+    // 趕到登機門的旅客
+    for (const lp of g.late) {
+      if (lp.state === 'waiting' && g.t >= lp.spawnAt && g.t < g.total - 6 * RPG) {
+        lp.state = 'queue'; lp.status = 'pending'; const c = counterPax();
+        const co = c ? g.order.get(c.id)! : 0; g.order.set(lp.id, co + 0.5); lp.line = ISSUE_LINE.late;
+        g.pax.push(lp); g.log.push(`${lp.name} 趕到登機門`);
+      }
+    }
+    g.late = g.late.filter((l) => l.state === 'waiting');
+    // 航班事件
+    for (const ge of g.globals) {
+      if (!ge.fired && g.t >= ge.at) {
+        ge.fired = true; audio.play('pa');
+        if (ge.id === 'captain') g.total = Math.max(g.t + 20 * RPG, g.total - 30 * RPG); // 已確認的時間調整，與玩家選項無關
+        g.modal = { kind: 'global', ev: ge.id, phase: 'choose', opts: shuffle(EVENTS[ge.id].options()) }; g.scanning = null; return;
+      }
+    }
+    // 掃描
+    if (g.scanning) {
+      g.scanning.prog += dt / g.scanning.dur;
+      if (g.scanning.prog >= 1) finishScan();
+    }
+    promote();
+    const cNow = counterPax();
+    if (cNow && greetFor.current !== cNow.id) {
+      greetFor.current = cNow.id; const cid = cNow.id;
+      window.setTimeout(() => { const c2 = counterPax(); if (c2 && c2.id === cid && !c2.scanned && !g.modal) showFb('您好，請出示您的登機證與護照，謝謝！', 'info', 'staff', 2200); }, 1000);
+    }
+    // 倒數警示
+    const remainGame = (g.total - g.t) / RPG;
+    if (!g.finalCalled && finalCall()) {
+      g.finalCalled = true; audio.play('pa');
+      let back = 0;
+      g.pax.forEach((p) => { if (p.state === 'waiting' && p.returnAt !== undefined && p.returnAt > g.t) { p.returnAt = g.t + rnd(0.5, 3) * RPG; back++; } });
+      showFb(`最後登機廣播：${dest.flightNo} 飛往${dest.city}的旅客請盡速登機。${back ? `已請候機區 ${back} 位旅客回到櫃檯。` : ''}`, 'info', 'staff', 3200);
+      g.log.push('最後登機廣播');
+    }
+    if (!g.warned && remainGame <= 60) {
+      g.warned = true; audio.play('warn');
+      const left = g.pax.filter((p) => classifyPax(p) === 'notBoarded').length + g.late.length;
+      showFb(`最後一分鐘！尚未登機的旅客還有 ${left} 位，即將停止登機。`, 'info', 'staff', 3000);
+    }
+    // 結束判定：倒數歸零＝停止登機
+    if (g.t >= g.total) { endFlight(false); return; }
+    const pending = g.pax.some((p) => p.state === 'queue' || p.state === 'counter' || (p.state === 'waiting' && (p.returnAt !== undefined || p.denyAt !== undefined)));
+    if (!pending) {
+      if (g.late.length && g.t < g.total - 8 * RPG) { g.late.forEach((l) => (l.spawnAt = g.t)); }
+      else endFlight(true);
+    }
+  }
+
+  function finishScan() {
+    const p = g.pax.find((x) => x.id === g.scanning!.id);
+    g.scanning = null;
+    if (!p) return;
+    p.scanned = true;
+    if (p.issue) { p.hadIssue = true; staffAct('confused', 1800);
+      g.scanOk = p.issue === 'scanFail' ? false : null;
+      if (p.issue === 'scanFail') { audio.play('err'); flashScan(false); } else audio.play('scan');
+      g.modal = { kind: 'pax', ev: p.issue, paxId: p.id, phase: 'choose', opts: shuffle(EVENTS[p.issue].options(p)) };
+      p.expr = p.issue === 'wrongGate' ? 'confused' : p.issue === 'passport' || p.issue === 'late' ? 'anxious' : p.expr;
+    } else { g.scanOk = true; audio.play('scan'); flashScan(true); p.note = p.wasResolved ? p.note : '登機證確認完成，請核對登機組別'; }
+  }
+
+  // ===== 玩家操作 =====
+  const timeUp = () => { if (g.t >= g.total && !g.ended) { endFlight(false); return true; } return g.ended; };
+  const doScan = () => {
+    if (timeUp()) return;
+    const p = counterPax();
+    if (!p || p.scanned || g.scanning || g.modal || g.ended) return;
+    audio.play('click');
+    g.scanning = { id: p.id, prog: 0, dur: SCAN_DUR[up.scanner || 0] };
+    redraw();
+  };
+
+  // 與旅客對話：依情境出現台詞與三個回應（5.1）
+  const talk = () => {
+    if (timeUp()) return;
+    const p = counterPax();
+    if (!p || g.modal || g.ended || g.scanning) return;
+    audio.play('pop');
+    if (p.talked) { showFb(p.story, 'info', 'pax', 3000); redraw(); return; }
+    const d = getDialog(p, { groupOpen: groupOpen(p.group), group: p.group });
+    g.modal = { kind: 'talk', paxId: p.id, phase: 'choose', line: d.line, opts: shuffle(d.options) };
+    redraw();
+  };
+  const chooseTalk = (o: TalkOption) => {
+    const m = g.modal; if (!m || m.kind !== 'talk' || m.phase !== 'choose') return;
+    const p = g.pax.find((x) => x.id === m.paxId)!;
+    p.talked = true;
+    g.t += o.time * RPG;
+    g.talkTotal++; g.decisions++;
+    if (o.good === 'best') { g.talkGood++; g.correct++; p.talkGood = true; audio.play('ok'); addScore(20); }
+    else if (o.good === 'ok') { g.correct += 0.5; audio.play('pop'); }
+    else { audio.play('err'); addScore(-15); }
+    p.patience = clamp(p.patience + o.patience); p.sat += o.sat;
+    p.expr = o.good === 'best' ? 'happy' : o.good === 'bad' ? 'confused' : 'neutral';
+    staffAct(o.good === 'best' ? 'happy' : o.good === 'bad' ? 'nervous' : 'happy', 1200);
+    g.modal = { ...m, phase: 'result', opt: o };
+    redraw();
+  };
+  const closeTalk = () => {
+    const m = g.modal; if (!m || m.kind !== 'talk' || m.phase !== 'result') return;
+    const p = g.pax.find((x) => x.id === m.paxId)!; const o = m.opt!;
+    g.modal = null;
+    if (o.action === 'prep') { p.prepped = true; p.note = '已事先向旅客確認狀況，處理會更順利'; }
+    if (o.action === 'reveal') { p.note = p.need === 'language' ? '需要多語服務人員協助' : '需要人員陪同登機'; }
+    if (o.action === 'hold' && p.state === 'counter') { holdPax(p, groupOpenAt(p.group) + rnd(1, 4)); p.note = `等候第 ${p.group} 組開始登機`; promote(); }
+    if (o.action === 'scan' && p.state === 'counter' && !p.scanned) { doScan(); }
+    audio.play('click'); redraw();
+  };
+
+  // 三個主要操作：確認登機／請旅客稍候／安排登機協助
+  const decide = (action: 'board' | 'hold' | 'assist') => {
+    if (timeUp()) return;
+    const p = counterPax();
+    if (!p || !p.scanned || g.modal || g.ended) return;
+    const nowMs = performance.now(); if (nowMs - lastAct.current < 250) return; lastAct.current = nowMs;
+    const right: 'board' | 'hold' | 'assist' = p.need ? 'assist' : !groupOpen(p.group) ? 'hold' : 'board';
+    const ok = action === right;
+    g.decisions++;
+    if (ok) {
+      g.correct++; audio.play('ok');
+      addScore(100 + Math.round(p.patience / 100 * 30));
+      p.sat += action === 'assist' ? 14 : 6;
+    } else { audio.play('err'); addScore(-40); p.sat -= 15; }
+
+    if (action === 'board') {
+      if (ok) { showFb(`${p.name} 完成登機！`, 'good'); boardPax(p); }
+      else if (p.need) { showFb('這位旅客需要協助，請先「安排登機協助」，不能直接登機。', 'bad'); } // 留在櫃檯
+      else { showFb(`第 ${p.group} 組尚未開始登機，已請旅客稍候。`, 'bad'); g.globalSat -= 4; holdPax(p, groupOpenAt(p.group) + rnd(1, 4)); }
+    } else if (action === 'hold') {
+      if (ok) { showFb(`已請 ${p.name} 稍候，第 ${p.group} 組開始登機時再回來。`, 'good'); holdPax(p, groupOpenAt(p.group) + rnd(1, 4)); }
+      else { showFb(p.need ? '需要協助的旅客不該被晾在一旁。' : '這位旅客的組別已經開始登機，不需要等候。', 'bad'); holdPax(p, g.t + 8 * RPG); p.patience -= 15; }
+    } else {
+      if (ok) { showFb(p.need === 'language' ? '已請多語服務人員陪同說明，旅客由協助人員帶領登機。' : '已安排服務人員陪同，旅客優先登機。', 'good'); boardPax(p, true, true); }
+      else { showFb('這位旅客不需要特別協助，耽誤了一點時間。', 'bad'); g.t += 6 * RPG; }
+    }
+    g.log.push(`${p.name}：${ok ? '處理正確' : '處理失誤'}`);
+    promote(); redraw();
+  };
+
+  const evCost = (o: EventOption, p?: Pax) => Math.round(o.time * 1.6 * [1, 0.85, 0.7][up.mic || 0] * (p?.prepped && o.good === 'best' ? 0.5 : 1)); // 花費的遊戲秒數（事先對話確認可減半）
+
+  const chooseOption = (o: EventOption) => {
+    const m = g.modal; if (!m || m.kind === 'talk' || m.phase !== 'choose') return;
+    const mp = m.kind === 'pax' ? g.pax.find((x) => x.id === m.paxId) : undefined;
+    g.t += evCost(o, mp) * RPG;
+    g.eventsTotal++; g.decisions++;
+    let opt = { ...o };
+    let outcome: string = o.outcome;
+    if (o.outcome === 'repack') {
+      // 重新整理行李：約六成可以符合尺寸；否則問題仍未解決，需改用其他方式
+      if (Math.random() < 0.6) { opt = { ...o, result: '旅客把外套和伴手禮分裝到隨身小包，重新量測後符合尺寸規定，問題已解決。' }; outcome = 'resolve'; }
+      else { opt = { ...o, result: '整理後還是超過尺寸……請改用其他方式處理。' }; outcome = 'stay'; }
+    }
+    if (o.outcome === 'retry') {
+      const p = g.pax.find((x) => x.id === (m as any).paxId)!;
+      if (Math.random() < RETRY_OK[up.scanner || 0]) { opt = { ...o, good: 'best', result: '嗶！這次掃描成功了，登機資格已確認。' }; outcome = 'resolve'; audio.play('scan'); }
+      else { opt = { ...o, good: 'ok', result: '還是讀不到……換個方法吧。' }; outcome = 'stay'; p.scanFailedOnce = true; audio.play('err'); }
+    }
+    const pts = { best: 150, ok: 40, bad: -30, violation: -100 }[opt.good];
+    if (opt.good === 'best') { g.eventsGood++; g.correct++; }
+    else if (opt.good === 'ok') { g.eventsGood += 0.5; g.correct += 0.5; }
+    if (opt.good === 'violation') { g.violations++; if (mp) mp.violated = true; staffAct('nervous', 1800); }
+    else if (opt.good === 'best') staffAct('happy', 1200);
+    if (mp && outcome !== 'stay') mp.bestEv = opt.good === 'best';
+    if (!(o.outcome === 'retry' && outcome === 'stay')) g.recap.push({ ev: m.ev, title: EVENTS[m.ev].title, name: mp ? mp.name : '航班', good: opt.good, text: o.label });
+    if (o.outcome !== 'retry') audio.play(opt.good === 'best' ? 'ok' : opt.good === 'ok' ? 'pop' : 'err');
+    addScore(o.outcome === 'retry' && opt.good === 'ok' ? 0 : pts); // 重新掃描失敗不扣分
+    if (m.kind === 'pax') {
+      const p = g.pax.find((x) => x.id === m.paxId)!;
+      p.sat += opt.sat;
+      p.expr = opt.good === 'best' ? 'thankful' : opt.good === 'violation' || opt.good === 'bad' ? 'angry' : 'confused';
+      g.modal = { ...m, phase: 'result', opt, outcome };
+      g.log.push(`${EVENTS[m.ev].title}：${o.label}`);
+    } else {
+      g.globalSat += opt.sat;
+      if (m.ev === 'gateChange') {
+        g.gate = 'B18';
+        if (opt.good !== 'best') {
+          const q = queue().filter((p) => p.state === 'queue').slice(-(opt.good === 'ok' ? 2 : 3));
+          q.forEach((p) => { holdPax(p, g.t + (opt.good === 'ok' ? 20 : 36) * RPG); p.patience -= 20; p.expr = 'confused'; p.line = '咦，登機門換了？'; p.holdCount--; });
+        }
+      }
+      if (m.ev === 'captain') {
+        // 時間調整已在事件觸發時套用；選項只影響現場效率與滿意度
+        if (o.label.startsWith('立即廣播')) g.pax.forEach((p) => { if (p.state === 'queue' || p.state === 'counter') p.patience = clamp(p.patience + 15); });
+        if (o.label.startsWith('請督導')) g.pax.forEach((p) => { if (p.state === 'waiting' && p.returnAt !== undefined && (p.group === 0 || groupOpen(p.group))) p.returnAt = g.t; });
+      }
+      g.modal = { ...m, phase: 'result', opt };
+      g.log.push(`${EVENTS[m.ev].title}：${o.label}`);
+    }
+    redraw();
+  };
+
+  const closeResult = () => {
+    const m = g.modal; if (!m || m.kind === 'talk' || m.phase !== 'result') return;
+    audio.play('click');
+    if (m.kind === 'global') { g.modal = null; promote(); redraw(); return; }
+    const p = g.pax.find((x) => x.id === m.paxId)!;
+    const ev = m.ev; const good = m.opt!.good;
+    switch (m.outcome) {
+      case 'resolve':
+        resolvePax(p);
+        p.note = ({ scanFail: '人工核對完成，登機資格已確認', dupSeat: `座位已調整為 ${p.seat}`, bigBag: '行李問題已處理，符合規定', seatChange: '座位已依系統處理', late: '查驗完成，仍在登機時間內' } as Record<string, string>)[ev] || '異常已解決';
+        if (ev === 'dupSeat' || (ev === 'seatChange' && good === 'best')) p.seat = `${Math.floor(rnd(3, 42))}${'ABCDEFGHJK'[Math.floor(rnd(0, 10))]}`;
+        if (ev === 'dupSeat') p.note = `座位已調整為 ${p.seat}`;
+        showFb('問題已解決。請再確認登機組別，完成登機流程。', 'info', 'staff', 2600);
+        break;
+      case 'refer':
+        p.issue = null; boardPax(p, true, true);
+        break;
+      case 'redirect':
+        awayPax(p, 'redirected', true); p.note = '已引導至正確登機門';
+        break;
+      case 'deny':
+        awayPax(p, 'denied', false); p.note = '旅客改搭下一班';
+        break;
+      case 'hold':
+        if (ev === 'passport') {
+          // 找回護照 → 回櫃檯重新查驗；仍在尋找 → 繼續等候；無法提出有效證件 → 不得登機
+          const r = Math.random();
+          const [pFound, pSearch] = good === 'best' ? [0.5, 0.25] : [0.3, 0.35];
+          holdPax(p, undefined); p.note = '協助尋找護照中';
+          if (r < pFound) { p.returnAt = g.t + rnd(28, 46) * RPG; p.issue = null; p.wasResolved = true; p.line = '找到護照了！謝謝你！'; }
+          else if (r < pFound + pSearch) { p.validDenial = true; p.line = undefined; } // 仍在尋找，未能登機
+          else { p.denyAt = g.t + rnd(24, 36) * RPG; }
+        } else if (ev === 'dupSeat') {
+          holdPax(p, g.t + rnd(16, 24) * RPG); p.issue = null; p.wasResolved = true; p.seat = `${Math.floor(rnd(3, 42))}${'ABCDEFGHJK'[Math.floor(rnd(0, 10))]}`;
+        } else holdPax(p, g.t + rnd(16, 24) * RPG);
+        break;
+      case 'stay':
+        g.modal = { kind: 'pax', ev, paxId: p.id, phase: 'choose', opts: shuffle(EVENTS[ev].options(p)) }; redraw(); return;
+    }
+    g.modal = null; promote(); redraw();
+  };
+
+  // ===== 介面計算 =====
+  const remain = Math.max(0, g.total - g.t);
+  const gameSec = Math.min(300, Math.ceil(remain / RPG));
+  const tColor = gameSec > 180 ? 'blue' : gameSec > 60 ? 'yellow' : 'red';
+  const mm = String(Math.floor(gameSec / 60)).padStart(2, '0'); const ss = String(gameSec % 60).padStart(2, '0');
+  const cp = counterPax();
+  const ip = inspectId != null ? g.pax.find((x) => x.id === inspectId) : undefined;
+  const vp = ip && (ip.state === 'queue' || ip.state === 'waiting') ? ip : cp;
+  const boardedN = g.pax.filter((p) => p.boarded).length;
+  const totalPlanned = g.pax.length + g.late.length;
+  const hint1 = hintsOn && (up.monitor || 0) >= 1;
+  const hint2 = hintsOn && (up.monitor || 0) >= 2;
+  const modal = g.modal;
+  const modalPax = modal && (modal.kind === 'pax' || modal.kind === 'talk') ? g.pax.find((x) => x.id === modal.paxId) : undefined;
+  const flightMismatch = !!cp && cp.flightNo !== dest.flightNo;
+  const groupMismatch = !!cp && cp.group > 0 && !groupOpen(cp.group);
+
+  // 地勤表情與動作（3.2）：微笑歡迎／專心查驗／困惑思考／緊張處理／成功完成登機／感謝旅客
+  let mood: StaffMood = 'happy';
+  if (act) mood = act.mood;
+  else if (modal && modal.kind !== 'talk' && modal.phase === 'choose') mood = modal.kind === 'global' ? 'surprised' : 'confused';
+  else if (modal && modal.kind !== 'talk' && modal.phase === 'result') mood = modal.opt!.good === 'best' ? 'thankful' : modal.opt!.good === 'ok' ? 'happy' : 'nervous';
+  else if (modal && modal.kind === 'talk') mood = 'happy';
+  else if (g.scanning) mood = 'scan';
+  else if (g.scanOk === false) mood = 'surprised';
+  else if (feedback?.tone === 'bad') mood = 'nervous';
+  else if (closing) mood = 'thankful';
+  else if (cp && !cp.scanned) mood = 'happy';
+  else if (cp && cp.scanned) mood = 'scan';
+  const lastMinute = gameSec <= 60 && !closing;
+  const steps = cp ? [
+    { t: '掃描登機證', done: cp.scanned, cur: !cp.scanned },
+    ...(cp.hadIssue ? [{ t: '處理異常狀況', done: !cp.issue, cur: cp.scanned && !!cp.issue }] : []),
+    { t: cp.need ? '安排登機協助' : '確認組別・完成登機', done: false, cur: cp.scanned && !cp.issue },
+  ] : [];
+
+  // 場景座標（背景圖放大倍率 S，與設定稿背景對齊）
+  const S = 520 / 256, OX = 200, OY = 0;
+  const FEET = 506;
+  const q = queue();
+  const waiting = g.pax.filter((p) => p.state === 'waiting');
+  // 排隊配置：櫃檯 1 位＋場景內最多 3 位，間距足以讓每位旅客的頭與身體清楚可見；
+  // 其餘旅客在畫面外的排隊區等候，以「還有 N 位排隊中」提示。請旅客稍候者移到左側候機區座位。
+  const COUNTER_X = 702, GAP = 172, VISIBLE_Q = 3;
+  const posOf = (p: Pax): { x: number; y: number; s: number; op: number; z: number } => {
+    if (p.state === 'counter') return { x: COUNTER_X, y: FEET, s: 1, op: 1, z: 35 };
+    if (p.state === 'queue') {
+      const i = q.indexOf(p);
+      if (i > VISIBLE_Q) return { x: -260, y: FEET, s: 1, op: 0, z: 1 };
+      return { x: COUNTER_X - i * GAP, y: FEET, s: 1, op: 1, z: 30 - i };
+    }
+    if (p.state === 'boarding') return { x: 1010, y: FEET - 36, s: 0.9, op: 0, z: 10 }; // 走到櫃檯後方的登機通道
+    if (p.state === 'leaving') return { x: -280, y: FEET, s: 1, op: 0, z: 3 };
+    const wi = waiting.indexOf(p);
+    return { x: 4 + (wi % 3) * 58, y: 452 - Math.floor(wi / 3) * 38, s: 0.5, op: 1, z: 6 - Math.floor(wi / 3) };
+  };
+  const overflowQ = Math.max(0, q.length - 1 - VISIBLE_Q);
+  const bubbleId = q.slice(1, 6).find((p) => p.line)?.id;
+
+  const TUT = [
+    { t: '歡迎來到登機門！', d: `今天由你負責 ${dest.flightNo} 飛往${dest.city}的登機作業。右上角是「距離停止登機」的時間（遊戲時間 5 分鐘），時間到就停止登機。`, m: 'happy' as StaffMood },
+    { t: '先掃描，再判斷', d: '旅客走到登機門櫃檯後，先按「掃描登機證」確認登機資格。再把登機證上的航班與組別，和上方「目前登機」的組別比對。', m: 'focus' as StaffMood },
+    { t: '四個處理按鈕', d: '組別已開始登機 → 確認登機；組別還沒開始 → 請旅客稍候；需要語言或行動協助 → 安排登機協助。遇到異常狀況時，問題沒解決前都不能登機喔！「與旅客對話」時要選擇合適的回應，標有 ★ 的是今日故事旅客。', m: 'thankful' as StaffMood },
+  ];
+
+  return (
+    <div className={`game2 scene-${save.scene}`}>
+      {/* ===== 場景層 ===== */}
+      <div className="world">
+        <Img k="bg_gate" className="bg-img" style={{ left: -OX, top: -OY, width: 751 * S }} />
+        {/* 告示牌登機門號碼：背景圖上畫的是 B16，換登機門後以同色牌面覆蓋並顯示實際登機門 */}
+        {g.gate !== 'B16' && <div key={g.gate} className="gate-patch" style={{ left: 556 * S - OX, top: 33 * S - OY, width: 62 * S, height: 31 * S }}>{g.gate}</div>}
+        <div className="scene-grade" />
+        <div className="top-veil" />
+        {/* 地勤（玩家角色，依狀態切換表情） */}
+        <Img k="p_plane" className="sky-plane" />
+        <StaffImg key={act?.id || 0} g={save.staff} mood={mood} className="staff3" style={{ left: 1016, top: 150 }} />
+        <Img k="fg_counter" className="counter2" style={{ left: 514 * S - OX, top: 124 * S - OY, width: 182 * S }} />
+        <Img k="p_scanner" className={`scanner3 ${g.scanning ? 'on' : ''} ${g.scanOk === true ? 'ok' : g.scanOk === false ? 'bad' : ''}`} style={{ left: 870, top: 262 }} />
+        {scanTip && <div key={scanTip.id} className={`scan-tip ${scanTip.ok ? '' : 'fail'}`}>{scanTip.ok ? '✓ 登機證確認' : '✕ 無法讀取，請改用其他方式核對'}</div>}
+        <div className={`wait-zone ${waiting.length ? 'on' : ''}`}><span>候機區{waiting.length ? ` ${waiting.length} 位` : ''}</span></div>
+        {cp && <div className="spot" style={{ left: COUNTER_X - 30, top: FEET - 34 }} />}
+        {overflowQ > 0 && <div className="q-more">還有 <b>{overflowQ}</b> 位旅客排隊中</div>}
+        {g.pax.map((p) => (
+          <PaxSprite key={p.id} p={p} pos={posOf(p)} active={p.state === 'counter'} showLine={p.state !== 'queue' || p.id === bubbleId} onTap={() => { if (p.state === 'counter') { setInspectId(null); doScan(); } else if (p.state === 'queue' || p.state === 'waiting') { audio.play('pop'); setInspectId(p.id); } }} inspected={vp === p && p.state !== 'counter'} />
+        ))}
+        <div className="popups">{popups.map((pp) => <div key={pp.id} className={`popup ${pp.good ? 'pg' : 'pb'}`}>{pp.text}</div>)}</div>
+        {lastMinute && <div className="lastmin" />}
+        {closing && <div className="closing"><div><Img k="p_plane" style={{ height: 40 }} /> 停止登機 · Boarding Closed</div></div>}
+      </div>
+
+      {/* ===== HUD ===== */}
+      <div className="hud2">
+        <div className="hcard flight">
+          <div className="htag blue"><Glyph name="plane" size={18} />航班資訊</div>
+          <div className="hflight">
+            <b>{dest.flightNo}</b><i />
+            <span className="hcity">臺北<small>(TPE)</small></span>
+            <span className="harrow">✈</span>
+            <span className="hcity">{dest.city}<small>({dest.code})</small></span>
+            <span className="hgate">{g.gate}</span>
+            <span className="hstate">{closing ? '停止登機' : '登機中'}</span>
+          </div>
+        </div>
+        <div className={`hcard group ${finalCall() ? 'final' : allGroupsOpen() ? 'all' : ''}`}>
+          <div className="htag mint">目前登機</div>
+          <div className="hval">{finalCall() ? '最後登機' : allGroupsOpen() ? '全部組別' : currentGroup() === 1 ? '第 1 組' : `第 1–${currentGroup()} 組`}</div>
+        </div>
+        <div className="hcard small">
+          <div className="htag navy">已登機</div>
+          <div className="hval">{boardedN}<small> / {totalPlanned} 位</small></div>
+          <div className="hprog"><i style={{ width: `${totalPlanned ? boardedN / totalPlanned * 100 : 0}%` }} /></div>
+        </div>
+        <div className={`hcard timer t-${tColor}`}>
+          <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />距離停止登機</div>
+          <div className="htime">{mm}:{ss}</div>
+        </div>
+        <div className="hcard score">
+          <div className="htag yellow"><Img k="ic_score" style={{ height: 18 }} />評分</div>
+          <div className="hval">{g.score}</div>
+        </div>
+        <button className="hpause" disabled={closing} onClick={() => { if (g.ended) return; audio.play('click'); setPaused(true); }} aria-label="暫停"><Glyph name="pause" size={26} /></button>
+      </div>
+
+      {/* ===== 對話框（設定稿對話框樣式） ===== */}
+      {feedback && !modal && (
+        <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
+          <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={cp.sprite} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
+          <div className="dlg-body">
+            <div className="dlg-tag">{feedback.who === 'pax' && cp ? cp.name : save.staff === 'm' ? '地勤（你）' : '地勤（你）'}</div>
+            <div className="dlg-text">{feedback.text}</div>
+          </div>
+        </div>
+      )}
+
+      {steps.length > 0 && !modal && (
+        <div className="stepper">{steps.map((st, i) => <span key={i} className={`step ${st.done ? 'done' : ''} ${st.cur ? 'cur' : ''}`}><i>{st.done ? '✓' : i + 1}</i>{st.t}</span>)}</div>
+      )}
+      {/* ===== 下方操作區 ===== */}
+      <div className="panel2">
+        {vp ? (<>
+          <div className={`pcard2 ${vp === cp ? 'serving' : ''}`}>
+            <span className="pc-serving">{vp === cp ? '目前服務旅客' : vp.state === 'waiting' ? '候機區旅客' : '排隊中旅客'}</span>
+            <div className="pc-ava"><Img k={vp.sprite} /></div>
+            <div className="pc-info">
+              <div className="pc-chips"><span className="pc-kind">{PERSONAS[vp.sprite]?.label || '旅客'}</span>{vp.featuredTitle && <span className="pc-story">★ 今日故事</span>}</div>
+              <div className="pc-name">{vp.name}</div>
+              <div className={`pc-need ${vp.need || vp.issue === 'wheelchair' ? 'on' : ''}`}>特殊需求：{vp.issue === 'wheelchair' ? '輪椅協助' : hasNeedText(vp!)}</div>
+              <div className="pc-pat"><Img k="p_heart" style={{ height: 20 }} /><div className="pc-bar"><div style={{ width: `${vp.patience}%`, background: vp.patience < 30 ? '#F08A8A' : vp.patience < 58 ? '#F5C451' : '#8CCFB8' }} /></div></div>
+            </div>
+          </div>
+          <div className={`pass2 ${vp !== cp ? 'peek' : ''} ${vp.scanned ? 'scanned' : ''} ${vp === cp && g.scanOk === false ? 'fail' : ''}`}>
+            <div className="ps-head"><span>BOARDING PASS</span><span>登機證</span></div>
+            <div className="ps-grid">
+              <div className={hint1 && vp === cp && flightMismatch ? 'warnf' : ''}><label>航班</label><b>{vp.flightNo}</b></div>
+              <div className={hint1 && vp === cp && flightMismatch ? 'warnf' : ''}><label>目的<span className="lf">地</span></label><b>{vp.dest}</b></div>
+              <div><label>座位</label><b>{vp.seat}</b></div>
+              <div className={hint1 && vp === cp && groupMismatch && vp.scanned ? 'warnf' : ''}><label><span className="lf">登機</span>組別</label><b>{vp.group === 0 ? '優先' : `第 ${vp.group} 組`}</b></div>
+            </div>
+            <div className="ps-foot">
+              <span className={`stamp ${!vp.scanned ? 'wait' : g.scanOk === false ? 'bad' : 'ok'}`}>{vp !== cp ? (vp.state === 'waiting' ? '等候中' : '排隊中') : g.scanning ? '掃描中…' : !vp.scanned ? '尚未掃描' : g.scanOk === false ? '掃描失敗' : vp.status === 'resolved' ? '問題已解決・待確認登機' : '掃描完成'}</span>
+              <span className="ps-note">{vp !== cp ? (vp.note || '尚未查驗') : vp.note || (vp.scanned ? '' : '請先掃描登機證')}</span>
+            </div>
+            {g.scanning && <div className="scan-prog"><div style={{ width: `${Math.min(100, g.scanning.prog * 100)}%` }} /></div>}
+          </div>
+          <div className="act2">
+            {vp !== cp ? (<>
+              <div className="peek-note">{vp.state === 'waiting' ? '這位旅客正在候機區等待，回到櫃檯後再處理。' : `這位旅客還在排隊（第 ${q.indexOf(vp)} 位），輪到他時才能處理。`}</div>
+              <button className="ubtn u-blue" onClick={() => setInspectId(null)}><Glyph name="back" />回到櫃檯旅客</button>
+            </>) : !vp.scanned ? (<>
+              <button className="ubtn u-scan big" onClick={doScan} disabled={!!g.scanning}><Glyph name="scan" size={34} />{g.scanning ? '掃描中…' : '掃描登機證'}</button>
+              <button className="ubtn u-talk" onClick={talk} disabled={vp !== cp}><Glyph name="chat" />與旅客對話</button>
+            </>) : (<div className="act-grid">
+              <button className="ubtn u-board" onClick={() => decide('board')}><Img k="ic_allow" className="bicon" />確認登機</button>
+              <button className="ubtn u-holdpink" onClick={() => decide('hold')}><Img k="ic_hold" className="bicon" />請旅客稍候</button>
+              <button className="ubtn u-assist" onClick={() => decide('assist')}><Img k="ic_assist" className="bicon" />安排登機協助</button>
+              <button className="ubtn u-talk" onClick={talk} disabled={vp !== cp}><Glyph name="chat" />與旅客對話</button>
+            </div>)}
+          </div>
+        </>) : (
+          <div className="panel-empty">
+            <Img k="p_coffee" style={{ height: 56 }} />
+            {g.pax.some((p) => p.state === 'waiting' && p.returnAt !== undefined) ? '等待候機區旅客回到櫃檯…' : g.late.length ? '似乎還有旅客正在趕來…' : '所有旅客都處理完畢！'}
+          </div>
+        )}
+      </div>
+
+      {/* ===== 與旅客對話 ===== */}
+      {modal && modal.kind === 'talk' && modalPax && (
+        <div className="overlay">
+          <div className={`evcard2 talk ${modal.phase === 'result' ? 'res-' + modal.opt!.good : ''}`}>
+            <div className="talk-head">
+              <div className="talk-pax"><Img k={modalPax.sprite} /></div>
+              <div className="talk-bubble">
+                <div className="sheet-tag">{modalPax.name}{modalPax.featuredTitle ? `・${modalPax.featuredTitle}` : ''}</div>
+                <p>「{modal.line}」</p>
+              </div>
+            </div>
+            {modal.phase === 'choose' ? (
+              <div className="ev2-opts">
+                <div className="talk-q">你要怎麼回應？</div>
+                {modal.opts.map((o, i) => (
+                  <button key={i} className="ev2-opt" onClick={() => chooseTalk(o)}>
+                    <span className="ev-num">{String.fromCharCode(65 + i)}</span>
+                    <span className="ev-otext"><b>{o.text}</b></span>
+                  </button>
+                ))}
+              </div>
+            ) : (<>
+              <div className={`ev2-result r-${modal.opt!.good}`}>
+                <div className="ev-rlabel">{{ best: '合適的回應', ok: '還可以', bad: '不太恰當' }[modal.opt!.good]}</div>
+                <p>{modal.opt!.reply}</p>
+                {modal.opt!.action === 'scan' && <p className="next-step">下一步：幫旅客掃描登機證</p>}
+                {modal.opt!.action === 'hold' && <p className="next-step">下一步：旅客到候機區等候，組別開始登機時會回到櫃檯</p>}
+                {modal.opt!.action === 'prep' && <p className="next-step">已事先確認狀況：之後若發生異常，建議的處理方式耗時減半</p>}
+                {modal.opt!.action === 'reveal' && <p className="next-step">下一步：掃描登機證後，按「安排登機協助」</p>}
+              </div>
+              <button className="ubtn u-board wide" onClick={closeTalk}><Glyph name="check" />繼續</button>
+            </>)}
+          </div>
+        </div>
+      )}
+
+      {/* ===== 事件彈窗 ===== */}
+      {modal && modal.kind !== 'talk' && (
+        <div className="overlay">
+          <div className={`evcard2 ${modal.phase === 'result' ? 'res-' + modal.opt!.good : ''}`}>
+            <div className="ev2-head">
+              <div className="ev2-icon"><Img k={`ev_${modal.ev}` as ArtKey} /></div>
+              <div>
+                <div className="sheet-tag">{modal.kind === 'global' ? '航班事件' : '突發事件'}{modalPax?.featuredTitle ? `・今日故事：${modalPax.featuredTitle}` : ''}</div>
+                <div className="ev2-title">{EVENTS[modal.ev].title}</div>
+              </div>
+              <div className="ev2-pax">{modalPax ? <Img k={modalPax.sprite} /> : <Img k={staffKey(save.staff)} />}</div>
+            </div>
+            {modal.phase === 'choose' ? (<>
+              <p className="ev2-desc">{EVENTS[modal.ev].desc(modalPax)}{modal.kind === 'pax' && modalPax?.scanFailedOnce ? '（重新掃描仍然失敗）' : ''}</p>
+              {modal.kind === 'pax' && paxSay(modalPax, modal.ev) && <div className="ev2-say"><b>{modalPax?.name}：</b>「{paxSay(modalPax, modal.ev)}」</div>}
+              {modalPax?.prepped && <div className="ev2-prep">你先前已和旅客確認過狀況，建議的處理方式耗時減半。</div>}
+              <div className="ev2-opts">
+                {modal.opts.map((o, i) => (
+                  <button key={i} className="ev2-opt" onClick={() => chooseOption(o)}>
+                    <span className="ev-num">{String.fromCharCode(65 + i)}</span>
+                    <span className="ev-otext"><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span>
+                    {(hint2 || modalPax?.prepped) && o.good === 'best' && <span className="ev-tip">建議</span>}
+                    {o.time > 0 && <span className="ev-time">耗時 {evCost(o, modalPax)} 秒</span>}
+                  </button>
+                ))}
+              </div>
+            </>) : (<>
+              <div className={`ev2-result r-${modal.opt!.good}`}>
+                <div className="ev-rlabel">{{ best: '處理得很好！', ok: '還可以', bad: '不太理想', violation: '違反規範' }[modal.opt!.good]}</div>
+                <p>{modal.opt!.result}</p>
+                {modal.kind === 'pax' && <p className="next-step">{{ resolve: '下一步：問題已解決，請確認登機組別後按「確認登機」。', repack: '', refer: '下一步：協助人員陪同旅客登機。', hold: '下一步：旅客到候機區等候，狀況處理好後會回到櫃檯。', redirect: '下一步：旅客前往正確的登機門。', deny: '下一步：旅客改搭下一班，這班無法登機。', stay: '下一步：問題尚未解決，請重新選擇處理方式。', retry: '', none: '' }[modal.outcome || 'none']}</p>}
+              </div>
+              <button className="ubtn u-board wide" onClick={closeResult}><Glyph name="check" />繼續</button>
+            </>)}
+          </div>
+        </div>
+      )}
+
+      {/* ===== 新手引導 ===== */}
+      {tutorial >= 0 && (
+        <div className="overlay">
+          <div className="tut2">
+            <Img k={staffKey(save.staff)} className="tut2-img" />
+            <div className="tut2-body">
+              <div className="sheet-tag">地勤前輩的小叮嚀 {tutorial + 1}/3</div>
+              <div className="ev2-title">{TUT[tutorial].t}</div>
+              <p>{TUT[tutorial].d}</p>
+              <div className="row gap">
+                <button className="ubtn u-ghost" onClick={() => setTutorial(-1)}>跳過</button>
+                <button className="ubtn u-start" onClick={() => { audio.play('click'); setTutorial(tutorial >= 2 ? -1 : tutorial + 1); }}>{tutorial >= 2 ? '開始登機！' : '下一步'}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== 暫停 ===== */}
+      {paused && (
+        <div className="overlay">
+          <div className="pause2">
+            <Img k={staffKey(save.staff)} style={{ height: 110 }} />
+            <div className="ev2-title">暫停中</div>
+            <p className="muted">倒數已暫停，旅客會乖乖等你回來。</p>
+            <button className="ubtn u-start wide" onClick={() => { audio.play('click'); setPaused(false); }}>繼續值勤</button>
+            <button className="ubtn u-hold wide" onClick={onToggleSfx}>音效：{save.settings.sfx ? '開' : '關'}</button>
+            <button className="ubtn u-ghost wide" onClick={() => { g.ended = true; window.clearTimeout(endTimer.current); audio.stopAmbient(); onQuit(); }}>放棄本班，回到首頁</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PaxSprite({ p, pos, active, showLine, onTap, inspected }: { p: Pax; pos: { x: number; y: number; s: number; op: number; z: number }; active: boolean; showLine: boolean; onTap?: () => void; inspected?: boolean }) {
+  const prev = useRef({ x: pos.x, y: pos.y });
+  const [walking, setWalking] = useState(false);
+  const [entered, setEntered] = useState(false);
+  useEffect(() => { const t = requestAnimationFrame(() => requestAnimationFrame(() => setEntered(true))); return () => cancelAnimationFrame(t); }, []);
+  useEffect(() => {
+    if (Math.abs(prev.current.x - pos.x) > 2 || Math.abs(prev.current.y - pos.y) > 2) {
+      prev.current = { x: pos.x, y: pos.y };
+      setWalking(true);
+      const t = window.setTimeout(() => setWalking(false), 1200);
+      return () => window.clearTimeout(t);
+    }
+  }, [pos.x, pos.y]);
+  const x = entered ? pos.x : -300;
+  const fast = p.state === 'boarding' || p.state === 'leaving';
+  return (
+    <div className={`pax2 ${walking ? 'walking' : ''} ${active ? 'active' : ''} ${inspected ? 'inspected' : ''} ${p.expr === 'angry' ? 'angry' : ''}`}
+      style={{ transform: `translate(${x}px, ${pos.y}px) scale(${pos.s})`, opacity: pos.op, zIndex: pos.z, transition: `transform ${fast ? 1.7 : 1.15}s linear, opacity ${fast ? 1.5 : 0.4}s ease ${fast ? '0.3s' : '0s'}` }}
+      onClick={onTap}>
+      <div className="pax2-inner">
+        <Img k={p.sprite} className="pax2-img" style={{ height: 176 * (PERSONAS[p.sprite]?.scale || 1) }} />
+        {p.bag && <Img k={p.bag} className="pax2-bag" />}
+        <Emote expr={p.expr} />
+        {p.featured && <span className="story-star">★</span>}
+      </div>
+      {p.line && showLine && (p.state === 'counter' || p.state === 'queue' || p.state === 'boarding' || (p.state === 'waiting' && (p.lineUntil || 0) > performance.now())) && <div className={`bubble2 ${p.state === 'boarding' ? 'thanks' : ''}`}>{p.line}</div>}
+    </div>
+  );
+}

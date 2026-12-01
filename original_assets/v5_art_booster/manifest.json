@@ -1,0 +1,65 @@
+{
+  "source": "Newly generated companion art sheet",
+  "assets": [
+    {
+      "file": "staff_female_welcome.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "staff_female_scan.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "staff_female_computer.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "staff_female_guide.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "staff_male_welcome.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "staff_male_check.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "pax_businesswoman.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "pax_senior.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "pax_tourist.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "pax_parent_child.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "pax_late.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    },
+    {
+      "file": "pax_accessibility.png",
+      "type": "character",
+      "transparent_background": "approximate, flood-fill removal; inspect edges"
+    }
+  ]
+}

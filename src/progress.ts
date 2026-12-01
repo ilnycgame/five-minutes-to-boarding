@@ -1,0 +1,75 @@
+// ===== 升職獎勵、每班任務、成就、結算評語（5.3、5.4） =====
+import type { EventId, FlightResult, Save } from './types';
+const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
+
+// 依職級解鎖的事件（升職會讓遊戲內容逐漸增加）
+export const RANK_EVENTS: EventId[][] = [
+  ['scanFail', 'bigBag', 'seatChange', 'wrongGate'],
+  ['dupSeat', 'late'],
+  ['passport', 'wheelchair'],
+  ['gateChange', 'captain'],
+  [],
+];
+export const eventsUnlocked = (rank: number): Set<EventId> => new Set(RANK_EVENTS.slice(0, rank + 1).flat());
+
+export interface RankReward { routes: string[]; events: string[]; scenes: string[]; features: string[]; }
+export const RANK_REWARDS: RankReward[] = [
+  { routes: ['東京', '首爾'], events: ['登機證掃描失敗', '隨身行李超出限制', '旅客要求換座位', '旅客走錯登機門'], scenes: ['晴空白天航廈'], features: ['基本登機門作業'] },
+  { routes: ['曼谷'], events: ['座位分配衝突', '旅客趕到登機門'], scenes: ['黃昏航廈（免費解鎖）'], features: ['每班任務（完成可得額外遊戲幣）'] },
+  { routes: ['巴黎'], events: ['旅客找不到護照', '需要特殊登機協助'], scenes: ['夜間航廈（免費解鎖）'], features: ['每班任務增加為 3 項'] },
+  { routes: ['紐約'], events: ['航班臨時更換登機門', '停止登機時間調整'], scenes: [], features: ['督導任務：零缺失挑戰（獎勵加倍）'] },
+  { routes: [], events: [], scenes: [], features: ['主管挑戰模式：旅客與異常增加，報酬 ×1.5'] },
+];
+export const RANK_SCENES: Record<number, string> = { 1: 's_sunset', 2: 's_night' };
+
+// ===== 每班任務 =====
+export interface MissionDef { id: string; title: string; reward: number; minRank: number; check: (r: FlightResult) => boolean; }
+export const MISSIONS: MissionDef[] = [
+  { id: 'talk3', title: '與 3 位旅客好好對話（選擇合適回應）', reward: 30, minRank: 1, check: (r) => r.talkGood >= 3 },
+  { id: 'assist2', title: '為 2 位旅客安排登機協助', reward: 30, minRank: 1, check: (r) => r.referred >= 2 },
+  { id: 'sat80', title: '旅客服務滿意度達 80% 以上', reward: 35, minRank: 1, check: (r) => r.sat >= 80 },
+  { id: 'story', title: '妥善處理所有今日故事旅客', reward: 40, minRank: 1, check: (r) => r.stories.length > 0 && r.stories.every((s) => s.good) },
+  { id: 'nowait', title: '停止登機時，沒有未處理的本班旅客', reward: 40, minRank: 2, check: (r) => r.waitingLeft === 0 },
+  { id: 'zero', title: '督導任務：本班零缺失', reward: 60, minRank: 3, check: (r) => r.violations === 0 },
+];
+export function pickMissions(rank: number): string[] {
+  if (rank < 1) return [];
+  const pool = MISSIONS.filter((m) => m.minRank <= rank && m.id !== 'zero').map((m) => m.id).sort(() => Math.random() - 0.5);
+  const n = rank >= 2 ? 3 : 2;
+  const list = pool.slice(0, n);
+  if (rank >= 3) list[list.length - 1] = 'zero';
+  return list;
+}
+
+// ===== 成就 =====
+export interface AchDef { id: string; title: string; desc: string; check: (r: FlightResult, s: Save) => boolean; }
+export const ACHIEVEMENTS: AchDef[] = [
+  { id: 'first', title: '第一次值勤', desc: '完成第一班登機作業', check: () => true },
+  { id: 'perfect', title: '完美登機門', desc: '單班獲得 3 星', check: (r) => r.stars === 3 },
+  { id: 'clean', title: '照規定來', desc: '單班零缺失且至少處理 2 件突發事件', check: (r) => r.violations === 0 && r.eventsTotal >= 2 },
+  { id: 'listener', title: '好好說話', desc: '單班與 4 位以上旅客對話，且全部選擇合適回應', check: (r) => r.talkTotal >= 4 && r.talkGood === r.talkTotal },
+  { id: 'helper', title: '貼心協助', desc: '累計為 10 位旅客安排登機協助', check: (_r, s) => (s.stats?.assisted || 0) >= 10 },
+  { id: 'storyteller', title: '溫暖的故事', desc: '累計妥善處理 5 位今日故事旅客', check: (_r, s) => (s.stats?.stories || 0) >= 5 },
+  { id: 'all_clear', title: '一個都不漏', desc: '提前處理完所有旅客', check: (r) => r.early && r.waitingLeft === 0 },
+  { id: 'world', title: '飛遍五條航線', desc: '每條航線都至少完成一班', check: (_r, s) => (s.stats?.routes || []).length >= 5 },
+];
+
+// ===== 結算評語（依實際結果產生） =====
+export function makeComment(r: FlightResult): string[] {
+  const ratio = r.boardable ? r.boarded / r.boardable : 1;
+  const lines: string[] = [];
+  if (r.violations >= 2) lines.push('今天有幾次處理不符合規定，督導特別提醒：安全和規定永遠排在第一位。');
+  else if (r.violations === 1) lines.push('有一次處理不符合規定，還好督導及時攔下。下一班再仔細一點！');
+  if (r.early && r.waitingLeft === 0 && r.violations === 0) lines.push(pick(['旅客都處理完了還有時間喝口咖啡，效率滿分！', '所有旅客都處理完畢，登機門提前安靜下來，連督導都忍不住點頭。']));
+  else if (r.early && r.waitingLeft === 0) lines.push('旅客都處理完了，速度很快——下一班試著每一步都照規定來！');
+  else if (ratio >= 0.9 && r.violations === 0) lines.push(pick(['今天的登機門依然忙碌，但你成功讓大多數旅客順利出發！', '隊伍一個接一個前進，你的節奏穩得像機場廣播一樣準時。']));
+  else if (r.waitingLeft >= 3) lines.push(`停止登機時還有 ${r.waitingLeft} 位旅客沒處理到，下一班試著先處理已開放組別的旅客吧。`);
+  else if (ratio < 0.7) lines.push('今天的隊伍有點難纏，別灰心，熟悉流程後會越來越順。');
+  if (r.sat >= 85 && r.violations === 0) lines.push(pick(['好幾位旅客離開前特地回頭道謝，你的服務讓人印象深刻。', '旅客服務滿意度很高，今天的你是登機門的小太陽。']));
+  else if (r.sat < 60) lines.push('有些旅客等得有點久，試著多和旅客說明狀況，能讓大家安心不少。');
+  if (r.eventsTotal >= 3 && r.eventsGood / r.eventsTotal >= 0.8) lines.push('突發狀況一個接一個，你都沉著應對。');
+  if (r.playerDenied > 0) lines.push('有旅客其實還來得及登機，下次別太快請他改搭下一班喔。');
+  if (r.stories.some((s) => s.good)) lines.push(`今日故事：${r.stories.filter((s) => s.good)[0].text}`);
+  if (lines.length === 0) lines.push('本次登機作業順利結束，辛苦了！');
+  return lines.slice(0, 3);
+}

@@ -1,0 +1,158 @@
+import type { Destination, IssueId, Pax, Save, FlightResult } from './types';
+import { DESTS } from './data';
+import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory } from './personas';
+import { eventsUnlocked } from './progress';
+
+export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+export const ri = (a: number, b: number) => Math.floor(rnd(a, b + 1));
+export const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+export const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+
+function weighted(w: Partial<Record<IssueId, number>>): IssueId {
+  const entries = Object.entries(w) as [IssueId, number][];
+  const total = entries.reduce((s, [, v]) => s + v, 0);
+  let r = Math.random() * total;
+  for (const [k, v] of entries) { r -= v; if (r <= 0) return k; }
+  return entries[0][0];
+}
+
+const OTHER_FLIGHTS = [['FM 731', '大阪'], ['FM 615', '香港'], ['FM 842', '新加坡'], ['FM 509', '福岡'], ['FM 923', '雪梨']];
+const LETTERS = 'ABCDEFGHJK';
+
+let uid = 1;
+// 依人物設定建立旅客：外觀、類型、姓名、故事、需求、異常全部來自同一個 persona，生成後不再改寫
+export function makePax(dest: Destination, persona: Persona, issue: IssueId | null, groups: number, featured?: FeaturedStory): Pax {
+  const other = pick(OTHER_FLIGHTS);
+  const need: Pax['need'] = persona.need && issue !== 'wheelchair' ? persona.need : null;
+  const name = featured?.name || pick(persona.names);
+  const p: Pax = {
+    id: uid++, name, kind: persona.kind, 
+    sprite: persona.sprite, flip: false, // 不使用鏡像，避免角色失真
+    bag: persona.extraBag && Math.random() < 0.6 ? pick(['p_suit_blue', 'p_suit_pink'] as const) : undefined,
+    story: featured?.story || pick(persona.stories),
+    flightNo: issue === 'wrongGate' ? other[0] : dest.flightNo,
+    dest: issue === 'wrongGate' ? other[1] : dest.city,
+    seat: `${ri(3, 42)}${LETTERS[ri(0, 9)]}`,
+    group: persona.priority || need || issue === 'wheelchair' ? 0 : ri(1, groups),
+    need, issue,
+    patience: featured?.patience ?? (persona.kind === 'rush' ? 70 : 100),
+    sat: 78, state: 'queue', status: 'pending', scanned: false, holdCount: 0,
+    expr: persona.kind === 'rush' ? 'anxious' : 'neutral', x: 1400,
+    featured: featured?.id, featuredTitle: featured?.title, origIssue: issue,
+  };
+  return p;
+}
+
+// 在相容的人物設定中，挑目前出現次數最少的（平均分配，又不違背人物設定）
+function pickPersona(cands: Persona[], count: Record<string, number>, weighted = false): Persona {
+  // 協助旅客、外籍旅客每班最多 2 位；年長／需要協助的旅客（共用輪椅或長者造型）合計最多 3 位
+  const elders = Object.keys(count).filter((k) => PERSONAS[k]?.kind === 'elder').reduce((a, k) => a + count[k], 0);
+  const capped = cands.filter((c) => !(c.weight <= 1 && (count[c.sprite] || 0) >= 2) && !(c.kind === 'elder' && elders >= 3));
+  if (capped.length) cands = capped;
+  const min = Math.min(...cands.map((c) => count[c.sprite] || 0));
+  let pool = cands.filter((c) => (count[c.sprite] || 0) === min);
+  if (weighted) { const w: Persona[] = []; pool.forEach((c) => { for (let i = 0; i < Math.max(1, c.weight); i++) w.push(c); }); pool = w; }
+  const pz = pick(pool);
+  count[pz.sprite] = (count[pz.sprite] || 0) + 1;
+  return pz;
+}
+
+export function generateFlight(dest: Destination, save: Save, rank: number, challenge = false): { pax: Pax[]; late: Pax[] } {
+  const scLv = save.upgrades.scanner || 0;
+  const allowed = eventsUnlocked(rank);
+  const w: Partial<Record<IssueId, number>> = {};
+  (Object.entries(dest.weights) as [IssueId, number][]).forEach(([k, v]) => { if (allowed.has(k) && k !== 'late') w[k] = v; });
+  if (w.scanFail) w.scanFail = w.scanFail * [1, 0.7, 0.4, 0.12][scLv];
+  if (!Object.keys(w).length) w.scanFail = 1;
+  const nPax = dest.pax + (challenge ? 3 : 0);
+  const rate = Math.min(0.75, dest.issueRate + (challenge ? 0.15 : 0));
+  const count: Record<string, number> = {};
+  // 今日故事旅客：每班 2 位（依職級解鎖的事件決定可出現的故事）
+  const stories = FEATURED.filter((f) => f.minRank <= rank && (!f.issue || allowed.has(f.issue))).sort(() => Math.random() - 0.5).slice(0, 2);
+  const lateStory = stories.find((f) => f.issue === 'late');
+  const inQueueStories = stories.filter((f) => f.issue !== 'late');
+
+  const slots: { issue: IssueId | null; story?: FeaturedStory }[] = [];
+  inQueueStories.forEach((f) => slots.push({ issue: f.issue, story: f }));
+  const nIssues = Math.max(0, Math.round(nPax * rate) - inQueueStories.filter((f) => f.issue).length);
+  // 只能由單一人物設定處理的異常（輪椅協助）每班最多 1 件，避免同一張角色圖重複
+  let wheel = inQueueStories.some((f) => PERSONAS[f.persona].sprite === 'pax_special') ? 1 : 0;
+  for (let i = 0; i < nIssues; i++) {
+    let iss = weighted(w);
+    for (let k = 0; k < 5 && iss === 'wheelchair' && wheel >= 1; k++) iss = weighted(w);
+    if (iss === 'wheelchair') { if (wheel >= 1) continue; wheel++; }
+    slots.push({ issue: iss });
+  }
+  while (slots.length < nPax) slots.push({ issue: null });
+  slots.sort(() => Math.random() - 0.5);
+  // 第一位旅客一定是沒有異常的一般旅客（新手好上手）
+  const firstPlain = slots.findIndex((s) => !s.issue && !s.story);
+  if (firstPlain > 0) [slots[0], slots[firstPlain]] = [slots[firstPlain], slots[0]];
+
+  const normal = Object.values(PERSONAS).filter((p) => p.weight > 0);
+  const pax = slots.map((sl) => {
+    if (sl.story) { const pz = PERSONAS[sl.story.persona]; count[pz.sprite] = (count[pz.sprite] || 0) + 1; return makePax(dest, pz, sl.issue, dest.groups, sl.story); }
+    const cands = sl.issue ? personasForIssue(sl.issue) : normal;
+    return makePax(dest, pickPersona(cands, count, !sl.issue), sl.issue, dest.groups);
+  });
+  if (pax[0].group > 1) pax[0].group = 1;
+  // 同一航班內姓名不重複
+  const used = new Set<string>();
+  pax.forEach((p) => {
+    if (p.featured) { used.add(p.name); return; }
+    const pz = PERSONAS[p.sprite];
+    for (let k = 0; k < 8 && used.has(p.name); k++) p.name = pick(pz.names);
+    used.add(p.name);
+  });
+  // 排隊順序：避免相同角色圖前後相鄰（P1-4），只交換順序，不改變任何人物資料
+  // 外觀相近的角色視為同一組（例如兩種輪椅旅客、兩種親子旅客）
+  const lookGroup = (p: Pax) => ({ pax_special: 'wheel', v5_pax_accessibility: 'wheel', pax_family: 'family', v5_pax_parent_child: 'family', pax_rush: 'rush', v5_pax_late: 'rush' } as Record<string, string>)[p.sprite] || p.sprite;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < pax.length; i++) {
+      if (lookGroup(pax[i]) !== lookGroup(pax[i - 1])) continue;
+      const j = pax.findIndex((q, k) => k > i && lookGroup(q) !== lookGroup(pax[i - 1]) && lookGroup(pax[k - 1]) !== lookGroup(pax[i]) && (k + 1 >= pax.length || lookGroup(pax[k + 1]) !== lookGroup(pax[i])));
+      if (j > 0) [pax[i], pax[j]] = [pax[j], pax[i]];
+    }
+  }
+
+  const late: Pax[] = [];
+  if (allowed.has('late') && (lateStory || (dest.weights.late || 0) > 0 || Math.random() < 0.35)) {
+    const pz = lateStory ? PERSONAS[lateStory.persona] : pickPersona(personasForIssue('late'), count);
+    const lp = makePax(dest, pz, 'late', dest.groups, lateStory);
+    for (let k = 0; k < 8 && !lateStory && used.has(lp.name); k++) lp.name = pick(pz.names);
+    lp.state = 'waiting'; late.push(lp);
+  }
+  return { pax, late };
+}
+
+// ===== 旅客最終分類（P0-1）：每位旅客只會落在一個分類 =====
+export type PaxOutcome = 'boarded' | 'referred' | 'notBoarded' | 'deniedDocs' | 'deniedByPlayer' | 'otherFlight';
+export function classifyPax(p: Pax): PaxOutcome {
+  if (p.origIssue === 'wrongGate') return 'otherFlight';        // 走錯登機門、不屬於本航班
+  if (p.boarded) return p.status === 'referred' ? 'referred' : 'boarded';
+  if (p.validDenial) return 'deniedDocs';                       // 證件或資格問題，依規定無法登機
+  if (p.status === 'denied') return 'deniedByPlayer';           // 玩家處理不當（例如請仍來得及的旅客改搭下一班）
+  return 'notBoarded';                                          // 停止登機時尚未完成（排隊、等候、待確認）
+}
+export interface PaxSummary { counts: Record<PaxOutcome, number>; boardable: number; boardedAll: number; total: number; }
+export function summarizePax(list: Pax[]): PaxSummary {
+  const counts: Record<PaxOutcome, number> = { boarded: 0, referred: 0, notBoarded: 0, deniedDocs: 0, deniedByPlayer: 0, otherFlight: 0 };
+  list.forEach((p) => { counts[classifyPax(p)]++; });
+  const boardedAll = counts.boarded + counts.referred;
+  // 本班應登機人數＝全部旅客扣除「非本航班」與「依規定不能登機」
+  const boardable = list.length - counts.otherFlight - counts.deniedDocs;
+  return { counts, boardable, boardedAll, total: list.length };
+}
+
+export function computeStars(r: Omit<FlightResult, 'stars' | 'coins' | 'xp'>) {
+  const correctRate = r.decisions ? r.correct / r.decisions : 1;
+  const eventRate = r.eventsTotal ? r.eventsGood / r.eventsTotal : 1;
+  const eff = r.boardable ? Math.min(1, r.boarded / r.boardable) : 1;
+  const comp = 0.28 * correctRate + 0.22 * (r.sat / 100) + 0.2 * eventRate + 0.3 * eff;
+  let stars = comp >= 0.84 ? 3 : comp >= 0.62 ? 2 : 1;
+  if (r.violations >= 2) stars = Math.min(stars, 1);
+  else if (r.violations === 1) stars = Math.min(stars, 2);
+  return { stars, comp };
+}
+
+export const destById = (id: string) => DESTS.find((d) => d.id === id) || DESTS[0];

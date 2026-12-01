@@ -1,0 +1,181 @@
+// ===== 共用型別 =====
+export type Expr = 'happy' | 'neutral' | 'confused' | 'anxious' | 'angry' | 'thankful';
+export type PaxKind = 'business' | 'vacation' | 'family' | 'rush' | 'special' | 'student' | 'elder' | 'foreign';
+export type HairStyle = 'short' | 'bob' | 'long' | 'bun' | 'spiky' | 'bald' | 'pony' | 'lowbun';
+
+export interface Look {
+  // 舊版 SVG 角色外觀參數（保留給日後擴充用）
+  skin: string;
+  hair: string;
+  hairStyle: HairStyle;
+  top: string;
+  bottom: string;
+  outfit: 'suit' | 'casual' | 'hoodie' | 'dress' | 'uniform' | 'cardigan';
+  accessory?: 'glasses' | 'sunglasses' | 'hat' | 'headphones' | 'none';
+  bag?: 'roller' | 'backpack' | 'tote' | 'big' | 'none';
+  bagColor?: string;
+  wheelchair?: boolean;
+  kid?: { skin: string; hair: string; top: string };
+}
+
+export type IssueId =
+  | 'wrongGate' | 'scanFail' | 'dupSeat' | 'bigBag' | 'seatChange'
+  | 'late' | 'passport' | 'wheelchair';
+
+export type GlobalEventId = 'gateChange' | 'captain';
+export type EventId = IssueId | GlobalEventId;
+
+export type Need = 'language' | 'elderly' | null;
+
+// 旅客作業狀態（與畫面位置 PaxState 分開）
+export type PaxStatus = 'pending' | 'resolved' | 'waiting' | 'boarded' | 'referred' | 'denied' | 'redirected';
+
+export type PaxState = 'queue' | 'counter' | 'boarding' | 'waiting' | 'leaving' | 'done';
+
+import type { ArtKey } from './art';
+
+export interface Pax {
+  id: number;
+  sprite: ArtKey;
+  flip: boolean;
+  story: string;
+  talked?: boolean;
+  name: string;
+  kind: PaxKind;
+  look?: Look; // 舊版 SVG 角色外觀（已改用 PNG 角色圖，不再生成）
+  flightNo: string;
+  dest: string;
+  seat: string;
+  group: number; // 0 = 優先登機
+  need: Need;
+  issue: IssueId | null;
+  patience: number; // 0-100
+  sat: number; // 0-100 該旅客滿意度
+  state: PaxState;
+  status: PaxStatus;
+  validDenial?: boolean; // 依規定不得登機（非玩家失誤），不列入可登機人數
+  denyAt?: number;
+  wasResolved?: boolean;
+  featured?: string; // 今日故事旅客 id
+  featuredTitle?: string;
+  prepped?: boolean; // 已透過對話事先確認狀況
+  violated?: boolean; // 這位旅客的處理中曾出現違規選項
+  note?: string; // 查驗狀態說明（顯示在登機證下方）
+  talkGood?: boolean;
+  hadIssue?: boolean;
+  lineUntil?: number;
+  origIssue?: IssueId | null; // 生成時的異常（統計用，不會被改寫）
+  bag?: 'p_suit_blue' | 'p_suit_pink'; // 額外的行李箱配件（素材包道具），增加外觀變化
+  bestEv?: boolean; // 遊戲經過秒數到達後，判定無法提出有效證件
+  scanned: boolean;
+  scanFailedOnce?: boolean;
+  returnAt?: number; // 遊戲經過秒數 之後回到隊伍
+  holdCount: number;
+  line?: string; // 對話泡泡
+  expr: Expr;
+  x: number; // 場景位置 (0-1280)
+  boarded?: boolean;
+}
+
+export interface EventOption {
+  label: string;
+  sub?: string;
+  good: 'best' | 'ok' | 'bad' | 'violation';
+  time: number; // 花費秒數
+  sat: number; // 旅客/整體滿意度變化
+  result: string;
+  outcome: 'resolve' | 'refer' | 'hold' | 'redirect' | 'deny' | 'stay' | 'retry' | 'repack' | 'none';
+}
+
+export interface GameEventDef {
+  id: EventId;
+  title: string;
+  icon: string; // 簡短標籤
+  desc: (p?: Pax) => string;
+  options: (p?: Pax) => EventOption[];
+}
+
+export interface Destination {
+  id: string;
+  city: string;
+  cityEn: string;
+  code: string;
+  flightNo: string;
+  minRank: number;
+  pax: number;
+  seconds: number; // 真實秒數 = 遊戲 5 分鐘
+  groups: number;
+  issueRate: number;
+  weights: Partial<Record<IssueId, number>>;
+  globals: GlobalEventId[];
+  challenge?: string;
+  color: string;
+  blurb: string;
+  reward: number;
+  kinds: PaxKind[];
+}
+
+export interface Save {
+  coins: number;
+  xp: number;
+  upgrades: Record<string, number>;
+  owned: string[]; // 已購買造型
+  uniform: string;
+  scene: string;
+  records: FlightRecord[];
+  best: Record<string, number>; // dest -> best stars
+  settings: { sfx: boolean; ambient: boolean; hints: boolean };
+  flights: number;
+  tutorialSeen: boolean;
+  staff: 'f' | 'm';
+  achievements: string[];
+  stats: { assisted: number; stories: number; routes: string[] };
+  challenge: boolean; // 主管挑戰模式
+}
+
+export interface FlightRecord {
+  dest: string;
+  flightNo: string;
+  stars: number;
+  score: number;
+  boarded: number;
+  total: number;
+  sat: number;
+  coins: number;
+  date: number;
+}
+
+export interface FlightResult {
+  dest: Destination;
+  faces: ArtKey[];
+  score: number;
+  boarded: number; // 完成登機（含協助登機）
+  referred: number; // 其中由協助人員陪同登機
+  boardable: number;
+  denied: number;
+  redirected: number;
+  waitingLeft: number; // 結束時仍在等候／未處理
+  total: number;
+  correct: number;
+  decisions: number;
+  sat: number;
+  eventsGood: number;
+  eventsTotal: number;
+  violations: number;
+  stars: number;
+  coins: number;
+  xp: number;
+  early: boolean;
+  timeLeft: number;
+  log: string[];
+  validDenied: number;
+  playerDenied: number;
+  talkGood: number;
+  talkTotal: number;
+  stories: { title: string; text: string; good: boolean }[];
+  recap: { ev: string; title: string; name: string; good: 'best' | 'ok' | 'bad' | 'violation'; text: string }[];
+  missions: { id: string; title: string; reward: number; done: boolean }[];
+  newAch: string[];
+  rankBefore: number;
+  challenge: boolean;
+}

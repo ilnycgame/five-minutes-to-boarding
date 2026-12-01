@@ -1,0 +1,62 @@
+// 遊戲素材匯入表。
+// - 角色／背景／UI：素材包 boarding_five_minutes_assets.zip（已清理碎片、裁切固定文字）
+// - v5/：V5 美術增補包 boarding_v5_art_booster.zip（已去除約 1～2px 去背白邊，屬初步修整）
+// - ev_*、e_*、logo、p_coin/p_star/p_heart/p_pass/p_seat/p_headphones/p_coffee：先前提供的美術設定稿
+// 更新素材時以同名檔案覆蓋即可。
+import bg_gate from './assets/bg_gate.png';
+import e_excl from './assets/e_excl.png';
+import e_heart from './assets/e_heart.png';
+import e_question from './assets/e_question.png';
+import e_sweat2 from './assets/e_sweat2.png';
+import ev_bigBag from './assets/ev_bigBag.png';
+import ev_captain from './assets/ev_captain.png';
+import ev_dupSeat from './assets/ev_dupSeat.png';
+import ev_gateChange from './assets/ev_gateChange.png';
+import ev_late from './assets/ev_late.png';
+import ev_passport from './assets/ev_passport.png';
+import ev_scanFail from './assets/ev_scanFail.png';
+import ev_seatChange from './assets/ev_seatChange.png';
+import ev_wheelchair from './assets/ev_wheelchair.png';
+import ev_wrongGate from './assets/ev_wrongGate.png';
+import fg_counter from './assets/fg_counter.png';
+import ic_allow from './assets/ic_allow.png';
+import ic_assist from './assets/ic_assist.png';
+import ic_hold from './assets/ic_hold.png';
+import ic_score from './assets/ic_score.png';
+import ic_timer from './assets/ic_timer.png';
+import logo from './assets/logo.png';
+import p_coffee from './assets/p_coffee.png';
+import p_coin from './assets/p_coin.png';
+import p_headphones from './assets/p_headphones.png';
+import p_heart from './assets/p_heart.png';
+import p_pass from './assets/p_pass.png';
+import p_passport from './assets/p_passport.png';
+import p_plane from './assets/p_plane.png';
+import p_scanner from './assets/p_scanner.png';
+import p_seat from './assets/p_seat.png';
+import p_star from './assets/p_star.png';
+import p_suit_blue from './assets/p_suit_blue.png';
+import p_suit_pink from './assets/p_suit_pink.png';
+import pax_business from './assets/pax_business.png';
+import pax_family from './assets/pax_family.png';
+import pax_foreign from './assets/pax_foreign.png';
+import pax_lost from './assets/pax_lost.png';
+import pax_rush from './assets/pax_rush.png';
+import pax_special from './assets/pax_special.png';
+import pax_vacation from './assets/pax_vacation.png';
+import staff_female from './assets/staff_female.png';
+import staff_male from './assets/staff_male.png';
+import v5_pax_accessibility from './assets/v5/pax_accessibility.png';
+import v5_pax_businesswoman from './assets/v5/pax_businesswoman.png';
+import v5_pax_late from './assets/v5/pax_late.png';
+import v5_pax_parent_child from './assets/v5/pax_parent_child.png';
+import v5_pax_senior from './assets/v5/pax_senior.png';
+import v5_pax_tourist from './assets/v5/pax_tourist.png';
+import v5_staff_female_computer from './assets/v5/staff_female_computer.png';
+import v5_staff_female_guide from './assets/v5/staff_female_guide.png';
+import v5_staff_female_scan from './assets/v5/staff_female_scan.png';
+import v5_staff_female_welcome from './assets/v5/staff_female_welcome.png';
+import v5_staff_male_check from './assets/v5/staff_male_check.png';
+import v5_staff_male_welcome from './assets/v5/staff_male_welcome.png';
+export const ART = { bg_gate, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_gateChange, ev_late, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome };
+export type ArtKey = keyof typeof ART;

@@ -1,0 +1,413 @@
+import React, { useEffect, useState } from 'react';
+import type { Save, FlightResult, Destination } from '../types';
+import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
+import { ACHIEVEMENTS, RANK_REWARDS, makeComment } from '../progress';
+import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
+import type { ArtKey } from '../art';
+import { audio } from '../audio';
+
+function Coin({ size = 24 }: { size?: number }) { return <Img k="p_coin" style={{ height: size, verticalAlign: 'middle' }} />; }
+function StarImg({ on, size = 60 }: { on: boolean; size?: number }) { return <Img k="p_star" className={on ? '' : 'star-off'} style={{ height: size }} />; }
+
+function TopBar({ save, onBack, title }: { save: Save; onBack: () => void; title: string }) {
+  return (
+    <div className="topbar">
+      <button className="back2" onClick={() => { audio.play('click'); onBack(); }}><Glyph name="back" size={22} />返回</button>
+      <div className="sheet-tag big">{title}</div>
+      <div className="wallet2"><Coin /> {save.coins}</div>
+    </div>
+  );
+}
+
+// ================= 首頁 =================
+export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
+  const r = rankOf(save.xp);
+  const items: { id: string; label: string; cls: string; icon: 'plane' | 'badge' | 'book' | 'gear' }[] = [
+    { id: 'select', label: '開始值勤', cls: 'u-start', icon: 'plane' },
+    { id: 'staff', label: '我的地勤', cls: 'u-blue', icon: 'badge' },
+    { id: 'records', label: '航班紀錄', cls: 'u-pink', icon: 'book' },
+    { id: 'settings', label: '設定', cls: 'u-mint', icon: 'gear' },
+  ];
+  return (
+    <div className={`screen home2 scene-${save.scene}`}>
+      <Img k="bg_gate" className="home-bg" />
+      <div className="scene-grade" />
+      <div className="home-veil" />
+      <Img k="p_plane" className="home-fly" />
+      <Img k="logo" className="home-logo" />
+      <div className="home-grid">
+        {items.map((it) => (
+          <button key={it.id} className={`ubtn ${it.cls} home-btn`} onClick={() => { audio.ensure(); audio.play('click'); go(it.id); }}>
+            <Glyph name={it.icon} size={34} />{it.label}
+          </button>
+        ))}
+      </div>
+      <div className="home-chars">
+        <Img k="pax_family" className="hc hc1" />
+        <Img k="pax_vacation" className="hc hc2" />
+        <StaffImg g={save.staff} mood="happy" className="hc hc-staff" />
+        <Img k="pax_business" className="hc hc3" />
+      </div>
+      <div className="home-bubble">每一班飛機都要準時起飛，<br />但每位旅客都有自己的故事。</div>
+      <div className="home-board">
+        <div className="hb-title"><Glyph name="plane" size={20} />今日航班資訊</div>
+        <div className="hb-head"><span>航班</span><span>目的地</span><span>狀態</span></div>
+        {DESTS.map((d) => {
+          const locked = d.minRank > r; const best = save.best[d.id] || 0;
+          return (<div key={d.id} className={`hb-row ${locked ? 'locked' : ''}`}>
+            <span><i />{d.flightNo}</span><span>{d.city}</span>
+            <span className={locked ? 'st-lock' : best ? 'st-done' : 'st-open'}>{locked ? `需${RANKS[d.minRank].name}` : best ? '★'.repeat(best) : '登機中'}</span>
+          </div>);
+        })}
+      </div>
+      <div className="home-badges">
+        <span className="pill">{RANKS[r].name}</span>
+        <span className="pill"><Coin size={22} /> {save.coins}</span>
+        <span className="pill">已執勤 {save.flights} 班</span>
+      </div>
+    </div>
+  );
+}
+
+const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_lost', bkk: 'pax_vacation', par: 'pax_foreign', nyc: 'pax_rush' };
+
+// ================= 航班選擇 =================
+export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onStart: (d: Destination) => void }) {
+  const r = rankOf(save.xp);
+  const [sel, setSel] = useState(DESTS.filter((d) => d.minRank <= r).slice(-1)[0].id);
+  const d = DESTS.find((x) => x.id === sel)!;
+  return (
+    <div className="screen paper">
+      <TopBar save={save} onBack={onBack} title="選擇今日航班" />
+      <div className="sel-body">
+        <div className="fids-board">
+          <div className="fb-head"><span>航班</span><span>目的地</span><span>登機門</span><span>狀態</span></div>
+          {DESTS.map((x) => {
+            const locked = x.minRank > r; const best = save.best[x.id] || 0;
+            return (
+              <button key={x.id} className={`fb-row ${sel === x.id ? 'on' : ''} ${locked ? 'locked' : ''}`} onClick={() => { audio.play('click'); if (!locked) setSel(x.id); }}>
+                <span><i style={{ background: x.color }} />{x.flightNo}</span>
+                <span>{x.city}<small>{x.cityEn}</small></span>
+                <span>B16</span>
+                <span className="fb-state">{locked ? `需：${RANKS[x.minRank].name}` : best ? <span className="mini-stars">{[1, 2, 3].map((n) => <StarImg key={n} on={n <= best} size={20} />)}</span> : '準備登機'}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="card sd">
+          <div className="sd-scroll">
+          <div className="sd-top" style={{ background: `linear-gradient(135deg, ${d.color}, #FFF9F0)` }}>
+            <Img k="p_plane" className="sd-plane2" />
+            <Img k={DEST_SPRITE[d.id]} className="sd-pax" />
+            <div className="sd-route">TPE ✈ {d.code}</div>
+          </div>
+          <div className="sd-title">{d.city} <small>{d.cityEn}</small></div>
+          <p className="sd-blurb">{d.blurb}</p>
+          <div className="sd-stats">
+            <div><label>旅客</label><b>約 {d.pax} 位</b></div>
+            <div><label>登機組別</label><b>{d.groups} 組</b></div>
+            <div><label>難度</label><b>{'★'.repeat(d.minRank + 1)}<span className="dim">{'★'.repeat(4 - d.minRank)}</span></b></div>
+            <div><label>基本報酬</label><b><Coin size={18} /> {d.reward}</b></div>
+          </div>
+          <div className="sd-time">距離停止登機：遊戲時間 5:00（實際約 3 分鐘）。倒數結束即停止登機。</div>
+          {d.challenge && r >= 3 && <div className="sd-challenge">{d.challenge}</div>}
+          <div className="sd-events">目前職級會遇到的事件：{RANK_REWARDS.slice(0, r + 1).flatMap((x) => x.events).join('、')}</div>
+          {r >= 4 && <label className="sd-toggle" onClick={() => { audio.play('click'); setSave({ ...save, challenge: !save.challenge }); }}><span className={`switch ${save.challenge ? 'on' : ''}`}><i /></span>主管挑戰模式（旅客 +3、異常增加、報酬 ×1.5）</label>}
+          </div>
+          <button className="ubtn u-start wide big" onClick={() => { audio.play('ok'); onStart(d); }}><Glyph name="plane" size={34} />開始登機作業</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ================= 我的地勤 =================
+const UP_ICON: Record<string, ArtKey> = { scanner: 'p_pass', monitor: 'p_passport', seats: 'p_seat', mic: 'p_headphones' };
+const LOUNGE_ICON: Record<string, ArtKey> = { l_plant: 'p_heart', l_coffee: 'p_coffee', l_poster: 'p_plane', l_sofa: 'p_seat' };
+
+export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save) => void; onBack: () => void }) {
+  const [tab, setTab] = useState<'equip' | 'scene' | 'lounge' | 'rank' | 'ach'>('equip');
+  const [msg, setMsg] = useState('');
+  const r = rankOf(save.xp); const next = RANKS[r + 1];
+  const prog = next ? (save.xp - RANKS[r].xp) / (next.xp - RANKS[r].xp) : 1;
+  const flash = (m: string) => { setMsg(m); window.setTimeout(() => setMsg(''), 1800); };
+  const buyUp = (id: string) => {
+    const u = UPGRADES.find((x) => x.id === id)!; const lv = save.upgrades[id] || 0;
+    if (lv >= u.max) return; const cost = u.cost[lv];
+    if (save.coins < cost) { audio.play('err'); flash('遊戲幣不足，再飛幾班吧！'); return; }
+    audio.play('coin'); setSave({ ...save, coins: save.coins - cost, upgrades: { ...save.upgrades, [id]: lv + 1 } }); flash(`${u.name} 升級完成！`);
+  };
+  const buyCos = (id: string) => {
+    const c = COSMETICS.find((x) => x.id === id)!;
+    if (save.owned.includes(id)) { if (c.type === 'scene') { audio.play('pop'); setSave({ ...save, scene: id }); flash(`下一班將在「${c.name}」值勤`); } return; }
+    if (save.coins < c.cost) { audio.play('err'); flash('遊戲幣不足'); return; }
+    audio.play('coin');
+    const ns = { ...save, coins: save.coins - c.cost, owned: [...save.owned, id] };
+    if (c.type === 'scene') ns.scene = id;
+    setSave(ns); flash(`購買 ${c.name}！`);
+  };
+  return (
+    <div className="screen paper">
+      <TopBar save={save} onBack={onBack} title="我的地勤" />
+      <div className="staff-body">
+        <div className="card staff-left2">
+          <div className="sheet-tag">選擇地勤主角</div>
+          <div className="turn">
+            {(['f', 'm'] as const).map((gk) => (
+              <button key={gk} className={`pick ${save.staff === gk ? 'on' : ''}`} onClick={() => { audio.play('pop'); setSave({ ...save, staff: gk }); }}>
+                <Img k={staffKey(gk)} /><span>{gk === 'f' ? '女地勤' : '男地勤'}</span>
+              </button>
+            ))}
+          </div>
+          <div className="sl-rank">{RANKS[r].name}<small>{RANKS[r].en}</small></div>
+          <div className="xpbar"><div style={{ width: `${prog * 100}%` }} /></div>
+          <div className="muted small">{next ? `經驗 ${save.xp} / ${next.xp}　下一階：${next.name}` : '已達最高職級！'}</div>
+          <div className="rank-path">{RANKS.map((k, i) => <span key={k.name} className={i <= r ? 'on' : ''}>{k.name}</span>)}</div>
+        </div>
+        <div className="staff-right">
+          <div className="tabs2">
+            {([['equip', '設備升級'], ['scene', '機場場景'], ['lounge', '休息室'], ['rank', '升職獎勵'], ['ach', '成就']] as const).map(([k, l]) => (
+              <button key={k} className={tab === k ? 'on' : ''} onClick={() => { audio.play('click'); setTab(k); }}>{l}</button>
+            ))}
+          </div>
+          {tab === 'equip' && (
+            <div className="grid2">
+              {UPGRADES.map((u) => {
+                const lv = save.upgrades[u.id] || 0; const maxed = lv >= u.max;
+                return (
+                  <div key={u.id} className="ucard2">
+                    <div className="uc-icon"><Img k={UP_ICON[u.id]} /></div>
+                    <div className="uc-body">
+                      <div className="uc-name">{u.name} <span className="lv">Lv.{lv}</span></div>
+                      <div className="uc-now">{u.desc[lv]}</div>
+                      {!maxed && <div className="uc-next">下一級：{u.desc[lv + 1]}</div>}
+                    </div>
+                    <button className="ubtn u-buy" disabled={maxed} onClick={() => buyUp(u.id)}>{maxed ? '已滿級' : <><Coin size={20} /> {u.cost[lv]}</>}</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {tab === 'scene' && (
+            <div className="grid2">
+              {COSMETICS.filter((c) => c.type === 'scene').map((c) => {
+                const own = save.owned.includes(c.id); const using = save.scene === c.id;
+                return (
+                  <div key={c.id} className="ucard2">
+                    <div className={`uc-scene scene-${c.id}`}><Img k="bg_gate" /><div className="scene-grade" /></div>
+                    <div className="uc-body"><div className="uc-name">{c.name}</div><div className="uc-now">{c.desc}</div></div>
+                    <button className="ubtn u-buy" disabled={using} onClick={() => buyCos(c.id)}>{using ? '使用中' : own ? '使用' : <><Coin size={20} /> {c.cost}</>}</button>
+                  </div>
+                );
+              })}
+              <div className="ucard2 note"><div className="uc-body"><div className="uc-name">制服款式</div><div className="uc-now">需要地勤換裝的角色素材，素材到位後開放。</div></div></div>
+            </div>
+          )}
+          {tab === 'rank' && (
+            <div className="rank-list">
+              {RANKS.map((k, i) => {
+                const rw = RANK_REWARDS[i];
+                const items = [...rw.routes.map((x) => `航線：${x}`), ...rw.events.map((x) => `事件：${x}`), ...rw.scenes.map((x) => `場景：${x}`), ...rw.features];
+                return (<div key={k.name} className={`rank-item ${i <= r ? 'on' : ''}`}>
+                  <div className="ri-name">{i <= r ? '✓ ' : ''}{k.name}<small>{k.xp} EXP</small></div>
+                  <div className="ri-items">{items.map((x) => <span key={x}>{x}</span>)}</div>
+                </div>);
+              })}
+              <div className="muted small">新制服需要地勤換裝的角色素材，素材到位後會加入升職獎勵。</div>
+            </div>
+          )}
+          {tab === 'ach' && (
+            <div className="grid2">
+              {ACHIEVEMENTS.map((a) => {
+                const got = (save.achievements || []).includes(a.id);
+                return (<div key={a.id} className={`ucard2 ${got ? '' : 'locked-ach'}`}>
+                  <div className="uc-icon"><Img k="p_star" className={got ? '' : 'star-off'} /></div>
+                  <div className="uc-body"><div className="uc-name">{a.title}</div><div className="uc-now">{a.desc}</div></div>
+                </div>);
+              })}
+            </div>
+          )}
+          {tab === 'lounge' && (
+            <div className="grid2">
+              {COSMETICS.filter((c) => c.type === 'lounge').map((c) => {
+                const own = save.owned.includes(c.id);
+                return (
+                  <div key={c.id} className="ucard2">
+                    <div className="uc-icon"><Img k={LOUNGE_ICON[c.id]} /></div>
+                    <div className="uc-body"><div className="uc-name">{c.name}</div><div className="uc-now">{c.desc}</div></div>
+                    <button className="ubtn u-buy" disabled={own} onClick={() => buyCos(c.id)}>{own ? '已擺放' : <><Coin size={20} /> {c.cost}</>}</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+      {msg && <div className="toast">{msg}</div>}
+    </div>
+  );
+}
+
+// ================= 航班紀錄 =================
+export function Records({ save, onBack }: { save: Save; onBack: () => void }) {
+  const recs = [...save.records].reverse();
+  const total = save.records.reduce((s, r) => s + r.boarded, 0);
+  return (
+    <div className="screen paper">
+      <TopBar save={save} onBack={onBack} title="航班紀錄" />
+      <div className="rec-body">
+        <div className="rec-sum">
+          <div className="card"><label>總執勤班次</label><b>{save.flights}</b></div>
+          <div className="card"><label>累計登機旅客</label><b>{total}</b></div>
+          <div className="card"><label>三星航班</label><b>{save.records.filter((r) => r.stars === 3).length}</b></div>
+          <div className="card ach">{DESTS.map((d) => <span key={d.id} className={save.best[d.id] === 3 ? 'on' : ''}>{d.city} {save.best[d.id] === 3 ? '★' : '☆'}</span>)}</div>
+        </div>
+        <div className="card rec-list">
+          {recs.length === 0 && <div className="empty"><Img k={staffKey(save.staff)} style={{ height: 110 }} /><br />還沒有任何航班紀錄，快去值勤第一班吧！</div>}
+          {recs.slice(0, 30).map((r, i) => (
+            <div key={i} className="rec-row">
+              <span className="rr-fl">{r.flightNo}</span><span className="rr-city">{r.dest}</span>
+              <span className="mini-stars">{[1, 2, 3].map((n) => <StarImg key={n} on={n <= r.stars} size={20} />)}</span>
+              <span>{r.boarded}/{r.total} 位</span><span>服務滿意度 {r.sat}%</span><span><Coin size={18} /> {r.coins}</span>
+              <span className="muted">{new Date(r.date).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ================= 設定 =================
+export function Settings({ save, setSave, onBack, onReset }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onReset: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const tog = (k: keyof Save['settings']) => { audio.play('click'); setSave({ ...save, settings: { ...save.settings, [k]: !save.settings[k] } }); };
+  const rows: [keyof Save['settings'], string, string][] = [
+    ['sfx', '音效', '掃描聲、提示音、廣播鈴聲'], ['ambient', '機場環境音', '航廈背景環境聲'], ['hints', '設備提示', '已購買櫃檯設備時顯示核對提示'],
+  ];
+  return (
+    <div className="screen paper">
+      <TopBar save={save} onBack={onBack} title="設定" />
+      <div className="set-body">
+        {rows.map(([k, l, d]) => (
+          <div key={k} className="card set-row" onClick={() => tog(k)}>
+            <div><b>{l}</b><small>{d}</small></div>
+            <div className={`switch ${save.settings[k] ? 'on' : ''}`}><i /></div>
+          </div>
+        ))}
+        <div className="card set-row" onClick={() => { audio.play('click'); setSave({ ...save, tutorialSeen: false }); }}>
+          <div><b>重新顯示新手教學</b><small>下一班開始時再看一次前輩的說明</small></div>
+          <span className="muted">{save.tutorialSeen ? '重新啟用' : '已啟用'}</span>
+        </div>
+        <div className="card set-row danger" onClick={() => setConfirm(true)}><div><b>重置遊戲進度</b><small>清除遊戲幣、升級與紀錄（無法復原）</small></div></div>
+        <p className="muted small center">進度只儲存在這台裝置的瀏覽器中，不需要登入。</p>
+      </div>
+      {confirm && (
+        <div className="overlay"><div className="pause2">
+          <Img k={staffKey(save.staff)} style={{ height: 110 }} />
+          <div className="ev2-title">確定要重置嗎？</div>
+          <p className="muted">所有遊戲幣、升級與航班紀錄都會被清除。</p>
+          <button className="ubtn u-hold wide" onClick={() => setConfirm(false)}>取消</button>
+          <button className="ubtn u-pink wide" onClick={() => { setConfirm(false); onReset(); }}>確定重置</button>
+        </div></div>
+      )}
+    </div>
+  );
+}
+
+// ================= 航班結算 =================
+export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: FlightResult; save: Save; rankUp: string | null; onAgain: () => void; onHome: () => void; onUpgrade: () => void }) {
+  const [shown, setShown] = useState(0);
+  const [count, setCount] = useState(0);
+  const [comment] = useState(() => makeComment(r));
+  useEffect(() => {
+    audio.play('pa');
+    const ts: number[] = [];
+    for (let i = 1; i <= 3; i++) ts.push(window.setTimeout(() => { setShown(i); if (i <= r.stars) audio.play('star'); }, 900 + i * 400));
+    ts.push(window.setTimeout(() => audio.play('coin'), 2400));
+    let n = 0; const iv = window.setInterval(() => { n = Math.min(r.coins, n + Math.ceil(r.coins / 25)); setCount(n); if (n >= r.coins) window.clearInterval(iv); }, 50);
+    return () => { ts.forEach(clearTimeout); clearInterval(iv); };
+  }, [r]);
+  const rate = r.decisions ? Math.round(r.correct / r.decisions * 100) : 100;
+  const mood: StaffMood = r.stars === 3 ? 'thankful' : r.violations ? 'nervous' : r.stars === 2 ? 'happy' : 'focus';
+  const newRank = rankOf(save.xp);
+  const reward = rankUp ? RANK_REWARDS[newRank] : null;
+  const recap = r.recap.filter((x, i, arr) => arr.findIndex((y) => y.name === x.name && y.ev === x.ev && y.good === x.good) === i).slice(-5);
+  const achDefs = r.newAch.map((id) => ACHIEVEMENTS.find((a) => a.id === id)!).filter(Boolean);
+  const grade = r.stars === 3 ? '優秀' : r.stars === 2 ? '良好' : '待加強';
+  const doneMissions = r.missions.filter((m) => m.done);
+  return (
+    <div className={`screen result2 scene-${save.scene}`}>
+      <Img k="bg_gate" className="home-bg blur" />
+      <div className="scene-grade" />
+      <div className="card res4">
+        <div className="res4-scroll">
+          {/* 上：本次航班評價與星級 */}
+          <section className="r4-top">
+            <div className="res-staff"><StaffImg g={save.staff} mood={mood} pose="welcome" /></div>
+            <div className="r4-title">
+              <div className="sheet-tag">{r.dest.flightNo} 臺北 → {r.dest.city} · {r.early ? '旅客皆已處理完畢' : '已停止登機'}{r.challenge ? ' · 主管挑戰' : ''}</div>
+              <div className="ev2-title">本次登機作業結束！</div>
+              <div className="res-comment">{comment.map((c, i) => <p key={i}>{c}</p>)}</div>
+            </div>
+            <div className="r4-grade">
+              <div className="res-stars">{[1, 2, 3].map((n) => <div key={n} className={`rstar ${shown >= n ? 'pop' : ''}`}><StarImg on={shown >= n && n <= r.stars} size={n === 2 ? 72 : 58} /></div>)}</div>
+              <div className={`r4-gradetxt g${r.stars}`}>本班評價：{grade}</div>
+            </div>
+          </section>
+          {/* 中：登機人數、正確處理率、服務滿意度 */}
+          <section className="r4-main">
+            <div className="big"><label>成功登機</label><b>{r.boarded}<small> / {r.boardable} 位</small></b><em>{r.referred > 0 ? `含協助登機 ${r.referred} 位` : ' '}</em></div>
+            <div className="big"><label>正確處理率</label><b>{rate}<small>%</small></b><em>{r.decisions} 次判斷</em></div>
+            <div className="big"><label>旅客服務滿意度</label><b>{r.sat}<small>%</small></b><em>{r.sat >= 85 ? '旅客都很滿意' : r.sat >= 65 ? '大致滿意' : '有些旅客不太滿意'}</em></div>
+          </section>
+          <section className="r4-sub">
+            <span title="停止登機時仍在排隊、等候或待確認">未完成登機 <b>{r.waitingLeft}</b></span>
+            <span title="證件或登機資格問題，依規定無法登機">證件問題無法登機 <b>{r.validDenied}</b></span>
+            <span className={r.playerDenied ? 'bad' : ''} title="處理不當而未能登機">處理失誤未登機 <b>{r.playerDenied}</b></span>
+            <span title="走錯登機門，已引導前往正確登機門">非本航班旅客 <b>{r.redirected}</b></span>
+            <span className={r.violations ? 'bad' : ''}>規範遵循 <b>{r.violations ? `${r.violations} 次缺失` : '零缺失'}</b></span>
+            <span>總分 <b>{r.score}</b></span>
+          </section>
+          {/* 下：遊戲幣、經驗值、成就 */}
+          <section className="r4-reward">
+            <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{doneMissions.length > 0 ? `（含任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}）` : ''}</small></div>
+            <div className="rw-xp"><b>EXP +{r.xp}</b>{rankUp && <span className="rankup2">升職！{rankUp}</span>}</div>
+            <div className="rw-ach">
+              {achDefs.length ? achDefs.map((a) => <span key={a.id} className="ach-chip"><Img k="p_star" style={{ height: 22 }} />{a.title}</span>) : <span className="muted small">這班沒有新成就，下一班再挑戰看看！</span>}
+            </div>
+          </section>
+          {reward && (<section className="r4-rank">
+            <div className="col-title pink">升職獎勵</div>
+            <div className="rank-unlocks">{[...reward.routes.map((x) => `新航線：${x}`), ...reward.events.map((x) => `新事件：${x}`), ...reward.scenes.map((x) => `新場景：${x}`), ...reward.features].map((x) => <span key={x}>{x}</span>)}</div>
+          </section>)}
+          {r.missions.length > 0 && (
+            <details className="r4-more">
+              <summary>每班任務（完成 {doneMissions.length} / {r.missions.length}）</summary>
+              {r.missions.map((m) => <div key={m.id} className={`ms-row ${m.done ? 'done' : ''}`}><i>{m.done ? '✓' : '✕'}</i><span>{m.title}</span><b>{m.done ? `+${m.reward}` : ''}</b></div>)}
+            </details>
+          )}
+          <details className="r4-more">
+            <summary>本班特殊事件回顧（今日故事 {r.stories.length} 則・事件 {recap.length} 件）</summary>
+            {r.stories.map((st, i) => <div key={'s' + i} className={`rc-row story ${st.good ? 'g' : 'b'}`}><span className="rc-ic">★</span><span><b>{st.title}</b>{st.text}</span></div>)}
+            {recap.map((x, i) => (
+              <div key={i} className={`rc-row r-${x.good}`}>
+                <Img k={`ev_${x.ev}` as ArtKey} className="rc-img" />
+                <span><b>{x.name}・{x.title}</b>{x.text}</span>
+                <i className="rc-tag">{{ best: '妥善處理', ok: '尚可', bad: '不佳', violation: '違規' }[x.good]}</i>
+              </div>
+            ))}
+            {r.stories.length === 0 && recap.length === 0 && <div className="muted small">這班沒有發生特殊事件，平安順利的一天。</div>}
+          </details>
+        </div>
+        <div className="r4-actions">
+          <button className="ubtn u-ghost" onClick={() => { audio.play('click'); onHome(); }}>回到首頁</button>
+          <button className="ubtn u-blue" onClick={() => { audio.play('click'); onUpgrade(); }}>升級設備</button>
+          <button className="ubtn u-start big r4-again" onClick={() => { audio.play('ok'); onAgain(); }}><Glyph name="plane" size={32} />再飛一班</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const uniformColor = (_s: Save) => '#45556C';

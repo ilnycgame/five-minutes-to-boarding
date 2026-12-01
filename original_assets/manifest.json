@@ -1,0 +1,161 @@
+{
+  "project": "Five Minutes to Boarding",
+  "asset_count": 22,
+  "note": "Cropped independent assets from concept art; some may include artifacts or printed text. Use UI images as references if text needs to be dynamic.",
+  "files": [
+    {
+      "path": "characters/staff_female.png",
+      "pixel_size": [
+        123,
+        211
+      ]
+    },
+    {
+      "path": "characters/staff_male.png",
+      "pixel_size": [
+        152,
+        211
+      ]
+    },
+    {
+      "path": "characters/passenger_business.png",
+      "pixel_size": [
+        115,
+        147
+      ]
+    },
+    {
+      "path": "characters/passenger_vacation.png",
+      "pixel_size": [
+        115,
+        149
+      ]
+    },
+    {
+      "path": "characters/passenger_family.png",
+      "pixel_size": [
+        173,
+        149
+      ]
+    },
+    {
+      "path": "characters/passenger_rushing.png",
+      "pixel_size": [
+        111,
+        148
+      ]
+    },
+    {
+      "path": "characters/passenger_assistance.png",
+      "pixel_size": [
+        144,
+        149
+      ]
+    },
+    {
+      "path": "characters/passenger_international.png",
+      "pixel_size": [
+        111,
+        149
+      ]
+    },
+    {
+      "path": "characters/passenger_wrong_gate.png",
+      "pixel_size": [
+        100,
+        148
+      ]
+    },
+    {
+      "path": "backgrounds/gate_B16.png",
+      "pixel_size": [
+        751,
+        280
+      ]
+    },
+    {
+      "path": "ui/flight_board.png",
+      "pixel_size": [
+        192,
+        117
+      ]
+    },
+    {
+      "path": "ui/boarding_pass.png",
+      "pixel_size": [
+        227,
+        116
+      ]
+    },
+    {
+      "path": "ui/scanner.png",
+      "pixel_size": [
+        100,
+        109
+      ]
+    },
+    {
+      "path": "ui/passport.png",
+      "pixel_size": [
+        106,
+        110
+      ]
+    },
+    {
+      "path": "ui/suitcase_blue.png",
+      "pixel_size": [
+        69,
+        125
+      ]
+    },
+    {
+      "path": "ui/suitcase_pink.png",
+      "pixel_size": [
+        74,
+        125
+      ]
+    },
+    {
+      "path": "ui/airplane.png",
+      "pixel_size": [
+        240,
+        113
+      ]
+    },
+    {
+      "path": "ui/btn_allow.png",
+      "pixel_size": [
+        174,
+        84
+      ]
+    },
+    {
+      "path": "ui/btn_hold.png",
+      "pixel_size": [
+        160,
+        84
+      ]
+    },
+    {
+      "path": "ui/btn_assist.png",
+      "pixel_size": [
+        160,
+        84
+      ]
+    },
+    {
+      "path": "ui/timer.png",
+      "pixel_size": [
+        138,
+        93
+      ]
+    },
+    {
+      "path": "ui/score.png",
+      "pixel_size": [
+        129,
+        92
+      ]
+    }
+  ]
+}
