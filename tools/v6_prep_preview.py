@@ -1,6 +1,6 @@
 import numpy as np, os
 from PIL import Image
-src='/home/claude/v6pilot_in/source_1024/'; out='/home/claude/v6preview/src/assets/v6/'; os.makedirs(out,exist_ok=True)
+import sys; src=sys.argv[1]; out='/home/claude/v6preview/src/assets/v6/'; os.makedirs(out,exist_ok=True)
 def clean(im):
     a=np.array(im); al=a[...,3]
     al[al<=30]=0; al[al>=245]=255; a[...,3]=al
