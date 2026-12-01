@@ -7,9 +7,9 @@ import type { Expr, Pax } from '../types';
 export type Face = 'base' | 'worried' | 'angry';
 
 // 只登錄已通過驗收的表情圖。商務女的「開心」就是 V5.1 原圖；
-// 「生氣」第 3 輪未通過驗收（看起來像驚訝），暫不登錄，會改用「擔心」。
+// 「擔心」第 3 輪通過、「生氣」第 4 輪通過。未登錄生氣圖的角色會改用擔心圖。
 export const PAX_FACES: Partial<Record<string, Partial<Record<Exclude<Face, 'base'>, ArtKey>>>> = {
-  v5_pax_businesswoman: { worried: 'v6_pax_businesswoman_worried' },
+  v5_pax_businesswoman: { worried: 'v6_pax_businesswoman_worried', angry: 'v6_pax_businesswoman_angry' },
 };
 
 export function faceOf(expr: Expr): Face {
