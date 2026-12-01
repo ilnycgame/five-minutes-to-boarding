@@ -25,7 +25,10 @@ class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=root, **k)
     def log_message(self, *a): pass
 H.extensions_map['.webmanifest'] = 'application/manifest+json'
-srv = socketserver.TCPServer(('127.0.0.1', 0), H); port = srv.server_address[1]
+class Quiet(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    def handle_error(self, request, client_address): pass  # 瀏覽器提早關閉連線（例如取消重複的圖片請求）不算錯誤
+srv = Quiet(('127.0.0.1', 0), H); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{port}/{SUB}/'
 
@@ -56,8 +59,14 @@ async def main():
         check('head 連結都解析到子路徑下', all(h.startswith(BASE) for _, h in links), links)
         icon_urls = [urljoin(man['url'], i['src']) for i in data.get('icons', [])] + [h for r, h in links if r == 'apple-touch-icon']
         codes = {u.rsplit('/', 1)[-1]: status(u)[0] for u in icon_urls}
-        if ICONS:
+        if ICONS or all(os.path.exists(os.path.join(site, n)) for n in ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']):
             check('圖示 URL 全部回應 200（含 apple-touch-icon）', all(c == 200 for c in codes.values()), codes)
+            types = {u.rsplit('/', 1)[-1]: status(u)[1] for u in icon_urls}
+            check('圖示以 image/png 提供', all(t.startswith('image/png') for t in types.values()), types)
+            await pg.goto(BASE + 'icon-512.png'); await pg.wait_for_timeout(200)
+            dims = await pg.evaluate("(() => { const i = document.querySelector('img'); return i ? [i.naturalWidth, i.naturalHeight] : null; })()")
+            check('瀏覽器可正常解碼 icon-512.png（512×512）', dims == [512, 512], dims)
+            await pg.goto(BASE); await pg.wait_for_timeout(500)
         else:
             print(f'PEND 圖示尚未提供，目前回應：{codes}（待美術定稿後應全部為 200）')
         try:

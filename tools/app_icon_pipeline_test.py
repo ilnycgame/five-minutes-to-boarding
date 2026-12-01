@@ -40,6 +40,24 @@ try:
     code, log = run(sys.executable, '-I', 'tools/make_app_icons.py', '--master', f'{tmp}/small.png', '--out', out)
     check('主圖小於 1024：拒絕，不放大小圖', code != 0 and '小於 1024' in log)
 
+    # 預先裁圓角（四角黑色）的主圖 → 拒絕
+    blk = master.copy(); bd = ImageDraw.Draw(blk)
+    for (x, y) in [(0, 0), (994, 0), (0, 994), (994, 994)]: bd.rectangle([x, y, x + 29, y + 29], fill=(0, 0, 0, 255))
+    blk.save(f'{tmp}/black_corner.png')
+    code, log = run(sys.executable, '-I', 'tools/make_app_icons.py', '--master', f'{tmp}/black_corner.png', '--out', out)
+    check('主圖四角有黑色（預先裁圓角）：拒絕並提示裁切', code != 0 and '深色像素' in log)
+    big = master.resize((1200, 1200)); bb = ImageDraw.Draw(big)
+    for (x, y) in [(0, 0), (1170, 0), (0, 1170), (1170, 1170)]: bb.rectangle([x, y, x + 29, y + 29], fill=(0, 0, 0, 255))
+    big.save(f'{tmp}/black_corner_1200.png')
+    code, log = run(sys.executable, '-I', 'tools/prepare_icon_master.py', '--src', f'{tmp}/black_corner_1200.png', '--crop', '40', '--out', f'{tmp}/fixed.png')
+    check('prepare_icon_master：裁切後四角無深色像素', code == 0 and os.path.exists(f'{tmp}/fixed.png'), log.strip().splitlines()[-1] if log else '')
+    code, log = run(sys.executable, '-I', 'tools/prepare_icon_master.py', '--src', f'{tmp}/black_corner_1200.png', '--crop', '10', '--out', f'{tmp}/fixed2.png')
+    check('prepare_icon_master：裁切不足時中止', code != 0 and '加大 --crop' in log)
+    bad_corner = f'{tmp}/badcorner'; shutil.copytree(out, bad_corner)
+    ic = Image.open(f'{bad_corner}/icon-512.png').convert('RGB'); ImageDraw.Draw(ic).rectangle([0, 0, 11, 11], fill=(0, 0, 0)); ic.save(f'{bad_corner}/icon-512.png')
+    code, log = run(sys.executable, '-I', 'tools/check_app_icon.py', bad_corner, '--require-icons')
+    check('check：抓出圖示四角的深色像素', code != 0 and 'FAIL icon-512.png 四角沒有深色像素' in log)
+
     # 錯誤案例：check 必須抓出來
     bad = f'{tmp}/bad'; shutil.copytree(out, bad)
     Image.new('RGBA', (180, 180), (0, 0, 0, 0)).save(f'{bad}/apple-touch-icon.png')

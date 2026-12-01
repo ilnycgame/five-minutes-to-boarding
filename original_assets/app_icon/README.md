@@ -3,6 +3,22 @@
 **美術方向以 Issue #6「已確認的美術方向」為準：Q 版機場塔台＋小飛機，韓系可愛插畫風。**
 本文件只說明交付檔案與技術條件，方便 Claude 直接整合。
 
+## 目前採用的美術（2026-12-01）
+
+| 檔案 | 說明 |
+|---|---|
+| `source_chatgpt_1254.png` | ChatGPT 交付、使用者指定的唯一主方案原檔（1254×1254），保持原樣 |
+| `icon_master_1024.png` | 由原檔整理的 1024 主圖：原檔四角已預先裁成圓角並填黑，因此四邊各裁 56px 去除黑角，再縮放到 1024；**沒有重畫或修改主視覺** |
+| `icon_maskable_master_1024.png` | 由主圖產生的 maskable 版：主圖縮到 64% 置中，外圍以邊緣天空色延伸並羽化接縫，塔台與飛機輪廓全部落在中央 80% 圓形內 |
+
+重現指令：
+
+```bash
+python3 -I tools/prepare_icon_master.py --src original_assets/app_icon/source_chatgpt_1254.png --crop 56 --out original_assets/app_icon/icon_master_1024.png
+python3 -I tools/make_app_icons.py --master original_assets/app_icon/icon_master_1024.png --maskable-scale 0.64 \
+  --write-maskable-master original_assets/app_icon/icon_maskable_master_1024.png --out public --preview qa/app_icon/icon_preview.png --bg "#76C4FC"
+```
+
 ## 流程
 
 1. ChatGPT 製作主視覺，交付下方檔案。
@@ -16,7 +32,7 @@ Claude **不重畫、不修改主視覺**，只做縮放、平鋪背景與 maska
 
 | 檔案 | 規格 | 必要 |
 |---|---|---|
-| `icon_master_1024.png` | 1024×1024 正方形 PNG，sRGB，**背景不透明**（淺藍天空 `#A8D8EA` 系），不要自行加圓角或外框 | 必要 |
+| `icon_master_1024.png` | 1024×1024 正方形 PNG，sRGB，**背景不透明**（淺藍天空 `#A8D8EA` 系），**不要自行加圓角、黑角或外框**（工具會偵測四角深色像素並拒絕） | 必要 |
 | `icon_maskable_master_1024.png` | 同一主視覺的 maskable 版：塔台與飛機縮小、集中在中央 **80% 圓形安全區**內，四周用天空背景延伸 | 強烈建議 |
 
 - 沒有 maskable 主圖時，工具會把主圖縮到 80% 置中、邊緣用背景色延伸，但這只是暫代做法，需要目視確認。

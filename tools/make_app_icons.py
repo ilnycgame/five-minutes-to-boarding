@@ -8,7 +8,8 @@
 - apple-touch-icon.png 180、icon-192.png、icon-512.png：由主圖縮小，透明處以背景色填滿（輸出不透明）。
 - icon-maskable-512.png：
   - 有 --maskable-master 就直接縮放（建議：美術以大留白構圖另外繪製）。
-  - 沒有時，把主圖縮到 80% 置中，外圍用主圖邊緣的顏色延伸；這只是暫代做法，必須目視確認。
+  - 沒有時，把主圖縮小（--maskable-scale，預設 0.8）置中，外圍用主圖邊緣的顏色延伸並羽化接縫；
+    縮放比例要讓塔台與飛機的輪廓落在中央 80% 圓形（半徑 40%）內。可用 --write-maskable-master 保存 1024 版本供追溯。
 - 預覽圖：主圖＋66% 安全區、iOS 圓角模擬、Android 圓形與方圓遮罩模擬、64／48 px 縮圖（淺色與深色桌布）。
 """
 import argparse, sys
@@ -63,9 +64,15 @@ def main():
     ap.add_argument('--out', default='public')
     ap.add_argument('--preview')
     ap.add_argument('--bg', default='#A8D8EA')
+    ap.add_argument('--maskable-scale', type=float, default=0.8)
+    ap.add_argument('--write-maskable-master')
     a = ap.parse_args()
     bg = hex_rgb(a.bg)
     master, tr = load_square(a.master, bg)
+    import os as _os; sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    from prepare_icon_master import dark_corner_pixels
+    dk = dark_corner_pixels(master)
+    if dk: sys.exit(f'錯誤：主圖四角有 {dk} 個深色像素，可能預先裁了圓角或有黑角／灰邊。請先用 tools/prepare_icon_master.py 裁切，或請美術提供完整方形背景。')
     if tr: print(f'注意：主圖有 {tr} 個非完全不透明像素，已用背景色 {a.bg} 填滿')
     outs = {}
     for name, size in [('apple-touch-icon.png', 180), ('icon-192.png', 192), ('icon-512.png', 512)]:
@@ -77,11 +84,17 @@ def main():
         mask_note = '使用專用 maskable 主圖'
     else:
         fill = edge_color(master)
-        canvas = Image.new('RGB', (512, 512), fill)
-        inner = master.resize((410, 410), Image.LANCZOS)
-        canvas.paste(inner, (51, 51))
-        outs['icon-maskable-512.png'] = canvas
-        mask_note = f'自動產生（主圖縮到 80% 置中、邊緣色 {"#%02X%02X%02X" % fill} 延伸），需目視確認'
+        S = 1024; k = a.maskable_scale; n = round(S * k); o = (S - n) // 2
+        canvas = Image.new('RGB', (S, S), fill)
+        inner = master.resize((n, n), Image.LANCZOS)
+        feather = max(2, round(n * 0.03))  # 羽化接縫，避免天空漸層與填色之間出現硬邊
+        fmask = Image.new('L', (n, n), 0); ImageDraw.Draw(fmask).rectangle([feather, feather, n - 1 - feather, n - 1 - feather], fill=255)
+        from PIL import ImageFilter
+        fmask = fmask.filter(ImageFilter.GaussianBlur(feather / 2))
+        canvas.paste(inner, (o, o), fmask)
+        if a.write_maskable_master: canvas.save(a.write_maskable_master, optimize=True); print(f'已保存 maskable 主圖 {a.write_maskable_master}')
+        outs['icon-maskable-512.png'] = canvas.resize((512, 512), Image.LANCZOS)
+        mask_note = f'由主圖縮到 {round(k * 100)}% 置中、邊緣色 {"#%02X%02X%02X" % fill} 延伸並羽化接縫，需目視確認'
     for name, im in outs.items():
         im.save(f'{a.out}/{name}', optimize=True)
         print(f'已輸出 {a.out}/{name}（{im.width}×{im.height}，不透明 RGB）')

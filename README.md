@@ -629,14 +629,14 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 - **正式版公告：** 老玩家第一次開啟 v6.0.0 時會看到 6.0.0 的更新重點；`6.0.0-beta.1` 紀錄只在測試版顯示。
 - 合併、部署提交編號與正式網站檢查結果記錄在 PR #4 留言。
 
-## 16. 手機主畫面圖示與安裝資訊（Issue #6，開發中，待美術）
+## 16. 手機主畫面圖示與安裝資訊（Issue #6，PR #8 審查中）
 
-- **美術：** Q 版機場塔台＋小飛機（Issue #6 已確認方向），由 ChatGPT 製作、使用者確認後才整合。交付規格見 `original_assets/app_icon/README.md`。
+- **美術：** Q 版機場塔台＋小飛機（使用者指定的 ChatGPT 主圖）。原檔四角有預先裁的黑色圓角，四邊各裁 56px 後縮成 1024 主圖；maskable 版縮到 64% 置中，主體在 80% 安全區內。來源與重現指令見 `original_assets/app_icon/README.md`。
 - **安裝資訊：**
   - `public/manifest.webmanifest`：名稱「登機前五分鐘」、`start_url`／`scope` 為 `./`、`display: standalone`、192／512／maskable 圖示。
   - `index.html` 加上 `apple-touch-icon`、`icon`、`manifest` 連結與 `apple-mobile-web-app-title`，全部使用相對路徑，GitHub Pages 子路徑下才正確。
 - **建置與發布：** Vite 會把 `public/` 的檔案複製到 `dist/`。`npm run build:release` 會把 `index.html`、manifest 與 4 個圖示一起複製到 `docs/`，缺少圖示時中止。
-- **工具：** `tools/make_app_icons.py`（由 1024 主圖產生各尺寸與預覽圖）、`tools/check_app_icon.py`（靜態檢查）。
+- **工具：** `tools/prepare_icon_master.py`（去除預先圓角／黑角）、`tools/make_app_icons.py`（由 1024 主圖產生各尺寸與預覽圖，主圖有黑角時拒絕）、`tools/check_app_icon.py`（靜態檢查，含四角深色像素）。
 - **限制：**
   - Claude 預覽頁是單一檔案，讀不到外部的 manifest 與圖示（不影響遊戲）；主畫面圖示只能在 GitHub Pages 部署後驗證。
   - 沒有加入離線支援（Service Worker），沒有網路時無法遊玩。

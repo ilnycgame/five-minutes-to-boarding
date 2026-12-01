@@ -1,59 +1,80 @@
-# 手機主畫面圖示 測試報告（Issue #6）— 安裝架構完成，美術待定稿
+# 手機主畫面圖示 測試報告（Issue #6）— 已整合正式美術
 
 - 分支：`feature/app-icon`（從 `main` `23c9b67` 建立）
 - 測試對象：本報告所在的提交
 - 測試日期：2026-12-01
-- **狀態：** manifest、head 連結、發布腳本、轉檔與檢查工具已完成並測試通過。**圖示美術尚未提供**，由 ChatGPT 製作、使用者確認後才整合，所以本 PR 不含任何圖示檔，Issue #6 的美術驗收尚未完成。
+- 美術：ChatGPT 製作、使用者指定的唯一主方案「Q 版機場塔台＋小飛機」。Claude **只做裁切、縮放、maskable 安全區調整與技術整合**，沒有更換概念或重畫。
 
-## 已完成
+## 依 ChatGPT Review（PR #8）處理
 
-| 項目 | 內容 |
+| Review 項目 | 處理 |
 |---|---|
-| `public/manifest.webmanifest` | `name`／`short_name`「登機前五分鐘」、`start_url`／`scope` `./`、`display: standalone`、`background_color`／`theme_color` `#A8D8EA`、icons：192、512、maskable 512 |
-| `index.html` | `apple-touch-icon`、`icon`、`manifest` 連結（相對路徑 `./`）與 `apple-mobile-web-app-title`；保留 viewport、字體、theme-color、iOS meta |
-| 發布流程 | `npm run build:release`＝`vite build`＋`tools/publish_docs.mjs`：`index.html`、manifest、4 個圖示一起複製到 `docs/`；缺少圖示時中止，避免正式網站只更新一半 |
-| `tools/make_app_icons.py` | 由 1024 主圖產生 180／192／512／maskable 512；透明處用背景色填滿；拒絕小於 1024 的主圖；可指定專用 maskable 主圖；產生預覽圖（66%／80% 安全區、iOS 圓角、Android 圓形與方圓、64／48 px、淺色與深色桌布） |
-| `tools/check_app_icon.py` | manifest 欄位與相對路徑、head 連結、圖示尺寸、PNG、背景完全不透明 |
-| `original_assets/app_icon/README.md` | 給 ChatGPT 的交付規格（檔名、尺寸、安全區、流程） |
+| 必須 1：整合真實美術 | 已整合使用者提供的正式主圖。原檔 `original_assets/app_icon/source_chatgpt_1254.png` 原樣保存；產出 4 個圖示＋1024 主圖＋1024 maskable 主圖 |
+| 必須 2：maskable 安全區與接縫 | 依輪廓量測決定縮放比例（見下方），並以像素檢查確認沒有內方框接縫 |
+| 必須 3：正式發布輸出 | 以 `npm run build:release` 相同流程（`vite build`＋`publish_docs.mjs`）輸出到暫存資料夾，靜態檢查與子路徑模擬全部通過。正式的 `docs/` 等使用者同意發布時才更新 |
+| 建議：預先圓角／黑角的視覺 QA | 新增四角深色像素偵測：主圖有黑角時，轉檔工具拒絕；檢查工具對每個圖示都檢查。新增 `tools/prepare_icon_master.py` 以等量裁切去除黑角 |
+
+## 原圖問題與處理
+
+- **原檔問題：** 1254×1254，四角**已預先裁成圓角並填黑**（四角深色像素 576 個）。Issue #6 規定「不加 iOS 預先裁圓角」「不能有深色邊」，直接使用會在手機上出現黑角。
+- **處理方式：** 四邊各裁 56px（1142×1142）→ 縮放為 1024。裁切後四角深色像素 0。
+  - 主體完整，沒有被裁到；內容離四邊最近：右側飛機尾跡 17px、下方地面線 29px。
+  - 沒有重畫任何內容，只移除四角的黑色區域。指令可重現，輸出與提交的主圖逐像素相同。
+
+## maskable 安全區
+
+- 以深藍灰輪廓線量測主體距中心的最遠距離：
+  - 飛機：622px。
+  - 地面線兩端：632px。
+  - 安全區（中央 80% 圓形）半徑為 409.6px，因此縮放比例要 ≤ 0.648，採用 **0.64**。
+- **結果：**
+  - 塔台、飛機、地面線的輪廓**全部**在 80% 安全區內：區外輪廓像素 0／10,769。
+  - Android 圓形遮罩裁到 0。
+- **接縫檢查：** 外圍以主圖邊緣天空色 `#70C4FC` 延伸，接縫羽化 3%。
+  - 四邊接縫帶（±12px）相鄰像素最大跳動：上 1、下 1、左 1。主圖天空本身的自然跳動是 2。
+  - 右側 20 的跳動是飛機白色尾跡自然結束的位置（已放大確認），不是接縫。
+  - 結論：沒有可見的內方框接縫。
+
+## iOS 圓角
+
+- 180 圖示套用 iOS 圓角模擬時，飛機尾翼尖端有 4 個輪廓像素（總輪廓 3,319 個的 0.1%）落在圓角外，肉眼幾乎看不出。
+- 這是原始構圖中飛機的位置造成的；依指示不移動主體，保留現狀，請使用者確認。
+- 主體並非全部在中央 66% 圓形內（飛機在右上角），這是原圖構圖。maskable 版已縮放到安全區內。
+
+## 輸出檔案
+
+| 檔案 | 尺寸 | 檢查 |
+|---|---|---|
+| `public/apple-touch-icon.png` | 180×180 | PNG、不透明、四角無深色 |
+| `public/icon-192.png` | 192×192 | 同上 |
+| `public/icon-512.png` | 512×512 | 同上 |
+| `public/icon-maskable-512.png` | 512×512 | 同上；主體在 80% 安全區內 |
+| `original_assets/app_icon/icon_master_1024.png` | 1024×1024 | 主圖原始檔 |
+| `original_assets/app_icon/icon_maskable_master_1024.png` | 1024×1024 | maskable 原始檔 |
 
 ## 測試結果
 
 | 測試 | 結果 |
 |---|---|
-| TypeScript 型別／建置 | 0 錯誤／成功；建置後 `dist/` 含 `manifest.webmanifest`，head 連結維持相對路徑 |
-| 靜態檢查 `check_app_icon.py`（`public` 與 `dist`） | 14／14；4 個圖示列為「待美術」 |
-| 工具自我測試 `app_icon_pipeline_test.py` | 13／13（用暫存的測試幾何圖形驗證轉檔、錯誤偵測與發布腳本） |
-| GitHub Pages 子路徑模擬 `app_icon_playwright.py`（尚無圖示） | 13／13；圖示 URL 目前為 404（待美術） |
-| GitHub Pages 子路徑模擬（放入暫存測試圖示） | 14／14；manifest 與 4 個圖示 URL 都回 200 |
-| 事件規則／表情切換／版本與公告 | 全部通過 |
-| QA 檢查清單／邏輯回歸 10 班／登機門標示 | 29／29、10／10、2／2 |
-| 手機頁面 5 種尺寸 | 小按鈕 0（與 v6.0.0 相同） |
-
-### 子路徑模擬的內容
-
-在本機用 http 伺服器把建置結果放在 `/five-minutes-to-boarding/` 下，用 Chrome 內建的 `Page.getAppManifest` 解析：
-- manifest 位於子路徑下、解析沒有錯誤、回應 200（`application/manifest+json`）。
-- `start_url`、`scope` 都解析為 `/five-minutes-to-boarding/`，不會導向網站根目錄。
-- head 的 3 個連結都解析到子路徑下。
-- Chrome 可安裝性檢查（只供參考）：
-  - 沒有圖示時為 `no-acceptable-icon`，符合預期。
-  - 放入測試圖示後只剩 `in-incognito`，這是測試用無痕環境造成的。
-- 844×390、568×320 開啟遊戲：更新公告、開始航班、倒數都正常，沒有程式錯誤。
-- 以單一檔案開啟（等同 Claude 預覽頁）：讀不到外部圖示也不影響遊戲，沒有程式錯誤。
+| TypeScript 型別／建置 | 0 錯誤／成功；`dist/` 含 manifest 與 4 個圖示 |
+| 靜態檢查 `check_app_icon.py --require-icons`（`public`、`dist`、正式發布輸出） | 30／30（三處都通過） |
+| 工具自我測試 `app_icon_pipeline_test.py` | 17／17（新增：黑角主圖拒絕、裁切成功、裁切不足中止、圖示黑角偵測） |
+| 正式發布輸出（`vite build`＋`publish_docs.mjs`） | 6 個檔案（`index.html`、manifest、4 個圖示）都輸出 |
+| GitHub Pages 子路徑模擬（以正式發布輸出） | 16／16。manifest 由 Chrome 解析無錯誤；`start_url`／`scope` 為 `/five-minutes-to-boarding/`；4 個圖示 200、`image/png`、可解碼；可安裝性檢查只剩測試環境的 `in-incognito` |
+| 遊戲回歸（事件規則、表情、版本與公告、QA 清單、邏輯回歸、登機門標示、手機頁面） | 全部通過，見 PR 留言 |
 
 ## 截圖與預覽
 
-- `desktop_home_subpath.jpg`：子路徑下的首頁
-- `mobile_844x390_game_subpath.jpg`、`mobile_568x320_game_subpath.jpg`：子路徑下的遊戲畫面
-- `tool_preview_sheet_TEST_SHAPES_not_art.jpg`：**預覽圖版面範例**，用測試幾何圖形產生，**不是美術稿**。美術定稿後會用同一版面給使用者確認。
+- `icon_preview.png`：主圖＋66% 安全區、iOS 圓角、Android 圓形與方圓、maskable＋80% 安全區、64／48 px（淺色與深色桌布）
+- `thumbs_48_64.png`：48×48、64×64 實際大小與放大 4 倍比較
+- `desktop_home_subpath.jpg`、`mobile_844x390_game_subpath.jpg`、`mobile_568x320_game_subpath.jpg`：子路徑模擬下的遊戲畫面
 
-## 尚未完成／尚未驗證
+## 手機加入主畫面的驗證說明
 
-- **圖示美術：** 等 ChatGPT 製作並經使用者確認。之後要做的事：
-  1. 執行 `make_app_icons.py`。
-  2. 附上 48／64 px 縮圖比較。
-  3. 以 `check_app_icon.py --require-icons` 檢查。
-  4. 更新本 PR。
-- **iPhone Safari「加入主畫面」、Android Chrome「安裝／加入主畫面」實機驗證：** 需要部署到 GitHub Pages 後才能完整驗證，目前列為待驗。
-- **V6 預覽頁：** Claude 預覽頁是單一檔案，不能附帶外部 manifest 與圖示，所以本 PR 無法在預覽頁驗證主畫面圖示；遊戲畫面本身沒有變化。
-- **離線支援：** 沒有加入 Service Worker，不支援離線遊玩，也不保證 Android 一定顯示「安裝」按鈕。
+- **本機已驗證：** manifest 內容與解析、子路徑 URL、圖示檔案與格式、Chrome 可安裝性檢查（除測試環境的無痕模式外無錯誤）。
+- **尚未驗證（需部署到 GitHub Pages 後實機測試）：**
+  1. **iPhone Safari：** 開啟正式網址 → 分享 → 加入主畫面。確認圖示是塔台＋飛機、沒有黑角，名稱為「登機前五分鐘」；從主畫面開啟後，網址仍在 `/five-minutes-to-boarding/`。
+  2. **Android Chrome：** 開啟正式網址 → 選單 → 加入主畫面或安裝應用程式。確認圖示在圓形遮罩下完整、名稱正確，開啟後以獨立視窗執行。是否出現「安裝」按鈕由瀏覽器決定。
+  3. **快取：** 之前已加入過主畫面的裝置可能需要移除後重新加入，才會看到新圖示。
+- **不支援：** 沒有 Service Worker，不支援離線遊玩。
+- Claude 預覽頁是單一檔案，無法附帶外部圖示，所以預覽頁不能驗證主畫面圖示。

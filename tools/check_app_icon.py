@@ -5,6 +5,9 @@
 """
 import argparse, json, os, re, sys
 from PIL import Image
+sys_path = os.path.dirname(os.path.abspath(__file__))
+import sys as _s; _s.path.insert(0, sys_path)
+from prepare_icon_master import dark_corner_pixels
 
 NAME = '登機前五分鐘'
 ICONS = {'apple-touch-icon.png': 180, 'icon-192.png': 192, 'icon-512.png': 512, 'icon-maskable-512.png': 512}
@@ -48,6 +51,8 @@ def main():
         ok(im.size == (size, size), f'{name} 尺寸 {size}×{size}（實際 {im.width}×{im.height}）')
         alpha_min = im.convert('RGBA').getchannel('A').getextrema()[0]
         ok(alpha_min == 255, f'{name} 背景完全不透明（最低 alpha {alpha_min}）')
+        dark = dark_corner_pixels(im)
+        ok(dark == 0, f'{name} 四角沒有深色像素（沒有預先裁圓角、黑角或灰邊；深色 {dark}）')
 
     for m in oks: print('PASS ' + m)
     for m in pend: print('PEND ' + m + '（待美術定稿）')
