@@ -974,3 +974,48 @@ img { -webkit-user-drag: none; user-select: none; }
 .m960 .ver-tag i { font-size: var(--fmin); }
 .m960 .cl-entry li { font-size: max(16px, var(--fbody)); }
 .m960 .cl-close { min-height: var(--tap); font-size: max(19px, var(--fbody)); }
+
+/* ===== Final Call Phase 1：最後登機卡片 ===== */
+.fc-card { position: absolute; left: 14px; top: 96px; z-index: 58; width: 400px; background: rgba(255,251,240,.97); border-radius: 18px; box-shadow: 0 6px 16px rgba(80,60,90,.16); border: 2px solid #F6D48A; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.fc-head { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 2px 4px; font: inherit; color: #45556C; cursor: pointer; text-align: left; min-height: 34px; }
+.fc-head b { font-size: 16px; font-weight: 900; color: #fff; background: linear-gradient(#F7B955, #EE9A3A); border-radius: 999px; padding: 3px 12px; white-space: nowrap; }
+.fc-head span { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.fc-head em { font-style: normal; color: #E0566B; font-size: 18px; }
+.fc-head i { margin-left: auto; font-style: normal; font-size: 13px; color: #7C8798; white-space: nowrap; }
+.fc-body { display: flex; flex-direction: column; gap: 6px; max-height: 170px; overflow-y: auto; padding: 0 4px; }
+.fc-flight { font-size: 14px; font-weight: 800; color: #4F6A88; }
+.fc-pax { display: flex; justify-content: space-between; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 14px; color: #45556C; }
+.fc-pax span { color: #C2873A; font-weight: 700; }
+.fc-pax.go span { color: #3E9B7A; }
+.fc-pax.none { color: #7C8798; justify-content: center; }
+.fc-note { font-size: 12.5px; color: #7C8798; line-height: 1.45; }
+.fc-foot { display: flex; align-items: center; gap: 10px; }
+.fc-short { display: none; }
+.fc-call { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 2px #E9C67A, 0 3px 0 #E0B860; background: linear-gradient(#FFE7A8, #FFD27A); font: inherit; font-size: 16px; font-weight: 900; color: #6B4510; cursor: pointer; }
+.fc-call small { font-size: 12.5px; font-weight: 800; opacity: .8; }
+.fc-call:disabled { filter: grayscale(.7) opacity(.6); cursor: default; }
+.fc-why { font-size: 13px; font-weight: 700; color: #7C8798; }
+.m960 .fc-card { left: 8px; top: 78px; width: 318px; padding: 6px 8px; gap: 4px; }
+.m960.tiny .fc-card { top: 92px; }
+.m960 .fc-foot { flex-wrap: wrap; row-gap: 2px; }
+.m960 .fc-why { flex-basis: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m960.tiny .fc-head i { font-size: 0; }
+.m960.tiny .fc-head i::after { content: '▾'; font-size: var(--fmin); }
+.m960.tiny .fc-card.open .fc-head i::after { content: '▴'; }
+.m960 .fc-long { display: none; }
+.m960 .fc-short { display: inline; }
+.m960 .fc-head { min-height: var(--tap); gap: 6px; padding: 0 2px; }
+.m960 .fc-head b { padding: 2px 8px; }
+.m960 .fc-head b { font-size: max(14px, var(--fmin)); }
+.m960 .fc-head span { font-size: max(14px, var(--fmin)); }
+.m960 .fc-head i, .m960 .fc-note, .m960 .fc-why, .m960 .fc-call small { font-size: var(--fmin); }
+.m960 .fc-pax, .m960 .fc-flight { font-size: max(13px, var(--fmin)); }
+.m960 .fc-body { max-height: 120px; }
+.m960 .fc-call { min-height: var(--tap); font-size: max(15px, var(--fbody)); }
+.noshow { font-size: 13px; font-weight: 700; color: #C2873A; margin-left: 4px; }
+.m960 .noshow { font-size: var(--fmin); }
+/* Final Call：場內清空、只剩尚未抵達旅客時的「停止登機」 */
+.panel-empty .u-stop { --bg: linear-gradient(#FFF0F0, #F9CACA); --rim: #EFA4A4; --sh: #DE9292; flex-direction: column; gap: 0; min-height: 60px; padding: 4px 22px; font-size: 20px; line-height: 1.15; flex-shrink: 0; }
+.panel-empty .u-stop small { font-size: 13px; font-weight: 800; color: #8A5A5A; }
+.m960 .panel-empty .u-stop { min-height: var(--tap); font-size: max(18px, var(--fbody)); }
+.m960 .panel-empty .u-stop small { font-size: var(--fmin); }

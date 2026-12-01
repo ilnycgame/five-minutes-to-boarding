@@ -58,6 +58,10 @@ export interface Pax {
   wasResolved?: boolean;
   featured?: string; // 今日故事旅客 id
   featuredTitle?: string;
+  // Final Call Phase 1（僅遲到旅客使用；航班生成時決定，不寫入存檔）
+  respondOnCall?: 0 | 1 | 2; // 聽到第幾次手動再次廣播會回應，0＝不會回應
+  callTravel?: number;       // 回應後趕到登機門所需遊戲秒數
+  contacted?: boolean;       // 已回應廣播、正在趕往登機門
   prepped?: boolean; // 已透過對話事先確認狀況
   violated?: boolean; // 這位旅客的處理中曾出現違規選項
   note?: string; // 查驗狀態說明（顯示在登機證下方）
@@ -103,7 +107,8 @@ export interface Destination {
   flightNo: string;
   minRank: number;
   pax: number;
-  seconds: number; // 真實秒數 = 遊戲 5 分鐘
+  /** 每班倒數（遊戲秒）：依旅客人數與航班事件調整，見 timing.ts */
+  flightSec: number;
   groups: number;
   issueRate: number;
   weights: Partial<Record<IssueId, number>>;
@@ -155,6 +160,8 @@ export interface FlightResult {
   denied: number;
   redirected: number;
   waitingLeft: number; // 結束時仍在等候／未處理
+  noShow?: number;      // Final Call：其中停止登機時仍未抵達登機門的人數（已含在 waitingLeft）
+  manualCalls?: number; // Final Call：本班手動再次廣播次數
   total: number;
   correct: number;
   decisions: number;

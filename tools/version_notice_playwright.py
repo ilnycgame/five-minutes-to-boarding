@@ -1,11 +1,23 @@
 """版本號與更新公告的瀏覽器情境測試（Issue #3）
-用法：python3 tools/version_notice_playwright.py <測試版 dist/index.html> <正式版 dist/index.html> <截圖資料夾>
-正式版檔案可用臨時副本把 src/version.ts 的 APP_VERSION 改成 5.1.0 建置而成（不提交）。
+用法：python3 tools/version_notice_playwright.py <測試版 dist/index.html> <正式版 index.html> <截圖資料夾>
+測試版用目前分支的建置；正式版用 main 的 docs/index.html（git show main:docs/index.html > stable.html）。
+預期的版本號從 src/version.ts 與 src/changelog.ts 讀取，不寫死（V6.1 起修正：先前寫死 6.0.0-beta.1／5.1.0）。
 """
-import asyncio, json, sys
+import asyncio, json, os, re, sys
 from playwright.async_api import async_playwright
 
-BETA, STABLE, OUT = sys.argv[1], sys.argv[2], sys.argv[3].rstrip('/') + '/'
+BETA, STABLE, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3].rstrip('/') + '/'
+_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+_VER_TS = open(os.path.join(_ROOT, 'src/version.ts')).read()
+BETA_V = re.search(r"APP_VERSION = '([^']+)'", _VER_TS).group(1)
+REL_DATE = re.search(r"RELEASE_DATE = '([^']+)'", _VER_TS).group(1)
+_CL = open(os.path.join(_ROOT, 'src/changelog.ts')).read()
+_ENTRIES = re.findall(r"version: '([^']+)', date: '[^']+', channel: '(\w+)',\s*items: \[(.*?)\]", _CL, re.S)
+STABLE_V = next(v for v, ch, _ in _ENTRIES if ch == 'stable')            # 最新正式版（main 上線的版本）
+PREV_STABLE_V = [v for v, ch, _ in _ENTRIES if ch == 'stable'][1]          # 前一個正式版
+_FIRST_STABLE = next(i for i, e in enumerate(_ENTRIES) if e[1] == 'stable')
+BETA_ITEMS = [t for v, ch, items in _ENTRIES[:_FIRST_STABLE] if ch == 'beta' for t in re.findall(r"'([^']+)'", items)]  # 尚未正式上線的測試版內容
+assert BETA_V.count('-') and BETA_ITEMS, '測試版號或測試版更新紀錄讀取失敗'
 BETA_URL, STABLE_URL = 'file://' + BETA, 'file://' + STABLE
 VETERAN = {'coins': 321, 'xp': 900, 'flights': 7, 'tutorialSeen': True, 'staff': 'm', 'records': [], 'best': {'tyo': 3}}
 results = []
@@ -38,9 +50,9 @@ async def main():
         await pg.goto(BETA_URL); await pg.wait_for_timeout(500)
         s = await state(pg)
         check('新玩家：首頁不彈公告', not s['notice'])
-        check('新玩家：目前版本記為已讀', s['seenBeta'] == '6.0.0-beta.1', s['seenBeta'])
+        check('新玩家：目前版本記為已讀', s['seenBeta'] == BETA_V, s['seenBeta'])
         check('新玩家：不會因此建立遊戲存檔', s['save'] is None)
-        check('首頁顯示版本號與測試版標示', 'v6.0.0-beta.1' in s['pill'] and '測試版 Beta' in s['pill'], s['pill'])
+        check('首頁顯示版本號與測試版標示', f'v{BETA_V}' in s['pill'] and '測試版 Beta' in s['pill'], s['pill'])
         await pg.screenshot(path=OUT + 'desktop_home_new_player.png')
         await pg.reload(); await pg.wait_for_timeout(400)
         check('新玩家重新整理：仍不彈公告', not (await state(pg))['notice'])
@@ -56,14 +68,14 @@ async def main():
         await pg.reload(); await pg.wait_for_timeout(600)
         s = await state(pg)
         check('老玩家：首頁顯示更新公告', s['notice'] and s['title'] == '更新公告', s['title'])
-        check('公告只列目前版本', s['versions'] == ['v6.0.0-beta.1Beta'], s['versions'])
+        check('公告只列目前版本', s['versions'] == [f'v{BETA_V}Beta'], s['versions'])
         n_items = await pg.locator('.cl-entry li').count()
         check('公告重點 2～5 項', 2 <= n_items <= 5, n_items)
         check('關閉前尚未記為已讀', s['seenBeta'] is None, s['seenBeta'])
         await pg.screenshot(path=OUT + 'desktop_notice.png')
         await pg.click('.cl-close'); await pg.wait_for_timeout(300)
         s = await state(pg)
-        check('關閉後公告消失並記為已讀', not s['notice'] and s['seenBeta'] == '6.0.0-beta.1')
+        check('關閉後公告消失並記為已讀', not s['notice'] and s['seenBeta'] == BETA_V)
         check('首頁按鈕可正常使用（公告關閉後）', await pg.locator('.home-btn').first.is_enabled())
         await pg.reload(); await pg.wait_for_timeout(500)
         s = await state(pg)
@@ -75,31 +87,31 @@ async def main():
         # 3. 設定 → 更新紀錄（測試版看得到全部）
         await pg.click('text=設定'); await pg.wait_for_timeout(300)
         vtxt = await pg.evaluate("document.querySelector('.ver-row')?.textContent || ''")
-        check('設定頁顯示版本、日期與建置編號', 'v6.0.0-beta.1' in vtxt and '2026-12-01' in vtxt and '建置' in vtxt, vtxt)
+        check('設定頁顯示版本、日期與建置編號', f'v{BETA_V}' in vtxt and REL_DATE in vtxt and '建置' in vtxt, vtxt)
         await pg.screenshot(path=OUT + 'desktop_settings.png')
         await pg.click('text=更新紀錄'); await pg.wait_for_timeout(300)
         s = await state(pg)
-        check('測試版更新紀錄包含測試版紀錄與正式版紀錄', 'v6.0.0-beta.1Beta' in s['versions'] and 'v5.1.0' in s['versions'] and len(s['versions']) >= 3, s['versions'])
+        check('測試版更新紀錄包含測試版紀錄與正式版紀錄', f'v{BETA_V}Beta' in s['versions'] and f'v{STABLE_V}' in s['versions'] and len(s['versions']) >= 3, s['versions'])
         scrollable = await pg.evaluate("(() => { const b = document.querySelector('.cl-body'); return b.scrollHeight > b.clientHeight && getComputedStyle(b).overflowY === 'auto'; })()")
         check('更新紀錄內容可捲動', scrollable)
         await pg.screenshot(path=OUT + 'desktop_changelog.png')
         await pg.click('.cl-close'); await pg.wait_for_timeout(200)
         check('沒有程式錯誤（老玩家）', not errs, errs)
 
-        # 4. 切換到正式版：已讀紀錄分開，正式版第一次開也會顯示 V5.1 公告，且看不到 V6 內容
+        # 4. 切換到正式版：已讀紀錄分開，正式版第一次開也會顯示正式版公告，且看不到測試版內容
         await pg.goto(STABLE_URL); await pg.wait_for_timeout(600)
         s = await state(pg)
-        check('切到正式版：顯示正式版公告', s['notice'] and s['versions'] == ['v5.1.0'], s['versions'])
+        check('切到正式版：顯示正式版公告', s['notice'] and s['versions'] == [f'v{STABLE_V}'], s['versions'])
         notice_text = await pg.evaluate("document.querySelector('.cl-body')?.textContent || ''")
-        check('正式版公告不含 V6 內容', '生氣' not in notice_text and '男地勤' not in notice_text, notice_text[:60])
-        check('正式版首頁版本號沒有 Beta 標示', 'v5.1.0' in s['pill'] and 'Beta' not in s['pill'], s['pill'])
+        check('正式版公告不含測試版內容', not any(t[:12] in notice_text for t in BETA_ITEMS), notice_text[:60])
+        check('正式版首頁版本號沒有 Beta 標示', f'v{STABLE_V}' in s['pill'] and 'Beta' not in s['pill'], s['pill'])
         await pg.screenshot(path=OUT + 'desktop_stable_notice.png')
         await pg.click('.cl-close'); await pg.wait_for_timeout(200)
         s = await state(pg)
-        check('正式版已讀不影響測試版紀錄', s['seenStable'] == '5.1.0' and s['seenBeta'] == '6.0.0-beta.1', (s['seenStable'], s['seenBeta']))
+        check('正式版已讀不影響測試版紀錄', s['seenStable'] == STABLE_V and s['seenBeta'] == BETA_V, (s['seenStable'], s['seenBeta']))
         await pg.click('text=設定'); await pg.wait_for_timeout(200); await pg.click('text=更新紀錄'); await pg.wait_for_timeout(200)
         s = await state(pg)
-        check('正式版更新紀錄只有正式版本', len(s['versions']) >= 2 and 'v5.1.0' in s['versions'] and all('Beta' not in v and 'beta' not in v for v in s['versions']), s['versions'])
+        check('正式版更新紀錄只有正式版本', len(s['versions']) >= 2 and f'v{PREV_STABLE_V}' in s['versions'] and all('Beta' not in v and 'beta' not in v for v in s['versions']), s['versions'])
         # 切回測試版：不再彈出
         await pg.goto(BETA_URL); await pg.wait_for_timeout(500)
         s = await state(pg)
@@ -110,7 +122,7 @@ async def main():
         # 5. 跨版本：已讀舊測試版號 → 新測試版會再顯示
         ctx, pg = await fresh_page(b)
         await pg.goto(BETA_URL)
-        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('fmb_save_v1', JSON.stringify({json.dumps(VETERAN)})); localStorage.setItem('fmb_seen_notice_beta', '6.0.0-beta.0')")
+        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('fmb_save_v1', JSON.stringify({json.dumps(VETERAN)})); localStorage.setItem('fmb_seen_notice_beta', '0.0.0-beta.0')")
         await pg.reload(); await pg.wait_for_timeout(500)
         check('老玩家跨測試版號：再次顯示公告', (await state(pg))['notice'])
         # 公告只在首頁出現：關閉前不會蓋到遊戲中
