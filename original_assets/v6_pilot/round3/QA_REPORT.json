@@ -1,0 +1,79 @@
+{
+  "source": "user supplied V5.1 pax_businesswoman.webp; staff_male_welcome.webp; staff_female_computer.webp",
+  "status": "candidate; in-game evaluation and independent Claude QA still required",
+  "female_base": "pixel-identical to 4x upscaled user-supplied V5.1 sprite except facial ROI",
+  "facial_roi_on_4x_canvas": [
+    500,
+    168,
+    788,
+    468
+  ],
+  "assets": {
+    "pax_businesswoman_happy.png": {
+      "size": [
+        908,
+        1380
+      ],
+      "bbox": [
+        0,
+        0,
+        907,
+        1379
+      ],
+      "alpha_max": 255,
+      "alpha_border_gt10": 168,
+      "changed_outside_face_roi": 0,
+      "changed_alpha": 0
+    },
+    "pax_businesswoman_worried.png": {
+      "size": [
+        908,
+        1380
+      ],
+      "bbox": [
+        0,
+        0,
+        907,
+        1379
+      ],
+      "alpha_max": 255,
+      "alpha_border_gt10": 168,
+      "changed_outside_face_roi": 0,
+      "changed_alpha": 0
+    },
+    "pax_businesswoman_angry.png": {
+      "size": [
+        908,
+        1380
+      ],
+      "bbox": [
+        0,
+        0,
+        907,
+        1379
+      ],
+      "alpha_max": 255,
+      "alpha_border_gt10": 168,
+      "changed_outside_face_roi": 0,
+      "changed_alpha": 0
+    },
+    "staff_male_computer.png": {
+      "size": [
+        235,
+        339
+      ],
+      "bbox": [
+        0,
+        64,
+        234,
+        333
+      ],
+      "alpha_max": 255,
+      "alpha_border_gt10": 22
+    }
+  },
+  "warnings": [
+    "Original V5.1 character touches canvas edge in source file; pixels at canvas boundary are inherited, not newly introduced.",
+    "Male computer is an illustrated adaptation of reference male and female computer, not a frame-exact composite of existing sprites."
+  ]
+}

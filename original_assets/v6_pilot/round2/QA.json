@@ -1,0 +1,66 @@
+{
+  "pax_businesswoman_angry.png": {
+    "size": [
+      908,
+      1380
+    ],
+    "bbox": [
+      219,
+      85,
+      783,
+      1312
+    ],
+    "alpha_max": 255,
+    "alpha_zero_pixels": 796804,
+    "visible_border_pixels": 0
+  },
+  "pax_businesswoman_happy.png": {
+    "size": [
+      908,
+      1380
+    ],
+    "bbox": [
+      219,
+      85,
+      783,
+      1312
+    ],
+    "alpha_max": 255,
+    "alpha_zero_pixels": 796804,
+    "visible_border_pixels": 0
+  },
+  "pax_businesswoman_worried.png": {
+    "size": [
+      908,
+      1380
+    ],
+    "bbox": [
+      219,
+      85,
+      783,
+      1312
+    ],
+    "alpha_max": 255,
+    "alpha_zero_pixels": 796804,
+    "visible_border_pixels": 0
+  },
+  "staff_male_computer.png": {
+    "size": [
+      908,
+      1380
+    ],
+    "bbox": [
+      54,
+      234,
+      854,
+      1226
+    ],
+    "alpha_max": 255,
+    "alpha_zero_pixels": 706107,
+    "visible_border_pixels": 0
+  },
+  "outside_face_changed_pixels_worried_angry": [
+    767,
+    0
+  ]
+}

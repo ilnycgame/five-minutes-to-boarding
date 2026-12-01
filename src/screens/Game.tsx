@@ -6,6 +6,7 @@ import { eventsUnlocked, pickMissions, MISSIONS } from '../progress';
 import { FEATURED, PERSONAS } from '../personas';
 import { generateFlight, computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
 import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
+import { paxArt } from '../art/expressions';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
 
@@ -226,7 +227,9 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
       if (p.state === 'queue' || p.state === 'counter') p.patience = clamp(p.patience - dt * decay * (p.kind === 'rush' ? 1.4 : 1));
       else if (p.state === 'waiting') p.patience = clamp(p.patience - dt * 0.35);
       if (p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') {
-        if (p.expr !== 'thankful' && p.expr !== 'confused') p.expr = p.patience < 30 ? 'angry' : p.patience < 58 || p.kind === 'rush' ? 'anxious' : 'neutral';
+        // V6：已查出異常尚未解決、或在候機區等候時，表情至少是「焦急」（耐心耗盡仍為「生氣」）
+        const troubled = (p.scanned && !!p.issue && p.status === 'pending') || p.state === 'waiting';
+        if (p.expr !== 'thankful' && p.expr !== 'confused') p.expr = p.patience < 30 ? 'angry' : p.patience < 58 || p.kind === 'rush' || troubled ? 'anxious' : 'neutral';
         if (p.state === 'queue' && p.patience < 30 && !p.line) p.line = '還要排多久啊……';
       }
       // 找不到護照：依規定不得登機
@@ -608,7 +611,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
       {/* ===== 對話框（設定稿對話框樣式） ===== */}
       {feedback && !modal && (
         <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
-          <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={cp.sprite} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
+          <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
           <div className="dlg-body">
             <div className="dlg-tag">{feedback.who === 'pax' && cp ? cp.name : save.staff === 'm' ? '地勤（你）' : '地勤（你）'}</div>
             <div className="dlg-text">{feedback.text}</div>
@@ -624,7 +627,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
         {vp ? (<>
           <div className={`pcard2 ${vp === cp ? 'serving' : ''}`}>
             <span className="pc-serving">{vp === cp ? '目前服務旅客' : vp.state === 'waiting' ? '候機區旅客' : '排隊中旅客'}</span>
-            <div className="pc-ava"><Img k={vp.sprite} /></div>
+            <div className="pc-ava"><Img k={paxArt(vp)} /></div>
             <div className="pc-info">
               <div className="pc-chips"><span className="pc-kind">{PERSONAS[vp.sprite]?.label || '旅客'}</span>{vp.featuredTitle && <span className="pc-story">★ 今日故事</span>}</div>
               <div className="pc-name">{vp.name}</div>
@@ -673,7 +676,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
         <div className="overlay">
           <div className={`evcard2 talk ${modal.phase === 'result' ? 'res-' + modal.opt!.good : ''}`}>
             <div className="talk-head">
-              <div className="talk-pax"><Img k={modalPax.sprite} /></div>
+              <div className="talk-pax"><Img k={paxArt(modalPax)} /></div>
               <div className="talk-bubble">
                 <div className="sheet-tag">{modalPax.name}{modalPax.featuredTitle ? `・${modalPax.featuredTitle}` : ''}</div>
                 <p>「{modal.line}」</p>
@@ -714,7 +717,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
                 <div className="sheet-tag">{modal.kind === 'global' ? '航班事件' : '突發事件'}{modalPax?.featuredTitle ? `・今日故事：${modalPax.featuredTitle}` : ''}</div>
                 <div className="ev2-title">{EVENTS[modal.ev].title}</div>
               </div>
-              <div className="ev2-pax">{modalPax ? <Img k={modalPax.sprite} /> : <Img k={staffKey(save.staff)} />}</div>
+              <div className="ev2-pax">{modalPax ? <Img k={paxArt(modalPax)} /> : <Img k={staffKey(save.staff)} />}</div>
             </div>
             {modal.phase === 'choose' ? (<>
               <p className="ev2-desc">{EVENTS[modal.ev].desc(modalPax)}{modal.kind === 'pax' && modalPax?.scanFailedOnce ? '（重新掃描仍然失敗）' : ''}</p>
@@ -797,7 +800,7 @@ function PaxSprite({ p, pos, active, showLine, onTap, inspected }: { p: Pax; pos
       style={{ transform: `translate(${x}px, ${pos.y}px) scale(${pos.s})`, opacity: pos.op, zIndex: pos.z, transition: `transform ${fast ? 1.7 : 1.15}s linear, opacity ${fast ? 1.5 : 0.4}s ease ${fast ? '0.3s' : '0s'}` }}
       onClick={onTap}>
       <div className="pax2-inner">
-        <Img k={p.sprite} className="pax2-img" style={{ height: 176 * (PERSONAS[p.sprite]?.scale || 1) }} />
+        <Img k={paxArt(p)} className="pax2-img" style={{ height: 176 * (PERSONAS[p.sprite]?.scale || 1) }} />
         {p.bag && <Img k={p.bag} className="pax2-bag" />}
         <Emote expr={p.expr} />
         {p.featured && <span className="story-star">★</span>}

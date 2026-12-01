@@ -13,7 +13,85 @@ A browser-based airport ground staff simulation game.
 - **原始碼入口：** 根目錄的 `index.html` 是 Vite 的原始碼入口，會載入 `src/main.tsx`，必須經過建置才能遊玩。
 - **可直接遊玩的版本：** `docs/index.html` 是已建置的單檔版本，素材已內嵌。開啟 GitHub Pages 後即可在線上試玩：Settings → Pages → Branch: `main`／資料夾 `/docs`。
 - **素材：** 遊戲使用的 PNG 都放在 `src/assets/`（含 `v5/`），可以直接在 GitHub 上檢視；`original_assets/` 是原始素材包。
-- **更新流程：** 修改 `src/` 後執行 `npm run build`，再把 `dist/index.html` 複製到 `docs/index.html` 並一起提交。
+- **更新流程：** 修改 `src/` 後執行 `npm run build`，再把 `dist/index.html` 複製到 `docs/index.html` 並一起提交。只有在合併到 `main` 時才更新 `docs/index.html`（見下方「開發流程」）。
+
+### 固定網址
+
+| 網址 | 內容 | 誰看得到 |
+|---|---|---|
+| https://ilnycgame.github.io/five-minutes-to-boarding/ | 正式版，由 `main` 的 `docs/index.html` 自動部署（GitHub Pages：`main`／`/docs`） | 公開 |
+| https://claude.ai/artifact/ADVaJ2nVqyZYcepvXXPfEy | 正式版（與 `main` 同一個建置檔） | 公開 |
+| https://claude.ai/artifact/PTXvqTLJRGrqinAaKX2DYN | **V6 預覽版**，對應目前開發分支的最新提交 | 僅擁有者 |
+
+---
+
+## 開發流程（Claude × ChatGPT × GitHub 協作規範）
+
+自 2026-12-01 起，《登機前五分鐘》後續所有版本都依照以下規則開發。
+
+### 角色分工
+
+| 角色 | 負責項目 |
+|---|---|
+| **使用者（專案負責人）** | 提出需求、用預覽版試玩、做最後決定；**唯一可以同意合併到 `main` 的人** |
+| **Claude** | 程式開發、自動測試、素材品質驗收（數據、比對圖）、電腦與手機的遊戲截圖、更新 GitHub 與預覽版 |
+| **ChatGPT** | 程式碼、遊戲邏輯與規格審查；製作美術素材 |
+
+### 標準流程
+
+| 步驟 | 負責 | 內容 |
+|---|---|---|
+| 1. 開發 | Claude | 從 `main` 建立功能分支（`feature/…`）。修改後跑完型別檢查、建置和全部自動測試 |
+| 2. 上傳 GitHub | Claude | 推送分支，開 **Draft PR**。PR 說明附上：變更內容、測試結果、電腦與手機截圖、對應的提交編號 |
+| 3. 預覽試玩 | 使用者 | 用固定的 V6 預覽網址試玩。Claude 每次開發完都會更新預覽版，並確認預覽內容對應最新提交 |
+| 4. 審查 | ChatGPT | 讀取 PR 的程式變更與報告，在 PR 留下審查意見 |
+| 5. 修正 | Claude | 依審查意見修改，回到步驟 1～3 |
+| 6. 合併 | 使用者同意後由 Claude 執行 | 合併到 `main`，更新 `docs/index.html` 與正式版；GitHub Pages 約 1～2 分鐘自動更新 |
+
+### 美術素材流程
+
+1. **製作（ChatGPT）**
+   - 以 GitHub 上的 V5.1 原始 PNG 為底圖，不用 webp 或截圖。
+   - 表情差分只改臉部，臉部以外逐像素相同。
+   - 輸出 PNG：原圖 4 倍大、同畫布、同腳底位置、主體 alpha 255、無雜點、無白邊。
+2. **驗收（Claude）**
+   - 以 `tools/v6_qa_metrics.py` 量測尺寸、透明通道、雜點、白邊、腳底位置。
+   - 和原圖並排比對，放大檢查臉部。
+   - 放進遊戲，拍電腦與手機截圖。
+   - 驗收報告存在 `qa/<批次>/`，原檔存在 `original_assets/<批次>/`。
+3. **結果**
+   - 合格：整合進功能分支，接標準流程的步驟 1。
+   - 不合格：在報告中明確列出需要 ChatGPT 修正的項目，不勉強整合。
+
+### 固定規則
+
+1. **預覽網址固定、內容對應最新提交。** 每次開發完成後，Claude 要提供 V6 預覽網址，並用建置檔的 SHA-256 確認預覽內容與該分支最新提交的建置結果相同，在 PR 中記錄提交編號與雜湊值。
+2. **一個 PR 只處理一項功能或一個角色。** 方便審查、追蹤，出問題也容易退回。
+3. **審查分工。**
+   - ChatGPT 負責程式碼、遊戲邏輯與規格審查。
+   - Claude 負責自動測試、素材品質數據與遊戲截圖驗證。
+   - 圖片品質以 Claude 的驗收數據與截圖為準，必要時由使用者目視確認。
+4. **紀錄都留在 GitHub。** 測試結果、驗收報告、審查意見都寫在 PR 說明、PR 留言或 `qa/` 資料夾，減少人工傳話。
+5. **未經使用者明確同意，不得合併到 `main`、不得更新正式版。** PR 一律維持 Draft，直到使用者同意。
+6. **不覆蓋既有素材。** 新素材放在新的版本資料夾（例如 `src/assets/v6/`），V5.1 素材保留。
+7. **只回報實際測過的結果。** 沒測過的項目（例如實機、Firefox、Safari）要明確列為「尚未測試」。
+
+### 每次提交前必跑的測試
+
+| 測試 | 指令 |
+|---|---|
+| 型別檢查 | `npx tsc --noEmit -p .` |
+| 建置 | `npx vite build` |
+| 事件規則 | `npx esbuild tools/event_rules.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 表情切換 | `npx esbuild tools/v6_expressions.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
+| 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
+| 登機門標示 | `python3 tools/gate_sign_check.py` |
+| 手機頁面 | `python3 tools/mobile_pages_check.py` |
+
+Playwright 測試腳本預設讀取本機建置檔的路徑，執行前請改成自己環境的 `dist/index.html`。
+
+---
 
 ## 1. 執行方式
 
@@ -28,7 +106,7 @@ npx tsc            # TypeScript 型別檢查
 
 - **免安裝試玩：** 直接用瀏覽器開啟 `dist/index.html`。
 - **測試用加速：** 網址加上 `?speed=3`（例如 `dist/index.html?speed=3`），遊戲以 3 倍速進行。加速模式下會開放 `window.__fmb`（遊戲狀態）與 `window.__fmb_result`（結算資料）供自動測試檢查，一般遊玩時不會開放。
-- **事件規則單元測試：** `npx esbuild tools/event_rules.test.ts --bundle --platform=node --loader:.png=empty | node`（69 項）。
+- **事件規則單元測試：** `npx esbuild tools/event_rules.test.ts --bundle --platform=node --loader:.png=empty | node`（68 項；先前記為 69 項是筆誤）。
 - **全頁手機量測：** `tools/mobile_pages_check.py`，在 5 種手機尺寸檢查所有頁面的按鈕觸控範圍、最小字級、超出畫面的元素。
 - **手機尺寸量測：** `tools/mobile_size_check.py`，在 5 種手機橫向尺寸量測按鈕大小、字級，並檢查互動區有沒有元素溢出。
 - **品質檢查測試：** `tools/qa_checklist_playwright.py`，依第六部分的 10 項逐一驗證（共 14 項檢查）。
@@ -463,3 +541,22 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 | 低 | 旅客主要靠情緒符號表現心情 | **未完成，需要新素材。** 需要 13 種旅客 × 開心／擔心／生氣的表情差分，同姿勢只換臉。素材到位後只要在 `personas.ts` 加上對照，程式會依 `expr` 切換 |
 
 測試（V5.1 建置）：TypeScript 0 錯誤、建置成功；事件規則 69／69、品質檢查 29／29、邏輯回歸 10／10、換登機門告示牌 2／2；電腦與 3 種手機尺寸完整流程截圖，皆無錯誤。未執行：實機、Firefox、Safari 桌面版。
+
+## 12. V6 美術試作（開發分支 `feature/v6-art-pilot`，Draft PR #2，尚未合併）
+
+| 素材 | 檔案 | 驗收 |
+|---|---|---|
+| 商務女 happy | 沿用 `src/assets/v5/pax_businesswoman.png` | 與原圖相同 |
+| 商務女 worried | `src/assets/v6/pax_businesswoman_worried.png` | 第 3 輪通過 |
+| 商務女 angry | `src/assets/v6/pax_businesswoman_angry.png` | 第 4 輪通過 |
+| 男地勤 computer | `src/assets/v6/staff_male_computer.png` | 第 3 輪通過 |
+
+- **表情切換：** `src/art/expressions.ts` 依 `p.expr` 在顯示時切換表情圖，`p.sprite`（旅客身分）不改寫。
+  - 開心、感謝、一般 → 原圖；焦急、困惑 → 擔心；生氣 → 生氣。
+  - 角色沒有生氣圖時改用擔心圖；沒有表情圖的角色一律維持原圖。
+  - 新角色加表情時，只要在 `PAX_FACES` 加一行。
+- **表情規則小修正：** 已查出異常尚未解決、或在候機區等候的旅客，表情至少為「焦急」。
+- **男地勤：** 遇到突發事件時切換成操作電腦姿勢。掃描、指引兩個姿勢仍待素材。
+- **驗收紀錄：** `qa/v6_pilot/round1`～`round4`；ChatGPT 交付原檔在 `original_assets/v6_pilot/`。
+- **整合方式：** 表情圖只取臉部區域，貼回 V5.1 原始 PNG（`tools/v6_compose_face.py`），臉部以外與原檔逐像素相同。
+- **測試：** 型別 0 錯誤、建置成功、事件規則 68／68、表情切換 8／8、QA 檢查清單 29／29、邏輯回歸 10／10、登機門標示 2／2。尚未測試：實機、Firefox、Safari。
