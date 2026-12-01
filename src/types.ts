@@ -58,6 +58,10 @@ export interface Pax {
   wasResolved?: boolean;
   featured?: string; // 今日故事旅客 id
   featuredTitle?: string;
+  // Final Call Phase 1（僅遲到旅客使用；航班生成時決定，不寫入存檔）
+  respondOnCall?: 0 | 1 | 2; // 聽到第幾次手動再次廣播會回應，0＝不會回應
+  callTravel?: number;       // 回應後趕到登機門所需遊戲秒數
+  contacted?: boolean;       // 已回應廣播、正在趕往登機門
   prepped?: boolean; // 已透過對話事先確認狀況
   violated?: boolean; // 這位旅客的處理中曾出現違規選項
   note?: string; // 查驗狀態說明（顯示在登機證下方）

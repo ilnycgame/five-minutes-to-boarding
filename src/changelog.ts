@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.1.0-beta.1', date: '2026-12-01', channel: 'beta',
+    items: [
+      '最後登機時新增「再次廣播」，每班最多 2 次，可以幫助尚未抵達登機門的旅客趕上。',
+      '新增「最後登機」資訊卡，分開顯示尚未抵達登機門與場內待處理的人數。',
+      '最後一分鐘提醒會分開說明場內與尚未抵達的人數。',
+    ],
+  },
+  {
     version: '6.0.0', date: '2026-12-01', channel: 'stable',
     items: [
       '商務女性旅客新增擔心與生氣表情。',

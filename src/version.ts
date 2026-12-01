@@ -7,7 +7,7 @@ declare const __FMB_COMMIT__: string; // 建置時由 vite.config.ts 注入短 c
 
 export type Channel = 'stable' | 'beta';
 
-export const APP_VERSION = '6.0.0';
+export const APP_VERSION = '6.1.0-beta.1';
 export const RELEASE_DATE = '2026-12-01';
 
 export const channelOf = (version: string): Channel => (version.includes('-') ? 'beta' : 'stable');

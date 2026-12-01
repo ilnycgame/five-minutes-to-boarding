@@ -89,6 +89,8 @@ A browser-based airport ground staff simulation game.
 | 版本與公告 | `npx esbuild tools/version_notice.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 版本公告情境（瀏覽器） | `python3 tools/version_notice_playwright.py <測試版 dist> <正式版 dist> <截圖資料夾>` |
 | 正式版發布檢查（瀏覽器） | `python3 tools/release_check_playwright.py <docs/index.html> <版本號> <截圖資料夾>` |
+| Final Call 單元測試 | `npx esbuild tools/final_call.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| Final Call 情境（瀏覽器） | `python3 tools/final_call_playwright.py <dist/index.html> <截圖資料夾>` |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
@@ -625,3 +627,33 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   4. 重新建置 `docs/index.html`，合併 PR #4 部署到 GitHub Pages。
 - **正式版公告：** 老玩家第一次開啟 v6.0.0 時會看到 6.0.0 的更新重點；`6.0.0-beta.1` 紀錄只在測試版顯示。
 - 合併、部署提交編號與正式網站檢查結果記錄在 PR #4 留言。
+
+## 15. Final Call Phase 1：再次廣播與尚未抵達旅客（Issue #5，開發中）
+
+只實作 Phase 1；協尋旅客（Phase 2）與 No-show／託運行李核對（Phase 3）不在此版本。
+
+### 旅客集合（不重複計算）
+| 集合 | 來源 | 說明 |
+|---|---|---|
+| 場內待處理 | `g.pax` 中 `queue`／`counter`／`waiting` 的本班旅客 | 排隊、櫃檯查驗、候機區等候 |
+| 尚未抵達登機門 | `g.late` 中尚未出現的本班旅客 | 再次廣播的對象；抵達時移入 `g.pax` 並從 `g.late` 移除 |
+| 不列入 | 已登機、不得登機、非本航班 | — |
+
+我們只知道遲到旅客「還沒到登機門」，不知道是否已報到，所以文案一律用「尚未抵達登機門」。
+
+### 規則（`src/finalCall.ts`，數值為初始平衡值）
+- **自動 Final Call：** 70% 時間觸發一次（沿用原本機制），之後才出現「最後登機」卡片；文字包含航班、目的地與目前登機門。
+- **再次廣播：**
+  - 每班最多 2 次（自動 Final Call 不計），兩次至少相隔 12 遊戲秒，每次花費 8 遊戲秒。
+  - 剩餘時間少於 15 遊戲秒、暫停、教學、事件視窗、掃描中、已停止登機時不能使用，按鈕旁會顯示原因。
+- **固定條件，不重骰：** 每位遲到旅客在航班生成時就決定：
+  - 自然抵達時間：72%～102%，約 1～2 成不廣播就趕不上。
+  - 聽到第幾次廣播會回應：1、2 或不回應。
+  - 趕路時間：10～18 遊戲秒。
+- **回應後：** 顯示「已聯繫，正在趕往登機門」，依排定時間走進隊伍，照正常流程查驗與登機；不瞬移、不直接登機、不加分。
+- **場內處理完、只剩尚未抵達的旅客：**
+  - Final Call 前：沿用原本「遲到旅客直接趕到」。
+  - Final Call 後：照排定時間等待；不能再廣播、也沒人趕得上時提早結束。
+- **出現機率：** 遲到旅客出現機率由 35% 提高到 55%（每班仍最多 1 位）。
+- **結算：** 沒有抵達的遲到旅客不列入結算（沿用原本行為），人數恆等式不變。
+- **存檔：** 廣播次數等每班狀態不寫入存檔。

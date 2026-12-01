@@ -116,7 +116,8 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
   }
 
   const late: Pax[] = [];
-  if (allowed.has('late') && (lateStory || (dest.weights.late || 0) > 0 || Math.random() < 0.35)) {
+  // Final Call Phase 1：遲到旅客出現機率由 35% 提高到 55%，讓「尚未抵達登機門」與再次廣播有機會發生（每班仍最多 1 位）
+  if (allowed.has('late') && (lateStory || (dest.weights.late || 0) > 0 || Math.random() < 0.55)) {
     const pz = lateStory ? PERSONAS[lateStory.persona] : pickPersona(personasForIssue('late'), count);
     const lp = makePax(dest, pz, 'late', dest.groups, lateStory);
     for (let k = 0; k < 8 && !lateStory && used.has(lp.name); k++) lp.name = pick(pz.names);
