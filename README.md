@@ -89,7 +89,7 @@ A browser-based airport ground staff simulation game.
 | 版本與公告 | `npx esbuild tools/version_notice.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 版本公告情境（瀏覽器） | `python3 tools/version_notice_playwright.py <測試版 dist> <正式版 dist> <截圖資料夾>` |
 | 正式版發布檢查（瀏覽器） | `python3 tools/release_check_playwright.py <docs/index.html> <版本號> <截圖資料夾>` |
-| 主畫面圖示靜態檢查 | `python3 -I tools/check_app_icon.py public --index index.html`（定稿後加 `--require-icons`） |
+| 主畫面圖示靜態檢查 | `python3 -I tools/check_app_icon.py public --index index.html --require-icons`（圖示已定稿，必須全部存在） |
 | 主畫面圖示工具自我測試 | `python3 -I tools/app_icon_pipeline_test.py` |
 | 主畫面圖示子路徑模擬（瀏覽器） | `python3 tools/app_icon_playwright.py dist <截圖資料夾>` |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
