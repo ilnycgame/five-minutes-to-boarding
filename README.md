@@ -91,6 +91,7 @@ A browser-based airport ground staff simulation game.
 | 正式版發布檢查（瀏覽器） | `python3 tools/release_check_playwright.py <docs/index.html> <版本號> <截圖資料夾>` |
 | Final Call 單元測試 | `npx esbuild tools/final_call.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | Final Call 情境（瀏覽器） | `python3 tools/final_call_playwright.py <dist/index.html> <截圖資料夾>` |
+| 遲到旅客生成分布 | `npx esbuild tools/late_generation.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
@@ -628,7 +629,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 - **正式版公告：** 老玩家第一次開啟 v6.0.0 時會看到 6.0.0 的更新重點；`6.0.0-beta.1` 紀錄只在測試版顯示。
 - 合併、部署提交編號與正式網站檢查結果記錄在 PR #4 留言。
 
-## 15. Final Call Phase 1：再次廣播與尚未抵達旅客（Issue #5，開發中）
+## 15. Final Call Phase 1：再次廣播與尚未抵達旅客（Issue #5，PR #7 審查中）
 
 只實作 Phase 1；協尋旅客（Phase 2）與 No-show／託運行李核對（Phase 3）不在此版本。
 
@@ -654,6 +655,13 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 - **場內處理完、只剩尚未抵達的旅客：**
   - Final Call 前：沿用原本「遲到旅客直接趕到」。
   - Final Call 後：照排定時間等待；不能再廣播、也沒人趕得上時提早結束。
-- **出現機率：** 遲到旅客出現機率由 35% 提高到 55%（每班仍最多 1 位）。
-- **結算：** 沒有抵達的遲到旅客不列入結算（沿用原本行為），人數恆等式不變。
+- **出現機率（每班最多 1 位）：**
+  - 依航線權重 `weights.late` 決定：0／1／2／3 對應 40%／50%／60%／70%（東京 40%、首爾 50%、曼谷 60%、巴黎 50%、紐約 70%）。
+  - 職級 0 尚未解鎖遲到事件時不出現。
+  - 「今日故事」的遲到旅客只在這個判定成功時才會被抽中，不會讓遲到旅客必定出現（`lateChanceFor()`；分布測試 `tools/late_generation.test.ts`）。
+- **結算：**
+  - 停止登機時仍未抵達登機門的旅客，列入本班應登機人數與「未完成登機」，結算畫面另外顯示「其中未抵達登機門 N 位」，避免不處理 Final Call 反而得分較高。
+  - 有旅客未抵達時，不算「提前完成」、沒有提前完成獎勵。
+  - 人數恆等式不變；未抵達旅客沒有與地勤接觸，不列入滿意度平均。
+- **回應結果：** 依「實際最終抵達時間」與「當下停止登機時間」判斷是否趕得上；廣播的時間推進中若發生機長事件，會以新的停止登機時間判斷，結果在事件視窗關閉後顯示。卡片顯示已聯繫旅客的預估抵達秒數。
 - **存檔：** 廣播次數等每班狀態不寫入存檔。

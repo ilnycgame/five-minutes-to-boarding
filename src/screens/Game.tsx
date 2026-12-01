@@ -9,7 +9,7 @@ import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sp
 import { paxArt } from '../art/expressions';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
-import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, finalCallSummary, missingPassengers, emptySceneAction, type CallState } from '../finalCall';
+import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, classifyContacted, etaSeconds, finalCallSummary, missingPassengers, emptySceneAction, type CallState } from '../finalCall';
 
 type Modal =
   | { kind: 'pax'; ev: EventId; paxId: number; phase: 'choose' | 'result'; opts: EventOption[]; opt?: EventOption; outcome?: string }
@@ -29,7 +29,8 @@ interface G {
   globals: { id: GlobalEventId; at: number; fired: boolean }[];
   gate: string; log: string[]; ended: boolean; warned: boolean; served: Set<number>;
   finalCalled?: boolean;
-  manualCalls: number; lastManualAt: number | null; // Final Call Phase 1：手動再次廣播次數與時間（每班一次性，不寫入存檔）
+  manualCalls: number; lastManualAt: number | null;
+  pendingFb?: { text: string; tone: 'good' | 'info' }; // 廣播結果在事件視窗開啟時暫存，關閉後再顯示 // Final Call Phase 1：手動再次廣播次數與時間（每班一次性，不寫入存檔）
   talkGood: number; talkTotal: number; recap: FlightResult['recap']; missions: string[]; rank: number; challenge: boolean;
 }
 
@@ -133,13 +134,18 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
     g.manualCalls = r.callNo; g.lastManualAt = g.t;
     audio.play('pa'); staffAct('focus', 1600);
     g.log.push(`再次廣播（第 ${r.callNo} 次）`);
-    const head = `最後登機通知：搭乘 ${dest.flightNo} 飛往${dest.city}的旅客，請立即前往 ${g.gate} 登機門。`;
+    const gate = g.gate;
+    step(FC.COST * RPG); // 廣播花費的時間推進同一個邏輯時鐘（倒數、耐心、抵達排程、航班事件一起前進）
+    // 推進後才分類：以實際的最終抵達時間與當下的停止登機時間判斷（期間可能發生機長事件提前停止登機）
+    const { onTheWay, tooLate } = classifyContacted(r.contacted, g.total, RPG);
+    const head = `最後登機通知：搭乘 ${dest.flightNo} 飛往${dest.city}的旅客，請立即前往 ${gate} 登機門。`;
     const parts: string[] = [];
-    if (r.responded.length) parts.push(`已聯繫：${r.responded.map((p) => p.name).join('、')}，正在趕往登機門。`);
-    if (r.tooLate.length) parts.push(`${r.tooLate.map((p) => p.name).join('、')} 已回應，但恐怕趕不上停止登機。`);
-    if (!r.responded.length && !r.tooLate.length) parts.push('已完成廣播，目前未收到回應。');
-    step(FC.COST * RPG); // 廣播花費的時間推進同一個邏輯時鐘（倒數、耐心、抵達排程一起前進）
-    showFb(`${head}${parts.join('')}`, r.responded.length ? 'good' : 'info', 'staff', 3600);
+    if (onTheWay.length) parts.push(`已聯繫：${onTheWay.map((p) => `${p.name}（約 ${etaSeconds(p, g.t, RPG)} 秒後抵達）`).join('、')}，正在趕往登機門。`);
+    if (tooLate.length) parts.push(`${tooLate.map((p) => p.name).join('、')} 已回應，但恐怕趕不上停止登機。`);
+    if (!r.contacted.length) parts.push('已完成廣播，目前未收到回應。');
+    const msg = { text: `${head}${parts.join('')}`, tone: (onTheWay.length ? 'good' : 'info') as 'good' | 'info' };
+    // 廣播推進時間時若觸發了航班事件視窗（對話泡泡在視窗開啟時不顯示），等視窗關閉後再顯示結果
+    if (!g.ended) { if (g.modal) g.pendingFb = msg; else showFb(msg.text, msg.tone, 'staff', 3600); }
     redraw();
   };
   const currentGroup = () => { let c = 1; for (let i = 1; i <= dest.groups; i++) if (g.t >= groupOpenAt(i)) c = i; return c; };
@@ -176,12 +182,16 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
   };
 
   // ===== 結束 =====
-  const endFlight = useCallback((early: boolean) => {
+  const endFlight = useCallback((earlyReq: boolean) => {
     if (g.ended) return;
     g.ended = true; g.scanning = null; g.modal = null;
     const appeared = g.pax;
+    // Final Call Phase 1：停止登機時仍未抵達登機門的本班旅客（只在 g.late，不會與 g.pax 重複）
+    // 列入本班應登機人數與「未完成登機」，避免不處理 Final Call 反而得分較高；另外單列人數
+    const noShows = missingPassengers(g.late);
+    const early = earlyReq && noShows.length === 0; // 還有旅客沒抵達時，不算「提前完成」、沒有提前完成獎勵
     // 統一的旅客分類（engine.ts classifyPax），結算、任務、成就都使用同一份結果
-    const sum = summarizePax(appeared);
+    const sum = summarizePax([...appeared, ...noShows]);
     const done = appeared.filter((p) => p.boarded);
     const boarded = sum.boardedAll;
     const referred = sum.counts.referred;
@@ -210,7 +220,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
       const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred');
       return { title: st.title, text: good ? st.goodEnd : st.badEnd, good };
     });
-    const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, total: appeared.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
+    const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
       validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge };
     const { stars } = computeStars(base0);
     const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
@@ -247,6 +257,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
   }, []);
 
   function step(dt: number) {
+    if (g.pendingFb && !g.modal) { const f = g.pendingFb; g.pendingFb = undefined; showFb(f.text, f.tone, 'staff', 3600); }
     g.t += dt;
     const decay = 1.05 * [1, 0.7, 0.45][up.seats || 0];
     for (const p of g.pax) {
@@ -656,7 +667,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
               <div className="fc-body">
                 <div className="fc-flight">{dest.flightNo} 飛往{dest.city}・登機門 {g.gate}</div>
                 {miss.length ? miss.map((p) => (
-                  <div key={p.id} className={`fc-pax ${p.contacted ? 'go' : ''}`}><b>{p.name}</b><span>{p.contacted ? '已聯繫，正在趕往登機門' : '尚未抵達登機門'}</span></div>
+                  <div key={p.id} className={`fc-pax ${p.contacted ? 'go' : ''}`}><b>{p.name}</b><span>{p.contacted ? (p.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG ? `已聯繫，約 ${etaSeconds(p, g.t, RPG)} 秒後抵達` : '已聯繫，恐怕趕不上') : '尚未抵達登機門'}</span></div>
                 )) : <div className="fc-pax none">目前沒有尚未抵達登機門的旅客</div>}
                 <div className="fc-note">場內待處理＝排隊與櫃檯查驗 {sum.queue} 位＋候機區 {sum.waiting} 位；不含已登機、不得登機與非本航班旅客。</div>
               </div>
@@ -727,7 +738,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
         </>) : (
           <div className="panel-empty">
             <Img k="p_coffee" style={{ height: 56 }} />
-            {g.pax.some((p) => p.state === 'waiting' && p.returnAt !== undefined) ? '等待候機區旅客回到櫃檯…' : g.late.length ? (g.finalCalled ? (g.late.some((l) => l.contacted) ? '已聯繫的旅客正在趕往登機門…' : '還有旅客尚未抵達登機門，可以再次廣播。') : '似乎還有旅客正在趕來…') : '所有旅客都處理完畢！'}
+            {g.pax.some((p) => p.state === 'waiting' && p.returnAt !== undefined) ? '等待候機區旅客回到櫃檯…' : g.late.length ? (g.finalCalled ? (g.late.some((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG) ? `已聯繫的旅客正在趕往登機門，約 ${Math.min(...g.late.filter((l) => l.contacted).map((l) => etaSeconds(l, g.t, RPG)))} 秒後抵達…` : '還有旅客尚未抵達登機門，可以再次廣播。') : '似乎還有旅客正在趕來…') : '所有旅客都處理完畢！'}
           </div>
         )}
       </div>

@@ -143,9 +143,14 @@ async def main():
         check('第 2 次仍不回應（固定條件，不重骰）', s['calls'] == 2 and s['late'] and not s['late'][0]['c'], s['late'])
         await pg.wait_for_function("() => !!window.__fmb_result", timeout=60000)
         await pg.wait_for_timeout(300)
-        res = await pg.evaluate("() => { const r = window.__fmb_result; return r ? { total: r.total, boarded: r.boarded, boardable: r.boardable, notBoarded: r.waitingLeft, playerDenied: r.playerDenied, otherFlight: r.redirected, deniedDocs: r.validDenied } : null; }")
+        res = await pg.evaluate("() => { const r = window.__fmb_result; return r ? { total: r.total, boarded: r.boarded, boardable: r.boardable, notBoarded: r.waitingLeft, playerDenied: r.playerDenied, otherFlight: r.redirected, deniedDocs: r.validDenied, noShow: r.noShow, early: r.early, calls: r.manualCalls, sceneN: __fmb.pax.length } : null; }")
         ok_identity = res and res['boarded'] + res['notBoarded'] + res['playerDenied'] == res['boardable'] and res['boardable'] + res['otherFlight'] + res['deniedDocs'] == res['total']
         check('倒數歸零：正常結算一次，人數恆等式成立', bool(ok_identity), res)
+        check('未抵達旅客列入結算：未抵達 1 位、含在未完成登機與應登機人數', res and res['noShow'] == 1 and res['total'] == res['sceneN'] + 1 and res['notBoarded'] >= 1, res)
+        await pg.wait_for_timeout(1500)
+        page_txt = await pg.evaluate("document.body.innerText")
+        check('結算畫面顯示「其中未抵達登機門 1」', '未抵達登機門 1' in page_txt)
+        await pg.screenshot(path=OUT + 'desktop_result_noshow.png')
         lp = await pg.evaluate("__fmb.pax.some(p => p.id === 9001 || p.origIssue === 'late')")
         check('未抵達的旅客沒有被加入場內或登機', not lp)
         check('沒有程式錯誤（流程 4）', not errs, errs)
@@ -161,6 +166,43 @@ async def main():
         await pg.evaluate("() => { const g = __fmb; g.manualCalls = 2; g.pax.forEach((p) => { if (['queue','counter','waiting'].includes(p.state)) { p.state = 'done'; p.boarded = true; p.status = 'boarded'; } }); }")
         await pg.wait_for_function("() => __fmb.ended", timeout=15000)
         check('只剩不會抵達、也不能再廣播的旅客：提早結束登機', await pg.evaluate("__fmb.ended && __fmb.t < __fmb.total"))
+        await pg.wait_for_function("() => !!window.__fmb_result", timeout=15000)
+        r5 = await pg.evaluate("() => ({ early: __fmb_result.early, noShow: __fmb_result.noShow, score: __fmb_result.score, timeLeft: __fmb_result.timeLeft })")
+        check('有旅客未抵達時：不算提前完成、沒有提前完成獎勵', r5['early'] is False and r5['noShow'] == 1, r5)
+        await ctx.close()
+
+        # ---- 5e. 廣播的 8 秒推進中發生機長事件（提前停止登機）：時間成本一致、以新截止時間判斷 ----
+        # 趕路 18 秒：沒有機長事件時趕得上；機長事件讓停止登機變成「現在＋20 秒」後，截止前 6 秒才到 → 趕不上
+        ctx, pg, errs = await start(b)
+        await pg.evaluate(SETUP, {'respond': 1, 'travel': 18}); await pg.wait_for_timeout(400)
+        await pg.evaluate("() => { const g = __fmb, R = g.baseTotal / 300; g.t = g.total * 0.85; g.lastManualAt = null; g.globals.forEach((x) => x.fired = true); g.globals.push({ id: 'captain', at: g.t + 3 * R, fired: false }); }")
+        await pg.wait_for_timeout(50)
+        r = await pg.evaluate("() => { const g = __fmb, R = g.baseTotal / 300; const b = document.querySelector('.fc-call'); const t0 = g.t, tot0 = g.total; b.click(); const expectTotal = Math.max(g.t + 20 * R, tot0 - 30 * R); return { cost: (g.t - t0) / R, totalShift: (tot0 - g.total) / R, expectShift: (tot0 - expectTotal) / R, modal: g.modal && g.modal.ev, spawn: g.late[0] && g.late[0].spawnAt, cutoff: g.total - 6 * R, oldCutoff: tot0 - 6 * R, calls: g.manualCalls }; }")
+        await pg.wait_for_timeout(300)
+        # 機長事件視窗開啟時對話泡泡不顯示；選擇選項、關閉視窗後，廣播結果才顯示
+        await pg.click('.ev2-opt >> nth=0'); await pg.wait_for_timeout(400)
+        for _ in range(3):
+            nxt = pg.locator('.evcard2 .u-board')
+            if await pg.evaluate("!!__fmb.modal") and await nxt.count(): await nxt.first.click(); await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(400)
+        txt = await pg.evaluate("document.body.innerText")
+        check('機長事件視窗關閉後，才顯示廣播結果（不會被吃掉）', '最後登機通知' in txt, await pg.evaluate("!!__fmb.modal"))
+        check('跨越機長事件：廣播仍只花 8 遊戲秒', abs(r['cost'] - 8) < 0.05, r)
+        check('跨越機長事件：機長事件照常觸發，停止登機依既有規則提前（最多 30 秒、至少保留 20 秒）', r['modal'] == 'captain' and abs(r['totalShift'] - r['expectShift']) < 0.05 and r['totalShift'] > 0, r)
+        check('跨越機長事件：原本趕得上，改以新的停止登機時間判斷為「恐怕趕不上」', r['spawn'] < r['oldCutoff'] and r['spawn'] >= r['cutoff'] and '恐怕趕不上' in txt, r)
+        check('沒有程式錯誤（機長事件）', not errs, errs)
+        await ctx.close()
+
+        # ---- 5f. 剛好 70%：自動 Final Call 只觸發一次；預估抵達秒數 ----
+        ctx, pg, errs = await start(b)
+        await pg.evaluate(SETUP, {'respond': 1, 'travel': 12})
+        await pg.evaluate("() => { __fmb.t = __fmb.baseTotal * 0.7; }"); await pg.wait_for_timeout(400)
+        s = await pg.evaluate(STATE)
+        check('剛好 70%：自動 Final Call 觸發一次、卡片出現', s['finalLogs'] == 1 and s['card'], s['finalLogs'])
+        await click_call(pg); await pg.click('.fc-head'); await pg.wait_for_timeout(200)
+        eta = await pg.evaluate("document.querySelector('.fc-pax span')?.textContent || ''")
+        check('卡片顯示已聯繫旅客的預估抵達秒數', '秒後抵達' in eta, eta)
+        await pg.screenshot(path=OUT + 'desktop_eta.png')
         await ctx.close()
 
         # ---- 6. 5 種手機尺寸：卡片位置、觸控高度、不遮擋主要操作與地勤對話 ----

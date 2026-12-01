@@ -1,6 +1,6 @@
 // Final Call Phase 1 單元測試（Issue #5）：
 // npx esbuild tools/final_call.test.ts --bundle --platform=node --loader:.png=empty | node
-import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, finalCallSummary, missingPassengers, emptySceneAction, type CallState, type LateLike } from '../src/finalCall';
+import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, classifyContacted, etaSeconds, finalCallSummary, missingPassengers, emptySceneAction, type CallState, type LateLike } from '../src/finalCall';
 
 let fail = 0;
 const ok = (n: string, c: boolean, info: unknown = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n + (info !== '' ? '  ' + JSON.stringify(info) : '')); if (!c) fail++; };
@@ -42,12 +42,12 @@ ok('冷卻 12 秒後可以再廣播', reason(st({ manualCalls: 1, lastManualAt: 
   const p1 = late({ id: 1, respondOnCall: 1, callTravel: 12 }), p2 = late({ id: 2, name: '李大華', respondOnCall: 2, callTravel: 10 }), p0 = late({ id: 3, name: '陳美美', respondOnCall: 0 });
   const s = st({ late: [p1, p2, p0] });
   const r1 = applyReannounce(s);
-  ok('第 1 次：只有「第 1 次就回應」的旅客回應', r1.callNo === 1 && r1.responded.map((p) => p.id).join() === '1' && r1.noResponse.length === 2, r1.callNo);
+  ok('第 1 次：只有「第 1 次就回應」的旅客回應', r1.callNo === 1 && r1.contacted.map((p) => p.id).join() === '1' && r1.noResponse.length === 2, r1.callNo);
   ok('回應旅客改在「廣播結束＋趕路時間」抵達，不會瞬移', Math.abs(p1.spawnAt - (s.t + gs(FC.COST) + gs(12))) < 1e-9 && p1.contacted === true);
   ok('回應不會讓旅客直接登機或改變狀態', p1.state === 'waiting');
   const s2 = { ...s, manualCalls: 1, lastManualAt: s.t, t: s.t + gs(20) };
   const r2 = applyReannounce(s2);
-  ok('第 2 次：「第 2 次才回應」的旅客回應；已聯繫的不重複處理', r2.callNo === 2 && r2.responded.map((p) => p.id).join() === '2' && r2.noResponse.map((p) => p.id).join() === '3');
+  ok('第 2 次：「第 2 次才回應」的旅客回應；已聯繫的不重複處理', r2.callNo === 2 && r2.contacted.map((p) => p.id).join() === '2' && r2.noResponse.map((p) => p.id).join() === '3');
   ok('不會回應的旅客兩次都不回應（不重骰）', !p0.contacted && p0.spawnAt === TOTAL * 2);
 }
 {
@@ -60,8 +60,37 @@ ok('冷卻 12 秒後可以再廣播', reason(st({ manualCalls: 1, lastManualAt: 
   const tl = late({ callTravel: 18 });
   const s = st({ t: TOTAL - gs(16), late: [tl] });
   const r3 = applyReannounce(s);
-  ok('回應但趕路時間超過停止登機：列為「恐怕趕不上」', r3.tooLate.length === 1 && r3.responded.length === 0);
+  const c3 = classifyContacted(r3.contacted, TOTAL, RPG);
+  ok('回應但最終抵達時間超過停止登機：列為「恐怕趕不上」', c3.tooLate.length === 1 && c3.onTheWay.length === 0);
 }
+{
+  // ChatGPT Review：回應較慢、但原定自然抵達較早 → 以實際最終抵達時間判斷，算「趕得上」
+  const slowButEarly = late({ callTravel: 18, spawnAt: TOTAL - gs(10) });
+  const s = st({ t: TOTAL - gs(16), late: [slowButEarly] });
+  const r4 = applyReannounce(s);
+  const c4 = classifyContacted(r4.contacted, TOTAL, RPG);
+  ok('回應較慢但自然抵達較早：spawnAt 取較早的自然抵達', slowButEarly.spawnAt === TOTAL - gs(10));
+  ok('回應較慢但自然抵達較早：分類為「正在趕來」而非「恐怕趕不上」', c4.onTheWay.length === 1 && c4.tooLate.length === 0);
+}
+{
+  // ChatGPT Review：廣播的時間推進中，機長事件把停止登機提前 → 用新的時間重新判斷
+  const p = late({ callTravel: 12 });
+  const s = st({ t: TOTAL * 0.85, late: [p] }); // 廣播後約 165 抵達：原本截止 176.4 趕得上，提前 30 秒後截止 158.4 趕不上
+  const r5 = applyReannounce(s);
+  const before = classifyContacted(r5.contacted, TOTAL, RPG);
+  const newTotal = TOTAL - gs(30);
+  const after = classifyContacted(r5.contacted, newTotal, RPG);
+  ok('機長事件提前停止登機前：判定趕得上', before.onTheWay.length === 1);
+  ok('機長事件提前停止登機後：同一位旅客改判為趕不上', after.tooLate.length === 1, { spawn: p.spawnAt, cutoff: newTotal - gs(FC.ARRIVE_CUTOFF) });
+}
+{
+  const p = late({ spawnAt: TOTAL * 0.8 + gs(13) });
+  ok('預估抵達秒數（顯示用）', etaSeconds(p, TOTAL * 0.8, RPG) === 13 && etaSeconds(p, TOTAL, RPG) === 0);
+}
+
+// ---- 70% 邊界 ----
+ok('剛好 70%（已觸發 Final Call）且有待廣播旅客：可以廣播', canReannounce(st({ t: TOTAL * 0.7 })).ok);
+ok('無 Final Call、無遲到旅客：場內清空即結束', emptySceneAction(st({ finalCalled: false, t: TOTAL * 0.3, late: [] })) === 'end');
 
 // ---- 名單與統計：不混算 ----
 {

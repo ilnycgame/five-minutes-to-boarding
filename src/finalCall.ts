@@ -113,29 +113,42 @@ export function canReannounce(s: CallState): { ok: true } | { ok: false; reason:
   return { ok: true };
 }
 
-export interface CallResult<T> { callNo: number; responded: T[]; tooLate: T[]; noResponse: T[]; }
+export interface CallResult<T> { callNo: number; contacted: T[]; noResponse: T[]; }
 
 /**
  * 執行一次手動再次廣播（呼叫前必須先通過 canReannounce）。
- * 只更新旅客的已知狀態與合法的抵達排程：回應的旅客改在「廣播結束＋趕路時間」抵達（不會比原本自然抵達更晚），
- * 不瞬移、不直接登機、不加分；花費的 8 遊戲秒由呼叫端用 step() 推進邏輯時鐘。
+ * 只更新旅客的已知狀態與合法的抵達排程：回應的旅客改在「廣播結束＋趕路時間」抵達，
+ * 但不會比原本的自然抵達更晚（spawnAt 取兩者較早）。不瞬移、不直接登機、不加分；
+ * 花費的 8 遊戲秒由呼叫端用 step() 推進邏輯時鐘，之後再用 classifyContacted() 判斷是否趕得上。
  */
 export function applyReannounce<T extends LateLike>(s: CallState & { late: T[] }): CallResult<T> {
   const callNo = s.manualCalls + 1;
   const after = s.t + FINAL_CALL.COST * s.rpg;
-  const cutoff = s.total - FINAL_CALL.ARRIVE_CUTOFF * s.rpg;
-  const res: CallResult<T> = { callNo, responded: [], tooLate: [], noResponse: [] };
+  const res: CallResult<T> = { callNo, contacted: [], noResponse: [] };
   for (const p of missingPassengers(s.late)) {
     if (p.contacted) continue;
     const need = p.respondOnCall ?? 0;
     if (need > 0 && callNo >= need) {
       p.contacted = true;
-      const arrive = after + (p.callTravel ?? 14) * s.rpg;
-      p.spawnAt = Math.min(p.spawnAt, arrive);
-      (p.spawnAt < cutoff ? res.responded : res.tooLate).push(p);
+      p.spawnAt = Math.min(p.spawnAt, after + (p.callTravel ?? 14) * s.rpg);
+      res.contacted.push(p);
     } else res.noResponse.push(p);
   }
   return res;
+}
+
+/**
+ * 依「實際的最終抵達時間」與「當下的停止登機時間」分類已聯繫的旅客。
+ * 在廣播的時間推進之後呼叫（期間若發生機長事件提前停止登機，會以新的時間判斷）。
+ */
+export function classifyContacted<T extends LateLike>(list: T[], total: number, rpg: number): { onTheWay: T[]; tooLate: T[] } {
+  const cutoff = total - FINAL_CALL.ARRIVE_CUTOFF * rpg;
+  return { onTheWay: list.filter((p) => p.spawnAt < cutoff), tooLate: list.filter((p) => p.spawnAt >= cutoff) };
+}
+
+/** 已聯繫旅客預計再過幾遊戲秒抵達（顯示用，不影響邏輯） */
+export function etaSeconds(p: LateLike, t: number, rpg: number): number {
+  return Math.max(0, Math.ceil((p.spawnAt - t) / rpg - 1e-6)); // 容許浮點誤差，避免 13.0000001 顯示成 14
 }
 
 export type EmptySceneAction = 'spawnAll' | 'wait' | 'end';

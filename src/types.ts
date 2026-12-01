@@ -159,6 +159,8 @@ export interface FlightResult {
   denied: number;
   redirected: number;
   waitingLeft: number; // 結束時仍在等候／未處理
+  noShow?: number;      // Final Call：其中停止登機時仍未抵達登機門的人數（已含在 waitingLeft）
+  manualCalls?: number; // Final Call：本班手動再次廣播次數
   total: number;
   correct: number;
   decisions: number;

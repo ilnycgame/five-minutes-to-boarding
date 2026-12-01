@@ -405,7 +405,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
             <div className="big"><label>旅客服務滿意度</label><b>{r.sat}<small>%</small></b><em>{r.sat >= 85 ? '旅客都很滿意' : r.sat >= 65 ? '大致滿意' : '有些旅客不太滿意'}</em></div>
           </section>
           <section className="r4-sub">
-            <span title="停止登機時仍在排隊、等候或待確認">未完成登機 <b>{r.waitingLeft}</b></span>
+            <span title="停止登機時仍在排隊、等候、待確認，或尚未抵達登機門">未完成登機 <b>{r.waitingLeft}</b>{r.noShow ? <small className="noshow">（其中未抵達登機門 {r.noShow}）</small> : null}</span>
             <span title="證件或登機資格問題，依規定無法登機">證件問題無法登機 <b>{r.validDenied}</b></span>
             <span className={r.playerDenied ? 'bad' : ''} title="處理不當而未能登機">處理失誤未登機 <b>{r.playerDenied}</b></span>
             <span title="走錯登機門，已引導前往正確登機門">非本航班旅客 <b>{r.redirected}</b></span>

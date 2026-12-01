@@ -57,6 +57,14 @@ function pickPersona(cands: Persona[], count: Record<string, number>, weighted =
   return pz;
 }
 
+// Final Call Phase 1：遲到旅客（每班最多 1 位）的出現機率，依航線權重 weights.late 決定；
+// 「今日故事」的遲到旅客只在這個判定成功時才會被抽中，所以整體機率就是下表，不會因故事或權重而必定出現。
+export const LATE_CHANCE = [0.4, 0.5, 0.6, 0.7] as const; // weights.late = 0／1／2／3（以上）
+export function lateChanceFor(dest: Destination, rank: number): number {
+  if (!eventsUnlocked(rank).has('late')) return 0; // 職級尚未解鎖遲到旅客事件
+  return LATE_CHANCE[Math.min(3, Math.max(0, dest.weights.late || 0))];
+}
+
 export function generateFlight(dest: Destination, save: Save, rank: number, challenge = false): { pax: Pax[]; late: Pax[] } {
   const scLv = save.upgrades.scanner || 0;
   const allowed = eventsUnlocked(rank);
@@ -68,7 +76,8 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
   const rate = Math.min(0.75, dest.issueRate + (challenge ? 0.15 : 0));
   const count: Record<string, number> = {};
   // 今日故事旅客：每班 2 位（依職級解鎖的事件決定可出現的故事）
-  const stories = FEATURED.filter((f) => f.minRank <= rank && (!f.issue || allowed.has(f.issue))).sort(() => Math.random() - 0.5).slice(0, 2);
+  const lateOn = Math.random() < lateChanceFor(dest, rank);
+  const stories = FEATURED.filter((f) => f.minRank <= rank && (!f.issue || allowed.has(f.issue)) && (f.issue !== 'late' || lateOn)).sort(() => Math.random() - 0.5).slice(0, 2);
   const lateStory = stories.find((f) => f.issue === 'late');
   const inQueueStories = stories.filter((f) => f.issue !== 'late');
 
@@ -116,8 +125,7 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
   }
 
   const late: Pax[] = [];
-  // Final Call Phase 1：遲到旅客出現機率由 35% 提高到 55%，讓「尚未抵達登機門」與再次廣播有機會發生（每班仍最多 1 位）
-  if (allowed.has('late') && (lateStory || (dest.weights.late || 0) > 0 || Math.random() < 0.55)) {
+  if (lateOn) {
     const pz = lateStory ? PERSONAS[lateStory.persona] : pickPersona(personasForIssue('late'), count);
     const lp = makePax(dest, pz, 'late', dest.groups, lateStory);
     for (let k = 0; k < 8 && !lateStory && used.has(lp.name); k++) lp.name = pick(pz.names);

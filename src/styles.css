@@ -1012,3 +1012,5 @@ img { -webkit-user-drag: none; user-select: none; }
 .m960 .fc-pax, .m960 .fc-flight { font-size: max(13px, var(--fmin)); }
 .m960 .fc-body { max-height: 120px; }
 .m960 .fc-call { min-height: var(--tap); font-size: max(15px, var(--fbody)); }
+.noshow { font-size: 13px; font-weight: 700; color: #C2873A; margin-left: 4px; }
+.m960 .noshow { font-size: var(--fmin); }

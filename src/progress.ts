@@ -69,6 +69,7 @@ export function makeComment(r: FlightResult): string[] {
   else if (r.sat < 60) lines.push('有些旅客等得有點久，試著多和旅客說明狀況，能讓大家安心不少。');
   if (r.eventsTotal >= 3 && r.eventsGood / r.eventsTotal >= 0.8) lines.push('突發狀況一個接一個，你都沉著應對。');
   if (r.playerDenied > 0) lines.push('有旅客其實還來得及登機，下次別太快請他改搭下一班喔。');
+  if (r.noShow) lines.push(r.manualCalls ? '已經再次廣播，但仍有旅客沒能趕到登機門。' : '有旅客最後沒有抵達登機門，下次最後登機時可以試試「再次廣播」。');
   if (r.stories.some((s) => s.good)) lines.push(`今日故事：${r.stories.filter((s) => s.good)[0].text}`);
   if (lines.length === 0) lines.push('本次登機作業順利結束，辛苦了！');
   return lines.slice(0, 3);
