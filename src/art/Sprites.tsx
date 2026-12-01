@@ -20,6 +20,7 @@ export function Img({ k, className, style, alt = '' }: { k: ArtKey; className?: 
 //   v5_staff_female_guide    女地勤・手指前方指引       → 確認登機、指引前往登機通道
 //   v5_staff_male_welcome    男地勤・張手歡迎、示意      → 歡迎、指引、感謝
 //   v5_staff_male_check      男地勤・雙手拿登機證查看   → 掃描、查驗、處理事件
+//   v6_staff_male_computer   男地勤・操作電腦（V6 第 3 輪驗收通過） → 處理事件、查詢
 // 男地勤沒有「操作電腦」「指引」動作，分別以「查看登機證」「歡迎示意」代替（缺少的素材列在 README）。
 export type StaffMood = 'happy' | 'focus' | 'confused' | 'nervous' | 'surprised' | 'thankful' | 'success' | 'scan' | 'guide';
 export type StaffPose = 'welcome' | 'scan' | 'computer' | 'guide';
@@ -31,7 +32,7 @@ const MOOD_POSE: Record<StaffMood, StaffPose> = {
 };
 const POSE_ART: Record<'f' | 'm', Record<StaffPose, ArtKey>> = {
   f: { welcome: 'v5_staff_female_welcome', scan: 'v5_staff_female_scan', computer: 'v5_staff_female_computer', guide: 'v5_staff_female_guide' },
-  m: { welcome: 'v5_staff_male_welcome', scan: 'v5_staff_male_check', computer: 'v5_staff_male_check', guide: 'v5_staff_male_welcome' },
+  m: { welcome: 'v5_staff_male_welcome', scan: 'v5_staff_male_check', computer: 'v6_staff_male_computer', guide: 'v5_staff_male_welcome' },
 };
 export const staffKey = (g: 'f' | 'm' | undefined, pose: StaffPose = 'welcome'): ArtKey => POSE_ART[g === 'm' ? 'm' : 'f'][pose];
 export function StaffImg({ g, mood, pose, className, style }: { g: 'f' | 'm' | undefined; mood?: StaffMood; pose?: StaffPose; className?: string; style?: React.CSSProperties }) {
