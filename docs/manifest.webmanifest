@@ -1,0 +1,16 @@
+{
+  "name": "登機前五分鐘",
+  "short_name": "登機前五分鐘",
+  "description": "機場登機門地勤模擬小遊戲",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#A8D8EA",
+  "theme_color": "#A8D8EA",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -13,30 +13,28 @@ A browser-based airport ground staff simulation game.
 - **原始碼入口：** 根目錄的 `index.html` 是 Vite 的原始碼入口，會載入 `src/main.tsx`，必須經過建置才能遊玩。
 - **可直接遊玩的版本：** `docs/index.html` 是已建置的單檔版本，素材已內嵌。開啟 GitHub Pages 後即可在線上試玩：Settings → Pages → Branch: `main`／資料夾 `/docs`。
 - **素材：** 遊戲使用的 PNG 都放在 `src/assets/`（含 `v5/`），可以直接在 GitHub 上檢視；`original_assets/` 是原始素材包。
-- **更新流程：** 修改 `src/` 後執行 `npm run build`，再把 `dist/index.html` 複製到 `docs/index.html` 並一起提交。只有在合併到 `main` 時才更新 `docs/index.html`（見下方「開發流程」）。
+- **更新流程：** 修改 `src/` 後，正式發布時執行 `npm run build:release`（＝ `vite build`＋`tools/publish_docs.mjs`），會把 `index.html`、`manifest.webmanifest` 與主畫面圖示一起複製到 `docs/`。缺少圖示時會中止發布。只有在合併到 `main` 時才更新 `docs/`（見下方「開發流程」）。
 
 ### 固定網址
 
 | 網址 | 內容 | 誰看得到 |
 |---|---|---|
-| https://ilnycgame.github.io/five-minutes-to-boarding/ | 正式版，由 `main` 的 `docs/index.html` 自動部署（GitHub Pages：`main`／`/docs`） | 公開 |
-| https://claude.ai/artifact/ADVaJ2nVqyZYcepvXXPfEy | 正式版（與 `main` 同一個建置檔） | 公開 |
-| https://claude.ai/artifact/PTXvqTLJRGrqinAaKX2DYN | **V6 預覽版**，對應目前開發分支的最新提交 | 僅擁有者 |
+| https://ilnycgame.github.io/five-minutes-to-boarding/ | **正式版，主要遊玩與驗收環境**，由 `main` 的 `docs/` 自動部署（GitHub Pages：`main`／`/docs`） | 公開 |
 
-三個網址的遊戲進度各自獨立，不會同步（瀏覽器依網址分開保存，見第 13 節）。
+自 2026-12-02 起不再製作 Claude Artifact 試玩網頁。舊的 Claude 正式版頁面（`ADVaJ2nVqyZYcepvXXPfEy`，停在 v6.0.0）與 V6 預覽頁（`PTXvqTLJRGrqinAaKX2DYN`）不再更新。各網址的遊戲進度各自獨立（見第 13 節）。
 
 ---
 
 ## 開發流程（Claude × ChatGPT × GitHub 協作規範）
 
-自 2026-12-01 起，《登機前五分鐘》後續所有版本都依照以下規則開發。
+自 2026-12-01 起，《登機前五分鐘》後續所有版本都依照以下規則開發；2026-12-02 起改為 **獨立開發 → 自動測試 → ChatGPT Review → 正式發布**，不再製作獨立試玩網頁。
 
 ### 角色分工
 
 | 角色 | 負責項目 |
 |---|---|
-| **使用者（專案負責人）** | 提出需求、用預覽版試玩、做最後決定；**唯一可以同意合併到 `main` 的人** |
-| **Claude** | 程式開發、自動測試、素材品質驗收（數據、比對圖）、電腦與手機的遊戲截圖、更新 GitHub 與預覽版 |
+| **使用者（專案負責人）** | 提出需求、在正式網站試玩驗收、做最後決定；**唯一可以同意合併到 `main` 與發布的人** |
+| **Claude** | 程式開發、自動測試、素材品質驗收（數據、比對圖）、電腦與手機的遊戲截圖、更新 GitHub、發布後檢查正式網站 |
 | **ChatGPT** | 程式碼、遊戲邏輯與規格審查；製作美術素材 |
 
 ### 標準流程
@@ -45,10 +43,10 @@ A browser-based airport ground staff simulation game.
 |---|---|---|
 | 1. 開發 | Claude | 從 `main` 建立功能分支（`feature/…`）。修改後跑完型別檢查、建置和全部自動測試 |
 | 2. 上傳 GitHub | Claude | 推送分支，開 **Draft PR**。PR 說明附上：變更內容、測試結果、電腦與手機截圖、對應的提交編號 |
-| 3. 預覽試玩 | 使用者 | 用固定的 V6 預覽網址試玩。Claude 每次開發完都會更新預覽版，並確認預覽內容對應最新提交 |
-| 4. 審查 | ChatGPT | 讀取 PR 的程式變更與報告，在 PR 留下審查意見 |
-| 5. 修正 | Claude | 依審查意見修改，回到步驟 1～3 |
-| 6. 合併 | 使用者同意後由 Claude 執行 | 合併到 `main`，更新 `docs/index.html` 與正式版；GitHub Pages 約 1～2 分鐘自動更新 |
+| 3. 審查 | ChatGPT | 讀取 PR 的程式變更與報告，在 PR 留下審查意見 |
+| 4. 修正 | Claude | 依審查意見修改，回到步驟 1～2 |
+| 5. 發布 | 使用者同意後由 Claude 執行 | 處理與最新 `main` 的衝突、重跑全部測試，合併到 `main`，執行 `npm run build:release` 更新 `docs/`；GitHub Pages 約 1～2 分鐘自動更新。Claude 檢查正式網站（檔案雜湊、版本號、公告、主要功能、圖示），在 PR 記錄合併與部署提交編號 |
+| 6. 驗收 | 使用者 | 在正式網站試玩；有問題開新的 Issue，依同一流程修正 |
 
 ### 美術素材流程
 
@@ -67,7 +65,7 @@ A browser-based airport ground staff simulation game.
 
 ### 固定規則
 
-1. **預覽網址固定、內容對應最新提交。** 每次開發完成後，Claude 要提供 V6 預覽網址，並用建置檔的 SHA-256 確認預覽內容與該分支最新提交的建置結果相同，在 PR 中記錄提交編號與雜湊值。
+1. **正式網站是唯一的遊玩環境。** 不另做試玩網頁。PR 中記錄審查對應的提交編號；發布後記錄正式網站 `index.html` 的 SHA-256，並確認與 `docs/index.html` 相同。
 2. **一個 PR 只處理一項功能或一個角色。** 方便審查、追蹤，出問題也容易退回。
 3. **審查分工。**
    - ChatGPT 負責程式碼、遊戲邏輯與規格審查。
@@ -92,6 +90,10 @@ A browser-based airport ground staff simulation game.
 | Final Call 單元測試 | `npx esbuild tools/final_call.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | Final Call 情境（瀏覽器） | `python3 tools/final_call_playwright.py <dist/index.html> <截圖資料夾>` |
 | 遲到旅客生成分布 | `npx esbuild tools/late_generation.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 主畫面圖示靜態檢查 | `python3 -I tools/check_app_icon.py public --index index.html --require-icons`（圖示已定稿，必須全部存在） |
+| 主畫面圖示工具自我測試 | `python3 -I tools/app_icon_pipeline_test.py` |
+| 主畫面圖示子路徑模擬（瀏覽器） | `python3 tools/app_icon_playwright.py dist <截圖資料夾>` |
+| 節奏模擬（自動遊玩） | `python3 tools/pacing_sim.py <dist/index.html> <結果.json> [--quick] [--only=0]`；整理：`python3 tools/pacing_report.py …`（見 `qa/final_call/PACING.md`） |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
@@ -601,10 +603,9 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 | 網址 | 存檔位置 |
 |---|---|
 | `ilnycgame.github.io`（GitHub Pages 正式版） | 只存在這個網址 |
-| Claude 公開頁面（正式版） | 只存在這個網址 |
-| Claude V6 預覽頁 | 只存在這個網址 |
+| Claude 公開頁面、Claude V6 預覽頁（2026-12-02 起不再更新） | 只存在各自的網址 |
 
-- 同一個玩家在正式版和預覽版會看到兩份不同的進度，這是瀏覽器的正常行為，不是錯誤。
+- 同一個玩家在不同網址會看到不同的進度，這是瀏覽器的正常行為，不是錯誤。
 - 本功能的自動測試在同一個本機網址模擬正式版與測試版切換，只驗證邏輯，**沒有**驗證不同網址的實際行為；實際部署後需另外確認。
 - 若之後需要跨網址共用進度，需要另立功能（例如匯出／匯入存檔），本功能沒有做到。
 
@@ -629,7 +630,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 - **正式版公告：** 老玩家第一次開啟 v6.0.0 時會看到 6.0.0 的更新重點；`6.0.0-beta.1` 紀錄只在測試版顯示。
 - 合併、部署提交編號與正式網站檢查結果記錄在 PR #4 留言。
 
-## 15. Final Call Phase 1：再次廣播與尚未抵達旅客（Issue #5，PR #7 審查中）
+## 15. Final Call Phase 1：再次廣播與尚未抵達旅客（Issue #5，PR #7，v6.1.0）
 
 只實作 Phase 1；協尋旅客（Phase 2）與 No-show／託運行李核對（Phase 3）不在此版本。
 
@@ -643,7 +644,12 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 我們只知道遲到旅客「還沒到登機門」，不知道是否已報到，所以文案一律用「尚未抵達登機門」。
 
 ### 規則（`src/finalCall.ts`，數值為初始平衡值）
-- **自動 Final Call：** 70% 時間觸發一次（沿用原本機制），之後才出現「最後登機」卡片；文字包含航班、目的地與目前登機門。
+- **每班倒數（依航線，`Destination.flightSec`／`src/timing.ts`）：** 東京 3:30、首爾 4:00、曼谷 4:00、巴黎 5:00、紐約 5:00。1 遊戲秒＝0.6 真實秒（與 v6.0 相同）。依自動遊玩模擬決定，見 `qa/final_call/PACING.md`。
+- **自動 Final Call（每班只有一次）：**
+  - 倒數經過 60% 時觸發。
+  - 場內旅客提早處理完、但還有本班旅客尚未抵達時，也會提早觸發。
+  - 觸發後出現「最後登機」卡片，廣播文字包含航班、目的地與目前登機門。
+  - 自動廣播不論有沒有遲到旅客都會發布；「再次廣播」只在有尚未抵達的旅客時才有作用。
 - **再次廣播：**
   - 每班最多 2 次（自動 Final Call 不計），兩次至少相隔 12 遊戲秒，每次花費 8 遊戲秒。
   - 剩餘時間少於 15 遊戲秒、暫停、教學、事件視窗、掃描中、已停止登機時不能使用，按鈕旁會顯示原因。
@@ -653,11 +659,13 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 趕路時間：10～18 遊戲秒。
 - **回應後：** 顯示「已聯繫，正在趕往登機門」，依排定時間走進隊伍，照正常流程查驗與登機；不瞬移、不直接登機、不加分。
 - **場內處理完、只剩尚未抵達的旅客：**
-  - Final Call 前：沿用原本「遲到旅客直接趕到」。
-  - Final Call 後：照排定時間等待；不能再廣播、也沒人趕得上時提早結束。
+  - 沒有尚未抵達的旅客：照常提前完成，不強制廣播。
+  - 還沒 Final Call：提早進入 Final Call，遲到旅客不會瞬間出現。
+  - 已在 Final Call：照排定時間等待；不能再廣播、也沒人趕得上時提早結束。
+  - 玩家也可以按「**停止登機**」：未抵達者列為未登機，不算提前完成、沒有提前完成獎勵。
 - **出現機率（每班最多 1 位）：**
   - 依航線權重 `weights.late` 決定：0／1／2／3 對應 40%／50%／60%／70%（東京 40%、首爾 50%、曼谷 60%、巴黎 50%、紐約 70%）。
-  - 職級 0 尚未解鎖遲到事件時不出現。
+  - 職級 0 尚未解鎖遲到事件時不出現，所以**職級 1 起才會遇到遲到旅客與再次廣播**；不是每一班都會有。
   - 「今日故事」的遲到旅客只在這個判定成功時才會被抽中，不會讓遲到旅客必定出現（`lateChanceFor()`；分布測試 `tools/late_generation.test.ts`）。
 - **結算：**
   - 停止登機時仍未抵達登機門的旅客，列入本班應登機人數與「未完成登機」，結算畫面另外顯示「其中未抵達登機門 N 位」，避免不處理 Final Call 反而得分較高。
@@ -665,3 +673,16 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 人數恆等式不變；未抵達旅客沒有與地勤接觸，不列入滿意度平均。
 - **回應結果：** 依「實際最終抵達時間」與「當下停止登機時間」判斷是否趕得上；廣播的時間推進中若發生機長事件，會以新的停止登機時間判斷，結果在事件視窗關閉後顯示。卡片顯示已聯繫旅客的預估抵達秒數。
 - **存檔：** 廣播次數等每班狀態不寫入存檔。
+
+## 16. 手機主畫面圖示與安裝資訊（Issue #6，PR #8，已發布）
+
+- **美術：** Q 版機場塔台＋小飛機（使用者指定的 ChatGPT 主圖）。原檔四角有預先裁的黑色圓角，四邊各裁 56px 後縮成 1024 主圖；maskable 版縮到 64% 置中，主體在 80% 安全區內。來源與重現指令見 `original_assets/app_icon/README.md`。
+- **安裝資訊：**
+  - `public/manifest.webmanifest`：名稱「登機前五分鐘」、`start_url`／`scope` 為 `./`、`display: standalone`、192／512／maskable 圖示。
+  - `index.html` 加上 `apple-touch-icon`、`icon`、`manifest` 連結與 `apple-mobile-web-app-title`，全部使用相對路徑，GitHub Pages 子路徑下才正確。
+- **建置與發布：** Vite 會把 `public/` 的檔案複製到 `dist/`。`npm run build:release` 會把 `index.html`、manifest 與 4 個圖示一起複製到 `docs/`，缺少圖示時中止。
+- **工具：** `tools/prepare_icon_master.py`（去除預先圓角／黑角）、`tools/make_app_icons.py`（由 1024 主圖產生各尺寸與預覽圖，主圖有黑角時拒絕）、`tools/check_app_icon.py`（靜態檢查，含四角深色像素）。
+- **限制：**
+  - 主畫面圖示只能在 GitHub Pages 上驗證（單獨打開 `index.html` 讀不到外部的 manifest 與圖示，不影響遊戲）。
+  - 沒有加入離線支援（Service Worker），沒有網路時無法遊玩。
+  - Android 是否顯示「安裝」按鈕由瀏覽器決定。
