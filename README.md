@@ -84,6 +84,8 @@ A browser-based airport ground staff simulation game.
 | 建置 | `npx vite build` |
 | 事件規則 | `npx esbuild tools/event_rules.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 表情切換 | `npx esbuild tools/v6_expressions.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 版本與公告 | `npx esbuild tools/version_notice.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 版本公告情境（瀏覽器） | `python3 tools/version_notice_playwright.py <測試版 dist> <正式版 dist> <截圖資料夾>` |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
@@ -560,3 +562,35 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 - **驗收紀錄：** `qa/v6_pilot/round1`～`round4`；ChatGPT 交付原檔在 `original_assets/v6_pilot/`。
 - **整合方式：** 表情圖只取臉部區域，貼回 V5.1 原始 PNG（`tools/v6_compose_face.py`），臉部以外與原檔逐像素相同。
 - **測試：** 型別 0 錯誤、建置成功、事件規則 68／68、表情切換 8／8、QA 檢查清單 29／29、邏輯回歸 10／10、登機門標示 2／2。尚未測試：實機、Firefox、Safari。
+
+## 13. 版本號與更新公告（Issue #3，開發分支 `feature/version-changelog`）
+
+### 版本號
+- **唯一來源：** `src/version.ts` 的 `APP_VERSION`、`RELEASE_DATE`。畫面不另外寫死版本號。
+- **正式版／測試版：** 版本號帶有預發布標記（例如 `6.0.0-beta.1`）就是「測試版 Beta」，否則是「正式版」（例如 `5.1.0`）。
+- **建置編號：** 建置時由 `vite.config.ts` 注入短 commit SHA，顯示在「設定 → 版本資訊」，只用來追查，不取代版本號。工作區有未提交的變更時會加上 `-dirty`。
+- **顯示位置：** 首頁左下角徽章列的最後一個小徽章；「設定 → 版本資訊」顯示版本、日期、建置編號。
+
+### 更新紀錄
+- `src/changelog.ts` 以結構化資料維護，新版本加在最前面，每版 2～5 項玩家看得懂的重點。
+- `channel: 'beta'` 的紀錄只在測試版顯示；正式版只列正式版紀錄，不會把尚未上線的 V6 內容寫成 V5.1 公告。
+- 「設定 → 更新紀錄」可隨時查看。
+
+### 更新公告的顯示策略
+| 情況 | 行為 |
+|---|---|
+| 首次造訪的新玩家（沒有存檔，或還沒玩過也沒看過教學） | **不彈公告**，直接把目前版本記為已讀，避免干擾新手教學；之後的新版本才會顯示 |
+| 老玩家（有存檔，且玩過至少一班或看過教學）第一次開啟新版本 | 首頁顯示公告：版本、日期、重點、「知道了」按鈕；**按下關閉後**才記為已讀 |
+| 同一版本已讀 | 不再彈出（重新整理也一樣） |
+| 正式版與測試版切換 | 已讀紀錄分開存放：`fmb_seen_notice_stable`、`fmb_seen_notice_beta`，互不干擾 |
+
+- 公告只出現在首頁，內容可捲動，手機版關閉鈕觸控高度 ≥ 44 CSS px。
+- 只讀寫上述兩個 key，**不讀寫、不重置遊戲存檔** `fmb_save_v1`。
+
+### 發布正式版時
+1. 把 `APP_VERSION` 改成正式版號（例如 `6.0.0`），並更新 `RELEASE_DATE`。
+2. 在 `src/changelog.ts` 新增一筆 `channel: 'stable'` 的紀錄，內容只寫實際上線的功能。
+3. 依「開發流程」經使用者同意後才合併到 `main`。
+
+### 其他變更
+- 設定頁項目增加，桌面版設定頁改為可以捲動（手機版原本就可以），「重置遊戲進度」可以正常捲到並點擊。

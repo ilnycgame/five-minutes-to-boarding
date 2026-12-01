@@ -81,6 +81,8 @@ button { font-family: inherit; color: inherit; cursor: pointer; border: none; ba
 .rr-fl { background: var(--navy); color: var(--butter); border-radius: 8px; padding: 2px 8px; text-align: center; }
 .empty { text-align: center; padding: 80px 0; font-size: 20px; color: #7C8798; }
 .set-body { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+/* 設定項目增加後，桌面版也改為可捲動（標題列以下） */
+.paper > .set-body { bottom: 0; padding: 4px 6px 24px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .set-row { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 3px solid var(--line); border-radius: 22px; padding: 16px 24px; cursor: pointer; }
 .set-row b { display: block; font-size: 22px; }
 .set-row small { font-size: 14px; color: #7C8798; }
