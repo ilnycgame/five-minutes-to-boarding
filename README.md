@@ -13,7 +13,7 @@ A browser-based airport ground staff simulation game.
 - **原始碼入口：** 根目錄的 `index.html` 是 Vite 的原始碼入口，會載入 `src/main.tsx`，必須經過建置才能遊玩。
 - **可直接遊玩的版本：** `docs/index.html` 是已建置的單檔版本，素材已內嵌。開啟 GitHub Pages 後即可在線上試玩：Settings → Pages → Branch: `main`／資料夾 `/docs`。
 - **素材：** 遊戲使用的 PNG 都放在 `src/assets/`（含 `v5/`），可以直接在 GitHub 上檢視；`original_assets/` 是原始素材包。
-- **更新流程：** 修改 `src/` 後執行 `npm run build`，再把 `dist/index.html` 複製到 `docs/index.html` 並一起提交。只有在合併到 `main` 時才更新 `docs/index.html`（見下方「開發流程」）。
+- **更新流程：** 修改 `src/` 後，正式發布時執行 `npm run build:release`（＝ `vite build`＋`tools/publish_docs.mjs`），會把 `index.html`、`manifest.webmanifest` 與主畫面圖示一起複製到 `docs/`。缺少圖示時會中止發布。只有在合併到 `main` 時才更新 `docs/`（見下方「開發流程」）。
 
 ### 固定網址
 
@@ -89,6 +89,9 @@ A browser-based airport ground staff simulation game.
 | 版本與公告 | `npx esbuild tools/version_notice.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 版本公告情境（瀏覽器） | `python3 tools/version_notice_playwright.py <測試版 dist> <正式版 dist> <截圖資料夾>` |
 | 正式版發布檢查（瀏覽器） | `python3 tools/release_check_playwright.py <docs/index.html> <版本號> <截圖資料夾>` |
+| 主畫面圖示靜態檢查 | `python3 -I tools/check_app_icon.py public --index index.html --require-icons`（圖示已定稿，必須全部存在） |
+| 主畫面圖示工具自我測試 | `python3 -I tools/app_icon_pipeline_test.py` |
+| 主畫面圖示子路徑模擬（瀏覽器） | `python3 tools/app_icon_playwright.py dist <截圖資料夾>` |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
@@ -625,3 +628,16 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   4. 重新建置 `docs/index.html`，合併 PR #4 部署到 GitHub Pages。
 - **正式版公告：** 老玩家第一次開啟 v6.0.0 時會看到 6.0.0 的更新重點；`6.0.0-beta.1` 紀錄只在測試版顯示。
 - 合併、部署提交編號與正式網站檢查結果記錄在 PR #4 留言。
+
+## 16. 手機主畫面圖示與安裝資訊（Issue #6，PR #8 審查中）
+
+- **美術：** Q 版機場塔台＋小飛機（使用者指定的 ChatGPT 主圖）。原檔四角有預先裁的黑色圓角，四邊各裁 56px 後縮成 1024 主圖；maskable 版縮到 64% 置中，主體在 80% 安全區內。來源與重現指令見 `original_assets/app_icon/README.md`。
+- **安裝資訊：**
+  - `public/manifest.webmanifest`：名稱「登機前五分鐘」、`start_url`／`scope` 為 `./`、`display: standalone`、192／512／maskable 圖示。
+  - `index.html` 加上 `apple-touch-icon`、`icon`、`manifest` 連結與 `apple-mobile-web-app-title`，全部使用相對路徑，GitHub Pages 子路徑下才正確。
+- **建置與發布：** Vite 會把 `public/` 的檔案複製到 `dist/`。`npm run build:release` 會把 `index.html`、manifest 與 4 個圖示一起複製到 `docs/`，缺少圖示時中止。
+- **工具：** `tools/prepare_icon_master.py`（去除預先圓角／黑角）、`tools/make_app_icons.py`（由 1024 主圖產生各尺寸與預覽圖，主圖有黑角時拒絕）、`tools/check_app_icon.py`（靜態檢查，含四角深色像素）。
+- **限制：**
+  - Claude 預覽頁是單一檔案，讀不到外部的 manifest 與圖示（不影響遊戲）；主畫面圖示只能在 GitHub Pages 部署後驗證。
+  - 沒有加入離線支援（Service Worker），沒有網路時無法遊玩。
+  - Android 是否顯示「安裝」按鈕由瀏覽器決定。
