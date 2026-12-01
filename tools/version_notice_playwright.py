@@ -8,7 +8,9 @@ from playwright.async_api import async_playwright
 
 BETA, STABLE, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3].rstrip('/') + '/'
 _ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-BETA_V = re.search(r"APP_VERSION = '([^']+)'", open(os.path.join(_ROOT, 'src/version.ts')).read()).group(1)
+_VER_TS = open(os.path.join(_ROOT, 'src/version.ts')).read()
+BETA_V = re.search(r"APP_VERSION = '([^']+)'", _VER_TS).group(1)
+REL_DATE = re.search(r"RELEASE_DATE = '([^']+)'", _VER_TS).group(1)
 _CL = open(os.path.join(_ROOT, 'src/changelog.ts')).read()
 _ENTRIES = re.findall(r"version: '([^']+)', date: '[^']+', channel: '(\w+)',\s*items: \[(.*?)\]", _CL, re.S)
 STABLE_V = next(v for v, ch, _ in _ENTRIES if ch == 'stable')            # 最新正式版（main 上線的版本）
@@ -85,7 +87,7 @@ async def main():
         # 3. 設定 → 更新紀錄（測試版看得到全部）
         await pg.click('text=設定'); await pg.wait_for_timeout(300)
         vtxt = await pg.evaluate("document.querySelector('.ver-row')?.textContent || ''")
-        check('設定頁顯示版本、日期與建置編號', f'v{BETA_V}' in vtxt and '2026-12-01' in vtxt and '建置' in vtxt, vtxt)
+        check('設定頁顯示版本、日期與建置編號', f'v{BETA_V}' in vtxt and REL_DATE in vtxt and '建置' in vtxt, vtxt)
         await pg.screenshot(path=OUT + 'desktop_settings.png')
         await pg.click('text=更新紀錄'); await pg.wait_for_timeout(300)
         s = await state(pg)
