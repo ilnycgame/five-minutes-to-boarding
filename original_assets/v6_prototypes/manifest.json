@@ -1,0 +1,596 @@
+{
+  "version": "v6-prototype",
+  "count": 42,
+  "source": "generated concept sheet",
+  "caution": "These are automatically segmented low-resolution concept crops, NOT final production-ready transparent sprites. Check alpha edges, overlaps, facial expressions, and resolution before game integration. Upscaling does not add detail.",
+  "assets": [
+    {
+      "file": "staff_male_computer.png",
+      "source_crop": [
+        90,
+        410,
+        60,
+        324
+      ],
+      "resolution": [
+        320,
+        264
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "staff_male_guide.png",
+      "source_crop": [
+        475,
+        770,
+        60,
+        324
+      ],
+      "resolution": [
+        295,
+        264
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "staff_male_scan.png",
+      "source_crop": [
+        795,
+        1060,
+        60,
+        324
+      ],
+      "resolution": [
+        265,
+        264
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_business_male_happy.png",
+      "source_crop": [
+        20,
+        130,
+        450,
+        585
+      ],
+      "resolution": [
+        110,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_business_male_worried.png",
+      "source_crop": [
+        130,
+        240,
+        450,
+        585
+      ],
+      "resolution": [
+        110,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_business_male_angry.png",
+      "source_crop": [
+        240,
+        360,
+        450,
+        585
+      ],
+      "resolution": [
+        120,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_business_female_happy.png",
+      "source_crop": [
+        395,
+        505,
+        450,
+        585
+      ],
+      "resolution": [
+        110,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_business_female_worried.png",
+      "source_crop": [
+        505,
+        615,
+        450,
+        585
+      ],
+      "resolution": [
+        110,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_business_female_angry.png",
+      "source_crop": [
+        615,
+        735,
+        450,
+        585
+      ],
+      "resolution": [
+        120,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_tourist_male_happy.png",
+      "source_crop": [
+        770,
+        885,
+        450,
+        585
+      ],
+      "resolution": [
+        115,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_tourist_male_worried.png",
+      "source_crop": [
+        885,
+        995,
+        450,
+        585
+      ],
+      "resolution": [
+        110,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_tourist_male_angry.png",
+      "source_crop": [
+        995,
+        1110,
+        450,
+        585
+      ],
+      "resolution": [
+        115,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_tourist_female_happy.png",
+      "source_crop": [
+        1135,
+        1260,
+        450,
+        585
+      ],
+      "resolution": [
+        125,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_tourist_female_worried.png",
+      "source_crop": [
+        1260,
+        1380,
+        450,
+        585
+      ],
+      "resolution": [
+        120,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_tourist_female_angry.png",
+      "source_crop": [
+        1380,
+        1525,
+        450,
+        585
+      ],
+      "resolution": [
+        145,
+        135
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_parent_child_happy.png",
+      "source_crop": [
+        25,
+        145,
+        640,
+        766
+      ],
+      "resolution": [
+        120,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_parent_child_worried.png",
+      "source_crop": [
+        145,
+        255,
+        640,
+        766
+      ],
+      "resolution": [
+        110,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_parent_child_angry.png",
+      "source_crop": [
+        255,
+        375,
+        640,
+        766
+      ],
+      "resolution": [
+        120,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_senior_female_happy.png",
+      "source_crop": [
+        400,
+        515,
+        640,
+        766
+      ],
+      "resolution": [
+        115,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_senior_female_worried.png",
+      "source_crop": [
+        515,
+        625,
+        640,
+        766
+      ],
+      "resolution": [
+        110,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_senior_female_angry.png",
+      "source_crop": [
+        625,
+        745,
+        640,
+        766
+      ],
+      "resolution": [
+        120,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_senior_male_happy.png",
+      "source_crop": [
+        770,
+        885,
+        640,
+        766
+      ],
+      "resolution": [
+        115,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_senior_male_worried.png",
+      "source_crop": [
+        885,
+        995,
+        640,
+        766
+      ],
+      "resolution": [
+        110,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_senior_male_angry.png",
+      "source_crop": [
+        995,
+        1110,
+        640,
+        766
+      ],
+      "resolution": [
+        115,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_student_female_happy.png",
+      "source_crop": [
+        1130,
+        1260,
+        640,
+        766
+      ],
+      "resolution": [
+        130,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_student_female_worried.png",
+      "source_crop": [
+        1260,
+        1390,
+        640,
+        766
+      ],
+      "resolution": [
+        130,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_student_female_angry.png",
+      "source_crop": [
+        1390,
+        1530,
+        640,
+        766
+      ],
+      "resolution": [
+        140,
+        126
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_student_male_happy.png",
+      "source_crop": [
+        10,
+        115,
+        855,
+        960
+      ],
+      "resolution": [
+        105,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_student_male_worried.png",
+      "source_crop": [
+        115,
+        215,
+        855,
+        960
+      ],
+      "resolution": [
+        100,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_student_male_angry.png",
+      "source_crop": [
+        215,
+        315,
+        855,
+        960
+      ],
+      "resolution": [
+        100,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_foreign_male_happy.png",
+      "source_crop": [
+        325,
+        430,
+        855,
+        960
+      ],
+      "resolution": [
+        105,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_foreign_male_worried.png",
+      "source_crop": [
+        430,
+        525,
+        855,
+        960
+      ],
+      "resolution": [
+        95,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_foreign_male_angry.png",
+      "source_crop": [
+        525,
+        620,
+        855,
+        960
+      ],
+      "resolution": [
+        95,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_foreign_female_happy.png",
+      "source_crop": [
+        625,
+        730,
+        855,
+        960
+      ],
+      "resolution": [
+        105,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_foreign_female_worried.png",
+      "source_crop": [
+        730,
+        820,
+        855,
+        960
+      ],
+      "resolution": [
+        90,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_foreign_female_angry.png",
+      "source_crop": [
+        820,
+        920,
+        855,
+        960
+      ],
+      "resolution": [
+        100,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_accessibility_happy.png",
+      "source_crop": [
+        930,
+        1035,
+        855,
+        960
+      ],
+      "resolution": [
+        105,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_accessibility_worried.png",
+      "source_crop": [
+        1035,
+        1135,
+        855,
+        960
+      ],
+      "resolution": [
+        100,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_accessibility_angry.png",
+      "source_crop": [
+        1135,
+        1230,
+        855,
+        960
+      ],
+      "resolution": [
+        95,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_heavy_luggage_happy.png",
+      "source_crop": [
+        1235,
+        1340,
+        855,
+        960
+      ],
+      "resolution": [
+        105,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_heavy_luggage_worried.png",
+      "source_crop": [
+        1340,
+        1440,
+        855,
+        960
+      ],
+      "resolution": [
+        100,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    },
+    {
+      "file": "pax_heavy_luggage_angry.png",
+      "source_crop": [
+        1440,
+        1535,
+        855,
+        960
+      ],
+      "resolution": [
+        95,
+        105
+      ],
+      "status": "prototype_extraction_needs_visual_QA"
+    }
+  ]
+}
