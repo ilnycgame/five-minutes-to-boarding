@@ -7,6 +7,7 @@ import type { ArtKey } from '../art';
 import { audio } from '../audio';
 import { VERSION_TEXT, CHANNEL, CHANNEL_LABEL, RELEASE_DATE, COMMIT } from '../version';
 import { visibleChangelog, type ChangelogEntry } from '../changelog';
+import { flightGameSeconds, fmtGameTime, fmtRealTime } from '../timing';
 
 function Coin({ size = 24 }: { size?: number }) { return <Img k="p_coin" style={{ height: size, verticalAlign: 'middle' }} />; }
 function StarImg({ on, size = 60 }: { on: boolean; size?: number }) { return <Img k="p_star" className={on ? '' : 'star-off'} style={{ height: size }} />; }
@@ -142,7 +143,7 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
             <div><label>難度</label><b>{'★'.repeat(d.minRank + 1)}<span className="dim">{'★'.repeat(4 - d.minRank)}</span></b></div>
             <div><label>基本報酬</label><b><Coin size={18} /> {d.reward}</b></div>
           </div>
-          <div className="sd-time">距離停止登機：遊戲時間 5:00（實際約 3 分鐘）。倒數結束即停止登機。</div>
+          <div className="sd-time">距離停止登機：遊戲時間 {fmtGameTime(flightGameSeconds(d))}（實際約 {fmtRealTime(flightGameSeconds(d))}）。倒數結束即停止登機。</div>
           {d.challenge && r >= 3 && <div className="sd-challenge">{d.challenge}</div>}
           <div className="sd-events">目前職級會遇到的事件：{RANK_REWARDS.slice(0, r + 1).flatMap((x) => x.events).join('、')}</div>
           {r >= 4 && <label className="sd-toggle" onClick={() => { audio.play('click'); setSave({ ...save, challenge: !save.challenge }); }}><span className={`switch ${save.challenge ? 'on' : ''}`}><i /></span>主管挑戰模式（旅客 +3、異常增加、報酬 ×1.5）</label>}

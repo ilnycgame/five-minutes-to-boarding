@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.1.0-beta.2', date: '2026-12-01', channel: 'beta',
+    items: [
+      '每班倒數依航線調整：東京 3:30、首爾與曼谷 4:00，巴黎與紐約維持 5:00。',
+      '最後登機廣播提早到倒數經過六成時發布。',
+      '場內旅客提早處理完、但還有旅客尚未抵達時，會提早進入最後登機，可以再次廣播聯繫。',
+      '最後登機時場內已處理完畢，可以按「停止登機」，不必等到倒數結束。',
+    ],
+  },
+  {
     version: '6.1.0-beta.1', date: '2026-12-01', channel: 'beta',
     items: [
       '最後登機時新增「再次廣播」，每班最多 2 次，可以幫助尚未抵達登機門的旅客趕上。',

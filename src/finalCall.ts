@@ -151,22 +151,32 @@ export function etaSeconds(p: LateLike, t: number, rpg: number): number {
   return Math.max(0, Math.ceil((p.spawnAt - t) / rpg - 1e-6)); // 容許浮點誤差，避免 13.0000001 顯示成 14
 }
 
-export type EmptySceneAction = 'spawnAll' | 'wait' | 'end';
+export type EmptySceneAction = 'finalCall' | 'wait' | 'end';
 
 /**
- * 場內旅客都處理完、只剩尚未抵達的旅客時要怎麼做（取代原本「全部立刻出現」）：
- * - Final Call 之前：沿用原本行為，遲到旅客直接趕到（spawnAll）
- * - Final Call 之後：不提前、不瞬移。已聯繫的旅客照排定時間抵達；沒聯繫上的旅客照原本時間自然抵達。
- *   只要還能（或冷卻後能）廣播，或有人會在停止登機前抵達，就等待（wait）；
- *   都不可能時提早結束登機（end），避免玩家空等。
+ * 場內旅客都處理完、只剩尚未抵達的旅客時要怎麼做：
+ * - 沒有尚未抵達的旅客：正常提早結束（end），不強制廣播
+ * - 還沒進入最後登機：提早進入最後登機（finalCall）。不再讓遲到旅客瞬間出現，
+ *   改由玩家用「再次廣播」聯繫；自動廣播每班只有一次（由 finalCalled 旗標保證，時間門檻不會再觸發）
+ * - 已在最後登機：不提前、不瞬移。已聯繫的旅客照排定時間抵達；沒聯繫上的旅客照原本時間自然抵達。
+ *   只要還能（或冷卻後能）廣播，或有人會在停止登機前抵達，就等待（wait；畫面同時提供「停止登機」按鈕，
+ *   玩家不必空等）；都不可能時提早結束登機（end）。
  */
 export function emptySceneAction(s: CallState): EmptySceneAction {
   const cutoff = s.total - FINAL_CALL.ARRIVE_CUTOFF * s.rpg;
   const miss = missingPassengers(s.late);
   if (!miss.length) return 'end';
-  if (!s.finalCalled) return 'spawnAll';
+  if (!s.finalCalled) return 'finalCall';
   if (miss.some((p) => p.spawnAt < cutoff)) return 'wait';
   const canCall = canReannounce({ ...s, busy: false });
   if (canCall.ok || canCall.reason === 'cooldown') return 'wait';
   return 'end';
+}
+
+/**
+ * 「停止登機」按鈕：最後登機期間、場內已沒有待處理旅客、只剩尚未抵達的旅客時，玩家可以自行停止登機，
+ * 不必等到倒數歸零。尚未抵達者列為未登機（未抵達登機門），不算提前完成、沒有提前完成獎勵。
+ */
+export function canStopBoarding(s: CallState, sceneEmpty: boolean): boolean {
+  return s.finalCalled && !s.ended && !s.busy && sceneEmpty && s.t < s.total && missingPassengers(s.late).length > 0;
 }

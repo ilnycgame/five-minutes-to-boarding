@@ -107,7 +107,8 @@ export interface Destination {
   flightNo: string;
   minRank: number;
   pax: number;
-  seconds: number; // 真實秒數 = 遊戲 5 分鐘
+  /** 每班倒數（遊戲秒）：依旅客人數與航班事件調整，見 timing.ts */
+  flightSec: number;
   groups: number;
   issueRate: number;
   weights: Partial<Record<IssueId, number>>;

@@ -1014,3 +1014,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .m960 .fc-call { min-height: var(--tap); font-size: max(15px, var(--fbody)); }
 .noshow { font-size: 13px; font-weight: 700; color: #C2873A; margin-left: 4px; }
 .m960 .noshow { font-size: var(--fmin); }
+/* Final Call：場內清空、只剩尚未抵達旅客時的「停止登機」 */
+.panel-empty .u-stop { --bg: linear-gradient(#FFF0F0, #F9CACA); --rim: #EFA4A4; --sh: #DE9292; flex-direction: column; gap: 0; min-height: 60px; padding: 4px 22px; font-size: 20px; line-height: 1.15; flex-shrink: 0; }
+.panel-empty .u-stop small { font-size: 13px; font-weight: 800; color: #8A5A5A; }
+.m960 .panel-empty .u-stop { min-height: var(--tap); font-size: max(18px, var(--fbody)); }
+.m960 .panel-empty .u-stop small { font-size: var(--fmin); }

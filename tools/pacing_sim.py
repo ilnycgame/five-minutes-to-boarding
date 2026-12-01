@@ -1,0 +1,153 @@
+"""PR #7 時間平衡：自動遊玩模擬（Issue #5）
+用法：python3 tools/pacing_sim.py <dist/index.html> <輸出 JSON> [--quick]
+
+在頁面裡放一個「機器人玩家」，用接近真人的反應時間點擊畫面上的按鈕（不直接改遊戲狀態），
+統計每班的完成時間、剩餘秒數、Final Call 出現比例、遲到旅客結果、正常旅客完成率、違規與提前完成。
+?speed=N 只是加速整個遊戲時鐘（含機器人的反應時間），結果等同正常速度遊玩；?fsec= 切換每班倒數長度。
+"""
+import asyncio, json, random, sys
+from playwright.async_api import async_playwright
+
+import os
+FILE, OUT = os.path.abspath(sys.argv[1]), sys.argv[2]
+QUICK = '--quick' in sys.argv
+ONLY = [int(a.split('=')[1]) for a in sys.argv if a.startswith('--only=')]  # 例如 --only=300：只跑 5:00；--only=0：依航線設定（不帶 ?fsec）
+SLOW = [int(a.split('=')[1]) for a in sys.argv if a.startswith('--slow=')]  # 慢速玩家要跑的長度（預設 240、210）
+NO_NORMAL = '--no-normal' in sys.argv  # 只跑慢速玩家
+SPEED = int(os.environ.get('SIM_SPEED', 4))
+PARALLEL = int(os.environ.get('SIM_PARALLEL', 4))
+
+# 機器人玩家：所有延遲都是「真實秒」（正常速度下的人類反應時間），依 speed 換算
+BOT = r"""
+(cfg) => new Promise((resolve) => {
+  const S = cfg.speed, slow = cfg.slow;
+  const rnd = (a, b) => (a + Math.random() * (b - a)) * slow;
+  const st = { next: 0, key: '', lateInit: null, lateIds: [], fcGame: null, missingAtFc: null, stopUsed: false, emptyWaitStart: null };
+  const wait = (sec) => { st.next = performance.now() + sec * 1000 / S; };
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const once = (k, sec) => { if (st.key !== k) { st.key = k; wait(sec); return true; } return false; };
+  const pickOpt = (opts) => {
+    const by = (g) => opts.map((o, i) => [o, i]).filter(([o]) => o.good === g).map(([, i]) => i);
+    const r = Math.random();
+    const best = by('best'), ok = by('ok'), bad = by('bad');
+    if (r < 0.75 && best.length) return best[0];
+    if (r < 0.95 && ok.length) return ok[0];
+    if (bad.length) return bad[0];
+    return best[0] ?? ok[0] ?? 0;
+  };
+  // 畫面卡頓監測：遊戲每格最多推進 0.1 秒，若一格超過 100ms，遊戲時鐘會比真實時間慢（機器人相對變快）
+  let lagMs = 0, runMs = 0, lastF = performance.now(), live = true;
+  const fr = (now) => { const gap = now - lastF; lastF = now; runMs += gap; if (gap > 100) lagMs += gap - 100; if (live) requestAnimationFrame(fr); };
+  requestAnimationFrame(fr);
+  const iv = setInterval(() => {
+    const g = window.__fmb; if (!g) return;
+    if (!g.rpg) g.rpg = g.baseTotal / 300; // 舊版（v6.1.0-beta.1，5:00 固定）沒有這個欄位
+    if (st.lateInit === null) { st.lateInit = g.late.length; st.lateIds = g.late.map((l) => l.id); }
+    if (g.finalCalled && st.fcGame === null) { st.fcGame = g.t / g.rpg; st.missingAtFc = g.late.filter((l) => l.state === 'waiting').length; }
+    if (g.ended) {
+      clearInterval(iv); live = false;
+      const lateInPax = g.pax.filter((p) => st.lateIds.includes(p.id));
+      const lateFate = st.lateIds.length === 0 ? 'none' : lateInPax.some((p) => p.boarded) ? 'boarded' : lateInPax.length ? 'arrivedNotBoarded' : 'noShow';
+      const normal = g.pax.filter((p) => !st.lateIds.includes(p.id) && p.origIssue !== 'wrongGate' && !p.validDenial);
+      const endReason = g.log.some((x) => x.startsWith('提早停止登機')) ? 'stop' : g.t >= g.total - 1e-6 ? 'timeout' : 'early';
+      resolve({
+        flightSec: g.flightSec || 300, endGame: g.t / g.rpg, remain: Math.max(0, (g.total - g.t) / g.rpg), totalGame: g.total / g.rpg,
+        captain: g.globals.some((x) => x.id === 'captain' && x.fired), gateChange: g.globals.some((x) => x.id === 'gateChange' && x.fired),
+        hadLate: st.lateInit > 0, finalCalled: !!g.finalCalled, fcReason: g.fcReason || null, fcGame: st.fcGame, missingAtFc: st.missingAtFc,
+        manualCalls: g.manualCalls, lateFate, endReason, earlyBonus: endReason === 'early' && lateFate !== 'noShow',
+        normalTotal: normal.length, normalBoarded: normal.filter((p) => p.boarded).length,
+        violations: g.violations, score: g.score, decisions: g.decisions, correct: g.correct,
+        paxTotal: g.pax.length + g.late.length, lagPct: runMs ? 100 * lagMs / runMs : 0,
+      });
+      return;
+    }
+    if (performance.now() < st.next) return;
+    // 事件／對話視窗（視窗開啟時遊戲時鐘暫停，閱讀時間只影響真實時長）
+    if (g.modal) {
+      const m = g.modal;
+      if (m.phase === 'choose') {
+        if (once('m:' + (m.paxId ?? m.ev) + ':' + m.kind + ':' + m.opts.map((o) => o.label).join('|'), rnd(2.5, 4.5))) return;
+        const b = $$('.ev2-opt')[pickOpt(m.opts)]; if (b) { b.click(); wait(rnd(0.3, 0.6)); }
+      } else {
+        if (once('r:' + (m.paxId ?? m.ev) + ':' + (m.opt && m.opt.label), rnd(1.0, 2.0))) return;
+        const b = $('.ubtn.u-board.wide'); if (b) { b.click(); wait(rnd(0.3, 0.6)); }
+      }
+      return;
+    }
+    // 再次廣播：看到可以按時，稍等一下再按
+    const call = $('.fc-call');
+    if (call && !call.disabled) { if (once('call:' + g.manualCalls, rnd(1.5, 3.0))) return; call.click(); wait(rnd(0.5, 1)); return; }
+    // 停止登機：場內清空、沒有人正在趕來、也不能再廣播（冷卻中會再等）
+    const stop = $('.u-stop');
+    if (stop) {
+      const cutoff = g.total - 6 * g.rpg;
+      const enRoute = g.late.some((l) => l.contacted && l.spawnAt < cutoff);
+      const cooling = ($('.fc-why')?.textContent || '').includes('冷卻');
+      if (!enRoute && !cooling) { if (once('stop', rnd(2.0, 4.0))) return; st.stopUsed = true; stop.click(); return; }
+    }
+    // 櫃檯旅客
+    const p = g.pax.find((x) => x.state === 'counter');
+    if (!p || g.scanning) return;
+    if (!p.scanned) {
+      if (once('n:' + p.id, rnd(0.8, 1.5))) return;
+      if (!p.talked && Math.random() < 0.25) { $('.u-talk')?.click(); wait(0.2); return; }
+      $('.u-scan')?.click(); wait(0.2); return;
+    }
+    if (once('d:' + p.id + ':' + p.status + ':' + p.holdCount, rnd(0.8, 1.8))) return;
+    const groups = Math.max(...g.pax.concat(g.late).map((x) => x.group));
+    const openAt = (grp) => grp <= 1 ? 0 : ((grp - 1) / groups) * 0.6 * g.baseTotal;
+    const right = p.need ? 'assist' : g.t < openAt(p.group) ? 'hold' : 'board';
+    let act = right;
+    if (Math.random() > 0.93) act = ['board', 'hold', 'assist'].filter((x) => x !== right)[Math.floor(Math.random() * 2)];
+    const sel = { board: '.act-grid .u-board', hold: '.act-grid .u-holdpink', assist: '.act-grid .u-assist' }[act];
+    $(sel)?.click(); wait(0.3);
+  }, 15);
+})
+"""
+
+def plan():
+    runs = []
+    reps4 = 2 if QUICK else 6
+    for fsec in ([] if NO_NORMAL else ONLY or (300, 240, 210)):
+        for d in range(5):
+            for _ in range(reps4): runs.append({'fsec': fsec, 'xp': 3500, 'dest': d, 'slow': 1.0, 'persona': 'normal'})
+        for d in range(3):
+            for _ in range(1 if QUICK else 2): runs.append({'fsec': fsec, 'xp': 300, 'dest': d, 'slow': 1.0, 'persona': 'normal'})
+    for fsec in (SLOW if SLOW else [] if ONLY else (240, 210)):
+        for i in range(4 if QUICK else 15):
+            runs.append({'fsec': fsec, 'xp': 3500, 'dest': i % 5, 'slow': 1.6, 'persona': 'slow'})
+    random.Random(1).shuffle(runs)
+    return runs
+
+async def one(b, run, sem, results, errs_all):
+    async with sem:
+        ctx = await b.new_context(viewport={'width': 1280, 'height': 720})
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        try:
+            await pg.goto(f"file://{FILE}?speed={SPEED}" + (f"&fsec={run['fsec']}" if run['fsec'] else "")); await pg.wait_for_timeout(150)
+            save = {'xp': run['xp'], 'tutorialSeen': True, 'flights': 5, 'staff': 'm', 'coins': 50}
+            await pg.evaluate(f"localStorage.setItem('fmb_save_v1', JSON.stringify({json.dumps(save)})); localStorage.setItem('fmb_seen_notice_stable','9.9.9'); localStorage.setItem('fmb_seen_notice_beta','9.9.9')")
+            await pg.reload(); await pg.wait_for_timeout(250)
+            if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
+            await pg.click('text=開始值勤'); await pg.click(f".fb-row >> nth={run['dest']}"); await pg.click('text=開始登機作業')
+            await pg.wait_for_function('() => window.__fmb', timeout=15000)
+            r = await asyncio.wait_for(pg.evaluate(BOT, {'speed': SPEED, 'slow': run['slow']}), timeout=300)
+            r.update(run); r['errors'] = errs; results.append(r)
+            print(f"{len(results):3d} fsec={run['fsec']} {run['persona']:6s} xp={run['xp']} d={run['dest']} end={r['endGame']:.0f}/{r['totalGame']:.0f} remain={r['remain']:.0f} late={r['hadLate']} fc={r['fcReason']} fate={r['lateFate']} {r['endReason']} lag={r['lagPct']:.1f}%", flush=True)
+        except Exception as e:
+            errs_all.append(f"{run}: {e}"); print('ERROR', run, e, flush=True)
+        finally:
+            await ctx.close()
+
+async def main():
+    runs = plan(); results = []; errs_all = []
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'])
+        sem = asyncio.Semaphore(PARALLEL)
+        await asyncio.gather(*(one(b, r, sem, results, errs_all) for r in runs))
+        await b.close()
+    json.dump({'results': results, 'errors': errs_all}, open(OUT, 'w'), ensure_ascii=False, indent=1)
+    print(f'DONE {len(results)} flights, {len(errs_all)} errors')
+
+asyncio.run(main())
