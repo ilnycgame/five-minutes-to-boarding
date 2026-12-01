@@ -132,6 +132,7 @@ async def main():
 
         # ---- 4. 無回應：誠實回饋、不重骰、不加入隊伍；倒數歸零正常結算 ----
         ctx, pg, errs = await start(b, speed='3')
+        seen0 = await pg.evaluate("[localStorage.getItem('fmb_seen_notice_stable'), localStorage.getItem('fmb_seen_notice_beta')]")
         await pg.evaluate(SETUP, {'respond': 0, 'travel': 12}); await pg.wait_for_timeout(300)
         await click_call(pg); await pg.wait_for_timeout(100)
         txt = await pg.evaluate("document.body.innerText")
@@ -151,7 +152,7 @@ async def main():
         saved = await pg.evaluate("JSON.parse(localStorage.getItem('fmb_save_v1'))")
         check('存檔格式不變（沒有新增 Final Call 欄位）', not any(k in saved for k in ('manualCalls', 'lastManualAt', 'late', 'contacted')) and saved.get('flights') == 4, sorted(saved.keys()))
         seen = await pg.evaluate("[localStorage.getItem('fmb_seen_notice_stable'), localStorage.getItem('fmb_seen_notice_beta')]")
-        check('更新公告已讀紀錄不受影響', seen == ['6.0.0', '6.0.0-beta.1'], seen)
+        check('整班遊玩與再次廣播不改動更新公告已讀紀錄', seen == seen0, (seen0, seen))
         await ctx.close()
 
         # ---- 5. 場內處理完、只剩不可能抵達的旅客：提早結束，不空等 ----
