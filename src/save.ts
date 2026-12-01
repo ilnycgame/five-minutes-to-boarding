@@ -47,4 +47,8 @@ export function loadSave(): Save {
 export function writeSave(s: Save): boolean {
   try { localStorage.setItem(KEY, JSON.stringify({ ...s, version: SAVE_VERSION })); return true; } catch { return false; /* 無痕模式或空間不足 */ }
 }
+/** 這台裝置是否已有遊戲存檔（只檢查是否存在，不讀取、不修改內容）。 */
+export function hasStoredSave(): boolean {
+  try { return localStorage.getItem(KEY) !== null; } catch { return false; }
+}
 export function clearSave() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }

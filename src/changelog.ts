@@ -1,0 +1,59 @@
+// ===== 更新紀錄（結構化資料）=====
+// 新版本加在最前面。每版 2～5 項，用玩家看得懂的話描述。
+// channel 為 'beta' 的紀錄只會出現在測試版；正式版不顯示，避免把尚未上線的內容寫成正式版公告。
+import { APP_VERSION, CHANNEL, type Channel } from './version';
+
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  channel: Channel;
+  items: string[];
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '6.0.0', date: '2026-12-01', channel: 'stable',
+    items: [
+      '商務女性旅客新增擔心與生氣表情。',
+      '男地勤新增操作電腦動作，處理突發事件時會切換。',
+      '旅客遇到尚未解決的問題或在候機區等候時，會露出擔心的表情。',
+      '新增版本號與更新紀錄，可在「設定 → 更新紀錄」查看。',
+    ],
+  },
+  {
+    version: '6.0.0-beta.1', date: '2026-12-01', channel: 'beta',
+    items: [
+      '商務女性旅客新增擔心與生氣表情。',
+      '男地勤新增操作電腦動作，處理突發事件時會切換。',
+      '旅客遇到尚未解決的問題或在候機區等候時，會露出擔心的表情。',
+      '新增版本資訊與更新紀錄。',
+    ],
+  },
+  {
+    version: '5.1.0', date: '2026-12-01', channel: 'stable',
+    items: [
+      '更換登機門後，背景的登機門告示牌會同步顯示新號碼。',
+      '新加入的旅客角色邊緣更乾淨，和其他角色的比例更協調。',
+    ],
+  },
+  {
+    version: '5.0.0', date: '2026-11-30', channel: 'stable',
+    items: [
+      '新增 6 位旅客角色，每位都有自己的小故事與台詞。',
+      '女地勤會依情況切換歡迎、掃描、操作電腦、指引動作。',
+      '新增候機區，請旅客稍候時會走到旁邊等待。',
+      '結算畫面清楚列出每位旅客的去向。',
+      '手機橫向畫面的按鈕與文字放大，更容易點選。',
+    ],
+  },
+];
+
+/** 目前版本可以看到的更新紀錄：正式版只列正式版紀錄，測試版列出全部。 */
+export function visibleChangelog(channel: Channel = CHANNEL, list: ChangelogEntry[] = CHANGELOG): ChangelogEntry[] {
+  return channel === 'beta' ? list : list.filter((e) => e.channel === 'stable');
+}
+
+/** 目前版本的更新紀錄；找不到時為 null（不顯示公告）。 */
+export function currentEntry(version: string = APP_VERSION, list: ChangelogEntry[] = CHANGELOG): ChangelogEntry | null {
+  return list.find((e) => e.version === version) || null;
+}

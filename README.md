@@ -4,8 +4,8 @@ A browser-based airport ground staff simulation game.
 
 機場登機門地勤模擬網頁小遊戲。韓系可愛插畫風，16:9 橫向畫面，可在電腦與手機瀏覽器遊玩。
 
-這個壓縮檔是**目前線上預覽版本的完整原始碼與素材**（V5.1（小規模修正），匯出時間 2026-12-01），未經重寫或簡化。
-`dist/index.html` 與目前發布的預覽版本為同一個檔案（MD5 `b2b57c1c4bf58c2d6cc073c2bac0b330`）。修改內容見第 6～10 節變更紀錄（V5 見第 10 節）。
+**目前正式版：v6.0.0**（2026-12-01 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
+版本號、更新紀錄與發布紀錄見第 13、14 節；各階段修改內容見第 6～12 節。
 
 ---
 
@@ -22,6 +22,8 @@ A browser-based airport ground staff simulation game.
 | https://ilnycgame.github.io/five-minutes-to-boarding/ | 正式版，由 `main` 的 `docs/index.html` 自動部署（GitHub Pages：`main`／`/docs`） | 公開 |
 | https://claude.ai/artifact/ADVaJ2nVqyZYcepvXXPfEy | 正式版（與 `main` 同一個建置檔） | 公開 |
 | https://claude.ai/artifact/PTXvqTLJRGrqinAaKX2DYN | **V6 預覽版**，對應目前開發分支的最新提交 | 僅擁有者 |
+
+三個網址的遊戲進度各自獨立，不會同步（瀏覽器依網址分開保存，見第 13 節）。
 
 ---
 
@@ -84,6 +86,9 @@ A browser-based airport ground staff simulation game.
 | 建置 | `npx vite build` |
 | 事件規則 | `npx esbuild tools/event_rules.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 表情切換 | `npx esbuild tools/v6_expressions.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 版本與公告 | `npx esbuild tools/version_notice.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 版本公告情境（瀏覽器） | `python3 tools/version_notice_playwright.py <測試版 dist> <正式版 dist> <截圖資料夾>` |
+| 正式版發布檢查（瀏覽器） | `python3 tools/release_check_playwright.py <docs/index.html> <版本號> <截圖資料夾>` |
 | QA 檢查清單 | `python3 tools/qa_checklist_playwright.py` |
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
@@ -542,7 +547,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 
 測試（V5.1 建置）：TypeScript 0 錯誤、建置成功；事件規則 69／69、品質檢查 29／29、邏輯回歸 10／10、換登機門告示牌 2／2；電腦與 3 種手機尺寸完整流程截圖，皆無錯誤。未執行：實機、Firefox、Safari 桌面版。
 
-## 12. V6 美術試作（開發分支 `feature/v6-art-pilot`，Draft PR #2，尚未合併）
+## 12. V6 美術試作（PR #2，2026-12-01 合併到 `main`，合併提交 `01e830b`）
 
 | 素材 | 檔案 | 驗收 |
 |---|---|---|
@@ -560,3 +565,63 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 - **驗收紀錄：** `qa/v6_pilot/round1`～`round4`；ChatGPT 交付原檔在 `original_assets/v6_pilot/`。
 - **整合方式：** 表情圖只取臉部區域，貼回 V5.1 原始 PNG（`tools/v6_compose_face.py`），臉部以外與原檔逐像素相同。
 - **測試：** 型別 0 錯誤、建置成功、事件規則 68／68、表情切換 8／8、QA 檢查清單 29／29、邏輯回歸 10／10、登機門標示 2／2。尚未測試：實機、Firefox、Safari。
+
+## 13. 版本號與更新公告（Issue #3，PR #4）
+
+### 版本號
+- **唯一來源：** `src/version.ts` 的 `APP_VERSION`、`RELEASE_DATE`。畫面不另外寫死版本號。
+- **正式版／測試版：** 版本號帶有預發布標記（例如 `6.0.0-beta.1`）就是「測試版 Beta」，否則是「正式版」（例如 `5.1.0`）。
+- **建置編號：** 建置時由 `vite.config.ts` 注入短 commit SHA，顯示在「設定 → 版本資訊」，只用來追查，不取代版本號。工作區有未提交的變更時會加上 `-dirty`。
+- **顯示位置：** 首頁左下角徽章列的最後一個小徽章；「設定 → 版本資訊」顯示版本、日期、建置編號。
+
+### 更新紀錄
+- `src/changelog.ts` 以結構化資料維護，新版本加在最前面，每版 2～5 項玩家看得懂的重點。
+- `channel: 'beta'` 的紀錄只在測試版顯示；正式版只列正式版紀錄，不會把尚未上線的 V6 內容寫成 V5.1 公告。
+- 「設定 → 更新紀錄」可隨時查看。
+
+### 更新公告的顯示策略
+| 情況 | 行為 |
+|---|---|
+| 首次造訪的新玩家（沒有存檔，或還沒玩過也沒看過教學） | **不彈公告**，直接把目前版本記為已讀，避免干擾新手教學；之後的新版本才會顯示 |
+| 老玩家（有存檔，且玩過至少一班或看過教學）第一次開啟新版本 | 首頁顯示公告：版本、日期、重點、「知道了」按鈕；**按下關閉後**才記為已讀 |
+| 同一版本已讀 | 不再彈出（重新整理也一樣） |
+| 正式版與測試版切換 | 已讀紀錄分開存放：`fmb_seen_notice_stable`、`fmb_seen_notice_beta`，互不干擾 |
+
+| 這個版本還沒有更新紀錄 | 不顯示，也**不記為已讀**；之後補上紀錄時，老玩家仍會看到 |
+
+- 公告只出現在首頁，內容可捲動，手機版關閉鈕觸控高度 ≥ 44 CSS px。
+- **存檔：** 公告功能只「讀取」遊戲存檔 `fmb_save_v1`，用來判斷是否為老玩家；不會寫入、刪除或重置存檔。已讀紀錄只寫在上述兩個專用 key。
+
+### 不同網址的進度各自獨立
+瀏覽器的 localStorage 依網址（origin）分開保存，下列網址的**遊戲進度與公告已讀紀錄互不相通**，切換網址不會同步：
+
+| 網址 | 存檔位置 |
+|---|---|
+| `ilnycgame.github.io`（GitHub Pages 正式版） | 只存在這個網址 |
+| Claude 公開頁面（正式版） | 只存在這個網址 |
+| Claude V6 預覽頁 | 只存在這個網址 |
+
+- 同一個玩家在正式版和預覽版會看到兩份不同的進度，這是瀏覽器的正常行為，不是錯誤。
+- 本功能的自動測試在同一個本機網址模擬正式版與測試版切換，只驗證邏輯，**沒有**驗證不同網址的實際行為；實際部署後需另外確認。
+- 若之後需要跨網址共用進度，需要另立功能（例如匯出／匯入存檔），本功能沒有做到。
+
+### 發布正式版時
+1. 把 `APP_VERSION` 改成正式版號（例如 `6.0.0`），並更新 `RELEASE_DATE`。
+2. 在 `src/changelog.ts` 新增一筆 `channel: 'stable'` 的紀錄，內容只寫實際上線的功能。
+3. 依「開發流程」經使用者同意後才合併到 `main`。
+
+### 其他變更
+- 設定頁項目增加，桌面版設定頁改為可以捲動（手機版原本就可以），「重置遊戲進度」可以正常捲到並點擊。
+
+## 14. 發布紀錄
+
+### v6.0.0（2026-12-01，正式版）
+- **內容：** PR #2（V6 美術試作：商務女擔心／生氣表情、男地勤操作電腦）＋ PR #4（版本號與更新公告）。
+- **授權：** 使用者於 2026-12-01 同意發布（記錄於 PR #2、PR #4 留言）；不包含 Issue #5（Final Call）。
+- **流程：**
+  1. PR #2 重新測試後合併到 `main`（`01e830b`）。
+  2. PR #4 的基準改為 `main`，重新測試。
+  3. 版本號改為 `6.0.0`，新增正式版更新紀錄。
+  4. 重新建置 `docs/index.html`，合併 PR #4 部署到 GitHub Pages。
+- **正式版公告：** 老玩家第一次開啟 v6.0.0 時會看到 6.0.0 的更新重點；`6.0.0-beta.1` 紀錄只在測試版顯示。
+- 合併、部署提交編號與正式網站檢查結果記錄在 PR #4 留言。
