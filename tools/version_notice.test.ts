@@ -10,6 +10,7 @@ const ok = (n: string, c: boolean, info = '') => { console.log((c ? 'PASS ' : 'F
 // --- 版本號 ---
 ok('版本號格式為 semver（可含 -beta.N）', /^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(APP_VERSION), APP_VERSION);
 ok('顯示文字為 v + 版本號', VERSION_TEXT === `v${APP_VERSION}`);
+ok('版本規則只允許 x.y.z 或 x.y.z-beta.N（所有歷史紀錄）', CHANGELOG.every((e) => /^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(e.version)));
 ok('帶 -beta 為測試版、否則為正式版', channelOf('6.0.0-beta.1') === 'beta' && channelOf('5.1.0') === 'stable' && channelOf('6.0.0') === 'stable');
 ok('本分支目前為測試版', CHANNEL === 'beta');
 
@@ -35,7 +36,9 @@ ok('老玩家第一次開新版本：顯示公告', decideNotice({ hadSave: true
 ok('老玩家跨版本（已讀舊版）：顯示公告', decideNotice({ hadSave: true, save: veteran, seen: '5.1.0', version: v, hasEntry: true }) === 'show');
 ok('同版本已讀：不再顯示（重新整理也一樣）', decideNotice({ hadSave: true, save: veteran, seen: v, version: v, hasEntry: true }) === 'none');
 ok('只看過教學、還沒玩完一班，也算老玩家', isReturningPlayer(true, { flights: 0, tutorialSeen: true }));
-ok('版本沒有更新紀錄時不顯示空白公告', decideNotice({ hadSave: true, save: veteran, seen: null, version: '9.9.9', hasEntry: false }) === 'mark');
+ok('版本沒有更新紀錄時不顯示空白公告，也不記為已讀', decideNotice({ hadSave: true, save: veteran, seen: null, version: '9.9.9', hasEntry: false }) === 'none');
+ok('同版號之後補上更新紀錄：老玩家仍會看到', decideNotice({ hadSave: true, save: veteran, seen: null, version: '9.9.9', hasEntry: true }) === 'show');
+ok('新玩家在沒有更新紀錄的版本也記為已讀（不打擾教學）', decideNotice({ hadSave: false, save: fresh, seen: null, version: '9.9.9', hasEntry: false }) === 'mark');
 ok('正式版與測試版的已讀紀錄分開存放', SEEN_KEY.stable !== SEEN_KEY.beta && !Object.values(SEEN_KEY).includes('fmb_save_v1'));
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');

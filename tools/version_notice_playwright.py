@@ -116,6 +116,41 @@ async def main():
         # 公告只在首頁出現：關閉前不會蓋到遊戲中
         await pg.click('.cl-close'); await ctx.close()
 
+        # 5b. 還沒關閉公告就重新整理 → 尚未記為已讀，下次仍會顯示
+        ctx, pg = await fresh_page(b)
+        await pg.goto(BETA_URL)
+        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('fmb_save_v1', JSON.stringify({json.dumps(VETERAN)}))")
+        await pg.reload(); await pg.wait_for_timeout(500)
+        await pg.reload(); await pg.wait_for_timeout(500)
+        s = await state(pg)
+        check('未關閉公告就重新整理：仍會顯示、未記為已讀', s['notice'] and s['seenBeta'] is None)
+        await ctx.close()
+
+        # 5c. 存檔損毀：不出錯、不彈公告、不改動損毀的存檔內容
+        ctx, pg = await fresh_page(b)
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BETA_URL)
+        await pg.evaluate("localStorage.clear(); localStorage.setItem('fmb_save_v1', '{broken json')")
+        await pg.reload(); await pg.wait_for_timeout(500)
+        s = await state(pg)
+        check('存檔損毀：首頁正常、不彈公告', not s['notice'] and await pg.locator('.home-btn').count() == 4)
+        check('存檔損毀：公告功能不改動存檔內容', s['save'] == '{broken json', s['save'])
+        check('沒有程式錯誤（存檔損毀）', not errs, errs)
+        await ctx.close()
+
+        # 5d. localStorage 讀寫都會丟出例外（例如部分無痕模式）
+        ctx, pg = await fresh_page(b)
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.add_init_script("""
+          Storage.prototype.getItem = function () { throw new Error('storage disabled'); };
+          Storage.prototype.setItem = function () { throw new Error('storage disabled'); };
+        """)
+        await pg.goto(BETA_URL); await pg.wait_for_timeout(600)
+        notice = await pg.locator('.cl-card').count()
+        check('localStorage 無法使用：首頁正常、不彈公告', notice == 0 and await pg.locator('.home-btn').count() == 4)
+        check('沒有程式錯誤（localStorage 無法使用）', not errs, errs)
+        await ctx.close()
+
         # 6. 5 種手機橫向尺寸
         for w, h in [(932, 430), (844, 390), (740, 360), (667, 375), (568, 320)]:
             ctx, pg = await fresh_page(b, {'width': w, 'height': h}, True)
@@ -145,8 +180,17 @@ async def main():
               return { inView: p.right <= innerWidth && p.bottom <= innerHeight && p.left >= 0, hit }; }""")
             check(f'{w}×{h}：首頁版本號在畫面內且不遮擋按鈕', m2['inView'] and not m2['hit'], m2)
             await pg.screenshot(path=OUT + f'mobile_{w}x{h}_home.png')
+            # 手機設定頁：捲到底點「重置遊戲進度」→ 出現確認視窗 → 取消，存檔不變
+            save_before = await pg.evaluate("localStorage.getItem('fmb_save_v1')")
+            await pg.click('text=設定'); await pg.wait_for_timeout(200)
+            if (w, h) == (844, 390): await pg.screenshot(path=OUT + 'mobile_844x390_settings.png')
+            await pg.evaluate("document.querySelector('.set-body').scrollTop = 99999"); await pg.wait_for_timeout(200)
+            await pg.click('.set-row.danger'); await pg.wait_for_timeout(200)
+            dlg = await pg.locator('text=確定要重置嗎？').count()
+            await pg.click('text=取消'); await pg.wait_for_timeout(150)
+            check(f'{w}×{h}：設定頁捲到底可點「重置」並出現確認，取消後存檔不變', dlg == 1 and await pg.evaluate("localStorage.getItem('fmb_save_v1')") == save_before)
             if (w, h) == (844, 390):
-                await pg.click('text=設定'); await pg.wait_for_timeout(200); await pg.screenshot(path=OUT + 'mobile_844x390_settings.png')
+                await pg.evaluate("document.querySelector('.set-body').scrollTop = 0")
                 await pg.click('text=更新紀錄'); await pg.wait_for_timeout(200); await pg.screenshot(path=OUT + 'mobile_844x390_changelog.png')
             await ctx.close()
         await b.close()
