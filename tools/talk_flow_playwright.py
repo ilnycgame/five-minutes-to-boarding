@@ -90,17 +90,18 @@ async def main():
         await ctx.close()
 
         # 2. 需要對話的旅客：先對話（掃描暫時不出現）→ 最佳／普通／不佳都能繼續掃描並完成查驗
+        # 方案 C（使用者選定）：今日故事 ★、語言／行動協助、輪椅才先對話
         cases = [
-            ('隨身行李超出限制（最佳回應）', {'issue': 'bigBag'}, 'best'),
-            ('登機證掃描失敗（普通回應）', {'issue': 'scanFail'}, 'ok'),
-            ('旅客要求換座位（不佳回應）', {'issue': 'seatChange'}, 'bad'),
-            ('旅客找不到護照（最佳回應）', {'issue': 'passport'}, 'best'),
+            ('今日故事：想坐在一起的情侶＋換座位（最佳回應）', {'featured': 'couple', 'issue': 'seatChange'}, 'best'),
+            ('今日故事：想坐在一起的情侶＋換座位（普通回應）', {'featured': 'couple', 'issue': 'seatChange'}, 'ok'),
+            ('今日故事：急著出差的旅客＋趕到登機門（不佳回應）', {'featured': 'business_trip', 'issue': 'late'}, 'bad'),
+            ('今日故事：帶孩子的家長＋座位重複（最佳回應）', {'featured': 'family_trip', 'issue': 'dupSeat'}, 'best'),
+            ('今日故事：外國旅客走錯登機門（最佳回應，對話後自動掃描）', {'featured': 'lost_foreigner', 'issue': 'wrongGate'}, 'best'),
+            ('今日故事：第一次搭飛機的阿嬤（最佳回應）', {'featured': 'grandma', 'need': 'elderly', 'group': 0}, 'best'),
             ('語言協助（最佳回應）', {'need': 'language', 'group': 0}, 'best'),
             ('語言協助（不佳回應）', {'need': 'language', 'group': 0}, 'bad'),
-            ('今日故事：第一次搭飛機的阿嬤（最佳回應）', {'featured': 'grandma', 'need': 'elderly', 'group': 0}, 'best'),
-            ('外國旅客走錯登機門（最佳回應，對話後自動掃描）', {'featured': 'lost_foreigner', 'issue': 'wrongGate'}, 'best'),
-            ('旅客趕到登機門（最佳回應，對話後自動掃描）', {'issue': 'late'}, 'best'),
-            ('旅客趕到登機門（不佳回應）', {'issue': 'late'}, 'bad'),
+            ('行動協助：年長旅客（普通回應）', {'need': 'elderly', 'group': 0}, 'ok'),
+            ('輪椅協助（最佳回應）', {'issue': 'wheelchair', 'group': 0}, 'best'),
         ]
         for name, o, good in cases:
             ctx, pg, errs = await start(b)
@@ -112,14 +113,14 @@ async def main():
             # 直接呼叫掃描也不會開始（防止繞過）
             await pg.keyboard.press('Space'); await pg.wait_for_timeout(100)
             check(f'{name}：對話前無法開始掃描', not (await pg.evaluate(UI))['scanning'] and not (await pg.evaluate(UI))['scanned'])
-            if good == 'best' and 'bigBag' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_before.png')
+            if good == 'best' and 'couple' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_before.png')
             sc0 = s['score']
             await pg.click('.talk-first'); await pg.wait_for_timeout(200)
             s = await pg.evaluate(UI)
             check(f'{name}：開啟對話（3 個選項）', s['modal'] == {'kind': 'talk', 'phase': 'choose'} and await pg.locator('.ev2-opt').count() == 3, s['modal'])
-            if good == 'best' and 'bigBag' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_choose.png')
+            if good == 'best' and 'couple' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_choose.png')
             await pick(pg, good)
-            if good == 'best' and 'bigBag' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_result.png')
+            if good == 'best' and 'couple' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_result.png')
             nxt = await pg.evaluate("document.querySelector('.ev2-result .next-step')?.textContent || ''")
             check(f'{name}：結果說明下一步', ('掃描' in nxt) or ('協助' in nxt), nxt)
             await pg.click('.ubtn.u-board.wide'); await pg.wait_for_timeout(250)
@@ -127,16 +128,30 @@ async def main():
             exp = {'best': 20, 'ok': 0, 'bad': -15}[good]
             check(f'{name}：對話計分（最佳 +20、普通 0、不佳 −15）', s['score'] - sc0 == exp and s['talkTotal'] == 1, (s['score'] - sc0, exp))
             check(f'{name}：對話後不再出現對話按鈕，可以掃描（或已自動開始掃描）', not s['talkFirst'] and not s['talkBtn'] and (s['scanBtn'] or s['scanning'] or s['scanned']), s)
-            if good == 'best' and 'bigBag' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_after.png')
+            if good == 'best' and 'couple' in json.dumps(o): await pg.screenshot(path=OUT + 'desktop_talk_after.png')
             r = await finish_pax(pg, 'best')
             check(f'{name}：仍需完成查驗，旅客最後離開櫃檯（不會卡住）', r['scanned'] or r['state'] != 'counter', r)
             check(f'{name}：沒有程式錯誤', not errs, errs)
             await ctx.close()
 
+        # 2b. 一般異常旅客（非今日故事、無協助需求）：直接掃描，掃描後才出現突發事件，照原本流程處理
+        for name, iss in [('隨身行李超出限制', 'bigBag'), ('找不到護照', 'passport'), ('旅客趕到登機門', 'late'), ('登機證掃描失敗', 'scanFail'), ('旅客走錯登機門', 'wrongGate')]:
+            ctx, pg, errs = await start(b)
+            await pg.evaluate(SETUP, {'issue': iss}); await pg.wait_for_timeout(200)
+            s = await pg.evaluate(UI)
+            check(f'{name}（一般旅客）：直接顯示「掃描登機證」，不需要先對話', s['scanBtn'] and not s['talkFirst'] and not s['talkBtn'], s)
+            await pg.click('.act2 .u-scan'); await pg.wait_for_function("() => __fmb.modal && __fmb.modal.phase === 'choose'", timeout=10000)
+            check(f'{name}（一般旅客）：掃描後出現突發事件', (await pg.evaluate("__fmb.modal.kind")) == 'pax')
+            if iss == 'bigBag': await pg.wait_for_selector('.evcard2'); await pg.wait_for_timeout(300); await pg.screenshot(path=OUT + 'desktop_issue_after_scan.png')
+            r = await finish_pax(pg, 'best')
+            check(f'{name}（一般旅客）：事件處理後離開櫃檯、沒有對話', r['state'] != 'counter' and not r['talked'], r)
+            check(f'{name}（一般旅客）：沒有程式錯誤', not errs, errs)
+            await ctx.close()
+
         # 3. 對話後請旅客稍候 → 回到櫃檯：不需要重做對話，直接掃描
         ctx, pg, errs = await start(b)
         groups = await pg.evaluate("Math.max(...__fmb.pax.map((x) => x.group))")
-        await pg.evaluate(SETUP, {'issue': 'bigBag', 'group': groups}); await pg.wait_for_timeout(200)
+        await pg.evaluate(SETUP, {'featured': 'couple', 'issue': 'seatChange', 'group': groups}); await pg.wait_for_timeout(200)
         pid = (await pg.evaluate(UI))['id']
         await pg.click('.talk-first'); await pick(pg, 'best'); await pg.click('.ubtn.u-board.wide'); await pg.wait_for_timeout(200)
         await pg.click('.act2 .u-scan'); await pg.wait_for_function("() => __fmb.modal && __fmb.modal.phase === 'choose'", timeout=10000)
@@ -158,7 +173,7 @@ async def main():
         # 4. 一班完整遊玩：所有需要對話的旅客都先對話、一般旅客都沒對話，航班正常結算
         ctx, pg, errs = await start(b)
         await pg.evaluate("() => __fmb.globals.forEach((x) => x.fired = true)")
-        need_cnt = await pg.evaluate("() => __fmb.pax.filter((p) => !!p.featured || !!p.need || (p.origIssue && p.origIssue !== 'dupSeat')).length")
+        need_cnt = await pg.evaluate("() => __fmb.pax.filter((p) => !!p.featured || !!p.need || p.origIssue === 'wheelchair').length")
         talked_plain = 0
         for _ in range(60):
             if await pg.evaluate("!!window.__fmb_result || __fmb.ended"): break
@@ -169,7 +184,7 @@ async def main():
             await finish_pax(pg, 'best')
         await pg.wait_for_function("() => !!window.__fmb_result", timeout=30000)
         r = await pg.evaluate("() => ({ talkTotal: __fmb_result.talkTotal, talkGood: __fmb_result.talkGood, boarded: __fmb_result.boarded, boardable: __fmb_result.boardable, total: __fmb_result.total, missions: __fmb_result.missions })")
-        plain_talked = await pg.evaluate("() => __fmb.pax.filter((p) => p.talked && !(p.featured || p.need || (p.origIssue && p.origIssue !== 'dupSeat'))).length")
+        plain_talked = await pg.evaluate("() => __fmb.pax.filter((p) => p.talked && !(p.featured || p.need || p.origIssue === 'wheelchair')).length")
         check('完整一班：對話次數＝需要對話的旅客人數，一般旅客都沒有對話', r['talkTotal'] == need_cnt and plain_talked == 0, (r['talkTotal'], need_cnt, plain_talked))
         check('完整一班：全部選最佳回應時 talkGood＝talkTotal', r['talkGood'] == r['talkTotal'], r)
         t3 = [m for m in r['missions'] if m['id'] == 'talk3']
@@ -197,7 +212,7 @@ async def main():
         # 6. 5 種手機橫向尺寸：對話前／對話中／對話後／處理按鈕
         for w, h in [(932, 430), (844, 390), (740, 360), (667, 375), (568, 320)]:
             ctx, pg, errs = await start(b, {'width': w, 'height': h}, True)
-            await pg.evaluate(SETUP, {'issue': 'bigBag'}); await pg.wait_for_timeout(300)
+            await pg.evaluate(SETUP, {'featured': 'couple', 'issue': 'seatChange'}); await pg.wait_for_timeout(300)
             m = await pg.evaluate("""() => { const e = document.querySelector('.talk-first'); if (!e) return null; const r = e.getBoundingClientRect(); const sm = e.querySelector('small');
               return { h: r.height, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, small: sm && parseFloat(getComputedStyle(sm).fontSize) * (r.height / (e.offsetHeight || 1)), main: parseFloat(getComputedStyle(e).fontSize) * (r.height / (e.offsetHeight || 1)) }; }""")
             check(f'{w}×{h}：「與旅客對話」按鈕在畫面內、觸控高度 ≥ 44、提示文字 ≥ 12', m and m['inView'] and m['h'] >= 44 and m['small'] >= 12, m)
