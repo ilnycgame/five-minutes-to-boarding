@@ -233,7 +233,13 @@ async def main():
         s = await pg.evaluate(STATE)
         check('之後跨過 60%：自動最後登機不會再觸發第二次', s['finalLogs'] == 1, s['finalLogs'])
         await pg.wait_for_function("() => __fmb.pax.some((p) => p.state === 'counter' && (p.id === 9001 || p.origIssue === 'late'))", timeout=15000)
-        await pg.click('.u-scan'); await pg.wait_for_function("() => { const p = __fmb.pax.find((x) => x.state === 'counter'); return p && p.scanned && !__fmb.scanning; }", timeout=10000)
+        # v6.2（Issue #9）：遲到旅客屬於「有話想說」的旅客，先對話（選最佳回應）再掃描
+        if await pg.locator('.talk-first').count():
+            await pg.click('.talk-first'); await pg.wait_for_timeout(150)
+            i = await pg.evaluate("__fmb.modal.opts.findIndex((o) => o.good === 'best')")
+            await pg.click(f'.ev2-opt >> nth={i}'); await pg.wait_for_timeout(150); await pg.click('.ubtn.u-board.wide'); await pg.wait_for_timeout(200)
+        if not await pg.evaluate("__fmb.scanning || __fmb.pax.find((x) => x.state === 'counter').scanned"): await pg.click('.act2 .u-scan')
+        await pg.wait_for_function("() => { const p = __fmb.pax.find((x) => x.state === 'counter'); return p && p.scanned && !__fmb.scanning; }", timeout=10000)
         if await pg.evaluate("!!__fmb.modal"):
             await pg.click('.ev2-opt >> nth=0'); await pg.wait_for_timeout(200)
             if await pg.locator('.evcard2 .u-board').count(): await pg.click('.evcard2 .u-board')

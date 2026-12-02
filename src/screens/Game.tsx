@@ -11,6 +11,7 @@ import type { ArtKey } from '../art';
 import { audio } from '../audio';
 import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, classifyContacted, etaSeconds, finalCallSummary, missingPassengers, emptySceneAction, canStopBoarding, type CallState } from '../finalCall';
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
+import { talkRequired, needsTalk, talkableCount } from '../talk';
 
 type Modal =
   | { kind: 'pax'; ev: EventId; paxId: number; phase: 'choose' | 'result'; opts: EventOption[]; opt?: EventOption; outcome?: string }
@@ -87,7 +88,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
       scanning: null, scanOk: null, modal: null, score: 0, violations: 0, correct: 0, decisions: 0,
       eventsGood: 0, eventsTotal: 0, globalSat: 0, globals, gate: 'B16', log: [], ended: false, warned: false,
       served: new Set(), manualCalls: 0, lastManualAt: null,
-      talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank), rank, challenge,
+      talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
     };
   }
   const g = gRef.current;
@@ -376,6 +377,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
     if (timeUp()) return;
     const p = counterPax();
     if (!p || p.scanned || g.scanning || g.modal || g.ended) return;
+    if (needsTalk(p)) return; // 有話想說的旅客要先完成對話才能掃描（Issue #9）
     audio.play('click');
     g.scanning = { id: p.id, prog: 0, dur: SCAN_DUR[up.scanner || 0] };
     redraw();
@@ -386,8 +388,8 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
     if (timeUp()) return;
     const p = counterPax();
     if (!p || g.modal || g.ended || g.scanning) return;
+    if (!needsTalk(p)) return; // 一般旅客不需要對話；同一位旅客對話過就不再重做（Issue #9）
     audio.play('pop');
-    if (p.talked) { showFb(p.story, 'info', 'pax', 3000); redraw(); return; }
     const d = getDialog(p, { groupOpen: groupOpen(p.group), group: p.group });
     g.modal = { kind: 'talk', paxId: p.id, phase: 'choose', line: d.line, opts: shuffle(d.options) };
     redraw();
@@ -574,8 +576,10 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
   else if (cp && !cp.scanned) mood = 'happy';
   else if (cp && cp.scanned) mood = 'scan';
   const lastMinute = gameSec <= 60 && !closing;
+  const cpTalk = !!cp && talkRequired(cp);
   const steps = cp ? [
-    { t: '掃描登機證', done: cp.scanned, cur: !cp.scanned },
+    ...(cpTalk ? [{ t: '與旅客對話', done: !!cp.talked, cur: !cp.talked }] : []),
+    { t: '掃描登機證', done: cp.scanned, cur: !cp.scanned && (!cpTalk || !!cp.talked) },
     ...(cp.hadIssue ? [{ t: '處理異常狀況', done: !cp.issue, cur: cp.scanned && !!cp.issue }] : []),
     { t: cp.need ? '安排登機協助' : '確認組別・完成登機', done: false, cur: cp.scanned && !cp.issue },
   ] : [];
@@ -605,8 +609,8 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
 
   const TUT = [
     { t: '歡迎來到登機門！', d: `今天由你負責 ${dest.flightNo} 飛往${dest.city}的登機作業。右上角是「距離停止登機」的時間（遊戲時間 ${fmtGameTime(g.flightSec)}），時間到就停止登機。`, m: 'happy' as StaffMood },
-    { t: '先掃描，再判斷', d: '旅客走到登機門櫃檯後，先按「掃描登機證」確認登機資格。再把登機證上的航班與組別，和上方「目前登機」的組別比對。', m: 'focus' as StaffMood },
-    { t: '四個處理按鈕', d: '組別已開始登機 → 確認登機；組別還沒開始 → 請旅客稍候；需要語言或行動協助 → 安排登機協助。遇到異常狀況時，問題沒解決前都不能登機喔！「與旅客對話」時要選擇合適的回應，標有 ★ 的是今日故事旅客。', m: 'thankful' as StaffMood },
+    { t: '先掃描，再判斷', d: '旅客走到登機門櫃檯後，按「掃描登機證」確認登機資格，再把登機證上的航班與組別，和上方「目前登機」的組別比對。如果出現「旅客有話想說……」，要先「與旅客對話」，對話完才能掃描。', m: 'focus' as StaffMood },
+    { t: '三個處理按鈕', d: '組別已開始登機 → 確認登機；組別還沒開始 → 請旅客稍候；需要語言或行動協助 → 安排登機協助。遇到異常狀況時，問題沒解決前都不能登機喔！和旅客對話時要選擇合適的回應，標有 ★ 的是今日故事旅客。', m: 'thankful' as StaffMood },
   ];
 
   return (
@@ -736,7 +740,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
             </div>
             <div className="ps-foot">
               <span className={`stamp ${!vp.scanned ? 'wait' : g.scanOk === false ? 'bad' : 'ok'}`}>{vp !== cp ? (vp.state === 'waiting' ? '等候中' : '排隊中') : g.scanning ? '掃描中…' : !vp.scanned ? '尚未掃描' : g.scanOk === false ? '掃描失敗' : vp.status === 'resolved' ? '問題已解決・待確認登機' : '掃描完成'}</span>
-              <span className="ps-note">{vp !== cp ? (vp.note || '尚未查驗') : vp.note || (vp.scanned ? '' : '請先掃描登機證')}</span>
+              <span className="ps-note">{vp !== cp ? (vp.note || '尚未查驗') : vp.note || (vp.scanned ? '' : needsTalk(vp) ? '旅客有話想說，請先與旅客對話' : '請先掃描登機證')}</span>
             </div>
             {g.scanning && <div className="scan-prog"><div style={{ width: `${Math.min(100, g.scanning.prog * 100)}%` }} /></div>}
           </div>
@@ -744,14 +748,15 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
             {vp !== cp ? (<>
               <div className="peek-note">{vp.state === 'waiting' ? '這位旅客正在候機區等待，回到櫃檯後再處理。' : `這位旅客還在排隊（第 ${q.indexOf(vp)} 位），輪到他時才能處理。`}</div>
               <button className="ubtn u-blue" onClick={() => setInspectId(null)}><Glyph name="back" />回到櫃檯旅客</button>
-            </>) : !vp.scanned ? (<>
+            </>) : !vp.scanned ? (needsTalk(vp) ? (
+              // 有話想說的旅客：先對話，掃描暫時不出現（Issue #9）
+              <button className="ubtn u-talk big talk-first" onClick={talk}><Glyph name="chat" size={34} /><span className="tf-main">與旅客對話</span><small>旅客有話想說……</small></button>
+            ) : (
               <button className="ubtn u-scan big" onClick={doScan} disabled={!!g.scanning}><Glyph name="scan" size={34} />{g.scanning ? '掃描中…' : '掃描登機證'}</button>
-              <button className="ubtn u-talk" onClick={talk} disabled={vp !== cp}><Glyph name="chat" />與旅客對話</button>
-            </>) : (<div className="act-grid">
+            )) : (<div className="act-grid">
               <button className="ubtn u-board" onClick={() => decide('board')}><Img k="ic_allow" className="bicon" />確認登機</button>
               <button className="ubtn u-holdpink" onClick={() => decide('hold')}><Img k="ic_hold" className="bicon" />請旅客稍候</button>
-              <button className="ubtn u-assist" onClick={() => decide('assist')}><Img k="ic_assist" className="bicon" />安排登機協助</button>
-              <button className="ubtn u-talk" onClick={talk} disabled={vp !== cp}><Glyph name="chat" />與旅客對話</button>
+              <button className="ubtn u-assist span2" onClick={() => decide('assist')}><Img k="ic_assist" className="bicon" />安排登機協助</button>
             </div>)}
           </div>
         </>) : (
@@ -792,8 +797,9 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
                 <p>{modal.opt!.reply}</p>
                 {modal.opt!.action === 'scan' && <p className="next-step">下一步：幫旅客掃描登機證</p>}
                 {modal.opt!.action === 'hold' && <p className="next-step">下一步：旅客到候機區等候，組別開始登機時會回到櫃檯</p>}
-                {modal.opt!.action === 'prep' && <p className="next-step">已事先確認狀況：之後若發生異常，建議的處理方式耗時減半</p>}
+                {modal.opt!.action === 'prep' && <p className="next-step">下一步：掃描登機證。已事先確認狀況，之後若發生異常，建議的處理方式耗時減半</p>}
                 {modal.opt!.action === 'reveal' && <p className="next-step">下一步：掃描登機證後，按「安排登機協助」</p>}
+                {modal.opt!.action === 'none' && <p className="next-step">下一步：掃描登機證，繼續查驗</p>}
               </div>
               <button className="ubtn u-board wide" onClick={closeTalk}><Glyph name="check" />繼續</button>
             </>)}
