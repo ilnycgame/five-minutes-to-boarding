@@ -15,19 +15,42 @@ export const TALK_ISSUES: ReadonlySet<IssueId> = new Set<IssueId>([
 
 type TalkPax = Pick<Pax, 'featured' | 'need' | 'origIssue' | 'talked'>;
 
-/** 這位旅客是否屬於「需要對話」：今日故事 ★、語言／行動協助、事先能察覺的異常。以生成時的狀況判斷，問題解決後也不會改變。 */
-export function talkRequired(p: TalkPax): boolean {
-  return !!p.featured || !!p.need || (!!p.origIssue && TALK_ISSUES.has(p.origIssue));
+/**
+ * 需要先對話的範圍（PR #10 第一輪 Review：比較降低強制對話比例的方案，由使用者選定）
+ * - all：今日故事、語言／行動協助、所有事先能察覺的異常（目前預設）
+ * - ask：今日故事、語言／行動協助（含輪椅）、第一句話就主動提問的異常（走錯登機門、行李、換座位、趕到登機門）
+ * - need：只有今日故事與語言／行動協助（含輪椅）；其他異常都在掃描後處理
+ */
+export type TalkRule = 'all' | 'ask' | 'need';
+export const TALK_RULE_ISSUES: Record<TalkRule, ReadonlySet<IssueId>> = {
+  all: TALK_ISSUES,
+  ask: new Set<IssueId>(['wheelchair', 'wrongGate', 'bigBag', 'seatChange', 'late']),
+  need: new Set<IssueId>(['wheelchair']),
+};
+export const DEFAULT_TALK_RULE: TalkRule = 'all';
+
+/** 目前使用的規則。網址加 ?talkrule=ask／need 只供 QA 比較，一般遊玩不會帶這個參數。 */
+export function currentTalkRule(): TalkRule {
+  try {
+    const v = new URLSearchParams(location.search).get('talkrule');
+    if (v === 'all' || v === 'ask' || v === 'need') return v;
+  } catch { /* 非瀏覽器環境 */ }
+  return DEFAULT_TALK_RULE;
+}
+
+/** 這位旅客是否屬於「需要對話」。以生成時的狀況判斷，問題解決後也不會改變。 */
+export function talkRequired(p: TalkPax, rule: TalkRule = currentTalkRule()): boolean {
+  return !!p.featured || !!p.need || (!!p.origIssue && TALK_RULE_ISSUES[rule].has(p.origIssue));
 }
 
 /** 目前是否必須先對話（需要對話且還沒對話過）。離開櫃檯再回來時不需要重做同一段對話。 */
-export function needsTalk(p: TalkPax): boolean {
-  return talkRequired(p) && !p.talked;
+export function needsTalk(p: TalkPax, rule: TalkRule = currentTalkRule()): boolean {
+  return talkRequired(p, rule) && !p.talked;
 }
 
 /** 這班一開始就在隊伍裡、需要對話的旅客人數（不含尚未抵達的遲到旅客），用來決定對話任務是否可行。 */
-export function talkableCount(pax: TalkPax[]): number {
-  return pax.filter(talkRequired).length;
+export function talkableCount(pax: TalkPax[], rule: TalkRule = currentTalkRule()): number {
+  return pax.filter((p) => talkRequired(p, rule)).length;
 }
 
 /** 「與 3 位旅客好好對話」任務的人數；這班需要對話的旅客少於這個數字時，不出這個任務。 */

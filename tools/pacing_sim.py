@@ -14,6 +14,7 @@ QUICK = '--quick' in sys.argv
 ONLY = [int(a.split('=')[1]) for a in sys.argv if a.startswith('--only=')]  # 例如 --only=300：只跑 5:00；--only=0：依航線設定（不帶 ?fsec）
 SLOW = [int(a.split('=')[1]) for a in sys.argv if a.startswith('--slow=')]  # 慢速玩家要跑的長度（預設 240、210）
 NO_NORMAL = '--no-normal' in sys.argv  # 只跑慢速玩家
+TALKRULE = next((a.split('=')[1] for a in sys.argv if a.startswith('--talkrule=')), '')  # all／ask／need（Issue #9 比較用）
 SPEED = int(os.environ.get('SIM_SPEED', 4))
 PARALLEL = int(os.environ.get('SIM_PARALLEL', 4))
 
@@ -58,7 +59,7 @@ BOT = r"""
         manualCalls: g.manualCalls, lateFate, endReason, earlyBonus: endReason === 'early' && lateFate !== 'noShow',
         normalTotal: normal.length, normalBoarded: normal.filter((p) => p.boarded).length,
         violations: g.violations, score: g.score, decisions: g.decisions, correct: g.correct,
-        paxTotal: g.pax.length + g.late.length, talks: g.talkTotal, lagPct: runMs ? 100 * lagMs / runMs : 0,
+        paxTotal: g.pax.length + g.late.length, talks: g.talkTotal, talkGood: g.talkGood, talk3: g.missions.includes('talk3'), lagPct: runMs ? 100 * lagMs / runMs : 0,
       });
       return;
     }
@@ -128,7 +129,7 @@ async def one(b, run, sem, results, errs_all):
         ctx = await b.new_context(viewport={'width': 1280, 'height': 720})
         pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         try:
-            await pg.goto(f"file://{FILE}?speed={SPEED}" + (f"&fsec={run['fsec']}" if run['fsec'] else "")); await pg.wait_for_timeout(150)
+            await pg.goto(f"file://{FILE}?speed={SPEED}" + (f"&fsec={run['fsec']}" if run['fsec'] else "") + (f"&talkrule={TALKRULE}" if TALKRULE else "")); await pg.wait_for_timeout(150)
             save = {'xp': run['xp'], 'tutorialSeen': True, 'flights': 5, 'staff': 'm', 'coins': 50}
             await pg.evaluate(f"localStorage.setItem('fmb_save_v1', JSON.stringify({json.dumps(save)})); localStorage.setItem('fmb_seen_notice_stable','9.9.9'); localStorage.setItem('fmb_seen_notice_beta','9.9.9')")
             await pg.reload(); await pg.wait_for_timeout(250)
