@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.2.0', date: '2026-12-02', channel: 'stable',
+    items: [
+      '今日故事與需要語言、行動協助的旅客會顯示「旅客有話想說……」，先對話才能掃描登機證。',
+      '一般旅客直接掃描登機證，不需要對話，也不會因此少拿分數。',
+      '掃描後的處理按鈕精簡為「確認登機」「請旅客稍候」「安排登機協助」。',
+      '「好好對話」任務只在這班有足夠的旅客需要對話時才會出現。',
+    ],
+  },
+  {
     version: '6.2.0-beta.1', date: '2026-12-02', channel: 'beta',
     items: [
       '今日故事與需要語言、行動協助的旅客會顯示「旅客有話想說……」，先對話才能掃描登機證。',

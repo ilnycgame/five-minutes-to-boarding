@@ -689,7 +689,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 沒有加入離線支援（Service Worker），沒有網路時無法遊玩。
   - Android 是否顯示「安裝」按鈕由瀏覽器決定。
 
-## 17. 先對話再掃描（Issue #9，v6.2.0-beta.1，審查中）
+## 17. 先對話再掃描（Issue #9，PR #10，v6.2.0）
 
 - **需要對話的旅客**（方案 C，使用者選定；`src/talk.ts` 的 `talkRequired`，`DEFAULT_TALK_RULE = 'need'`）：
   - 今日故事 ★。
