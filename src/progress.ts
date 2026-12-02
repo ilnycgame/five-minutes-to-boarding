@@ -1,5 +1,6 @@
 // ===== 升職獎勵、每班任務、成就、結算評語（5.3、5.4） =====
 import type { EventId, FlightResult, Save } from './types';
+import { TALK_MISSION_N } from './talk';
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 // 依職級解鎖的事件（升職會讓遊戲內容逐漸增加）
@@ -25,16 +26,18 @@ export const RANK_SCENES: Record<number, string> = { 1: 's_sunset', 2: 's_night'
 // ===== 每班任務 =====
 export interface MissionDef { id: string; title: string; reward: number; minRank: number; check: (r: FlightResult) => boolean; }
 export const MISSIONS: MissionDef[] = [
-  { id: 'talk3', title: '與 3 位旅客好好對話（選擇合適回應）', reward: 30, minRank: 1, check: (r) => r.talkGood >= 3 },
+  // 只有需要對話的旅客才會對話（Issue #9），這班需要對話的旅客少於 3 位時不出這個任務（見 pickMissions）
+  { id: 'talk3', title: `與 ${TALK_MISSION_N} 位有話想說的旅客好好對話（選擇合適回應）`, reward: 30, minRank: 1, check: (r) => r.talkGood >= TALK_MISSION_N },
   { id: 'assist2', title: '為 2 位旅客安排登機協助', reward: 30, minRank: 1, check: (r) => r.referred >= 2 },
   { id: 'sat80', title: '旅客服務滿意度達 80% 以上', reward: 35, minRank: 1, check: (r) => r.sat >= 80 },
   { id: 'story', title: '妥善處理所有今日故事旅客', reward: 40, minRank: 1, check: (r) => r.stories.length > 0 && r.stories.every((s) => s.good) },
   { id: 'nowait', title: '停止登機時，沒有未處理的本班旅客', reward: 40, minRank: 2, check: (r) => r.waitingLeft === 0 },
   { id: 'zero', title: '督導任務：本班零缺失', reward: 60, minRank: 3, check: (r) => r.violations === 0 },
 ];
-export function pickMissions(rank: number): string[] {
+/** talkable：這班一開始在隊伍中、需要對話的旅客人數；不足時不出對話任務，避免出現明知做不到的任務 */
+export function pickMissions(rank: number, talkable = Infinity): string[] {
   if (rank < 1) return [];
-  const pool = MISSIONS.filter((m) => m.minRank <= rank && m.id !== 'zero').map((m) => m.id).sort(() => Math.random() - 0.5);
+  const pool = MISSIONS.filter((m) => m.minRank <= rank && m.id !== 'zero' && (m.id !== 'talk3' || talkable >= TALK_MISSION_N)).map((m) => m.id).sort(() => Math.random() - 0.5);
   const n = rank >= 2 ? 3 : 2;
   const list = pool.slice(0, n);
   if (rank >= 3) list[list.length - 1] = 'zero';
@@ -47,7 +50,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'first', title: '第一次值勤', desc: '完成第一班登機作業', check: () => true },
   { id: 'perfect', title: '完美登機門', desc: '單班獲得 3 星', check: (r) => r.stars === 3 },
   { id: 'clean', title: '照規定來', desc: '單班零缺失且至少處理 2 件突發事件', check: (r) => r.violations === 0 && r.eventsTotal >= 2 },
-  { id: 'listener', title: '好好說話', desc: '單班與 4 位以上旅客對話，且全部選擇合適回應', check: (r) => r.talkTotal >= 4 && r.talkGood === r.talkTotal },
+  { id: 'listener', title: '好好說話', desc: '單班與 4 位以上有話想說的旅客對話，且全部選擇合適回應', check: (r) => r.talkTotal >= 4 && r.talkGood === r.talkTotal },
   { id: 'helper', title: '貼心協助', desc: '累計為 10 位旅客安排登機協助', check: (_r, s) => (s.stats?.assisted || 0) >= 10 },
   { id: 'storyteller', title: '溫暖的故事', desc: '累計妥善處理 5 位今日故事旅客', check: (_r, s) => (s.stats?.stories || 0) >= 5 },
   { id: 'all_clear', title: '一個都不漏', desc: '提前處理完所有旅客', check: (r) => r.early && r.waitingLeft === 0 },

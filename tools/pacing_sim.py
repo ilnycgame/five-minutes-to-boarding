@@ -58,7 +58,7 @@ BOT = r"""
         manualCalls: g.manualCalls, lateFate, endReason, earlyBonus: endReason === 'early' && lateFate !== 'noShow',
         normalTotal: normal.length, normalBoarded: normal.filter((p) => p.boarded).length,
         violations: g.violations, score: g.score, decisions: g.decisions, correct: g.correct,
-        paxTotal: g.pax.length + g.late.length, lagPct: runMs ? 100 * lagMs / runMs : 0,
+        paxTotal: g.pax.length + g.late.length, talks: g.talkTotal, lagPct: runMs ? 100 * lagMs / runMs : 0,
       });
       return;
     }
@@ -91,8 +91,11 @@ BOT = r"""
     if (!p || g.scanning) return;
     if (!p.scanned) {
       if (once('n:' + p.id, rnd(0.8, 1.5))) return;
-      if (!p.talked && Math.random() < 0.25) { $('.u-talk')?.click(); wait(0.2); return; }
-      $('.u-scan')?.click(); wait(0.2); return;
+      // v6.2（Issue #9）起：出現「旅客有話想說」才對話，否則直接掃描；舊版（沒有這個按鈕）沿用 25% 的旅客會先對話
+      const tf = $('.talk-first');
+      if (tf) { tf.click(); wait(0.2); return; }
+      if (!p.talked && $('.u-talk') && Math.random() < 0.25) { $('.u-talk').click(); wait(0.2); return; }
+      $('.act2 .u-scan')?.click(); wait(0.2); return;
     }
     if (once('d:' + p.id + ':' + p.status + ':' + p.holdCount, rnd(0.8, 1.8))) return;
     const groups = Math.max(...g.pax.concat(g.late).map((x) => x.group));

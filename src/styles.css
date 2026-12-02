@@ -727,7 +727,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .m960 .panel2 { height: 160px; }
 .m960 .stepper { bottom: 166px; }
 .m960 .act2 > .ubtn, .m960 .act2 > .ubtn.big { flex: 1; min-height: 62px; }
-.m960 .act-grid .ubtn { min-height: 62px; }
+.m960 .act-grid { gap: 5px; }
+.m960 .act-grid .ubtn { min-height: 67px; } /* Issue #9：兩列共 139px，740×360 縮放後仍達 44 CSS px */
 .m960 .ps-grid label { font-size: 13px; }
 .m960 .ps-note { font-size: 13px; }
 .m960 .pc-kind, .m960 .pc-story, .m960 .pc-serving { font-size: 14px; }
@@ -1019,3 +1020,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .panel-empty .u-stop small { font-size: 13px; font-weight: 800; color: #8A5A5A; }
 .m960 .panel-empty .u-stop { min-height: var(--tap); font-size: max(18px, var(--fbody)); }
 .m960 .panel-empty .u-stop small { font-size: var(--fmin); }
+/* Issue #9：先對話再掃描 */
+.act2 > .ubtn.talk-first { flex-direction: column; gap: 2px; line-height: 1.15; }
+.act2 > .ubtn.talk-first .tf-main { font-size: inherit; }
+.act2 > .ubtn.talk-first small { font-size: 16px; font-weight: 800; color: #8A6A2A; }
+.m960 .act2 > .ubtn.talk-first small { font-size: max(14px, var(--fmin)); }
+.act-grid .ubtn.span2 { grid-column: span 2; }

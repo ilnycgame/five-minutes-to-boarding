@@ -90,6 +90,8 @@ A browser-based airport ground staff simulation game.
 | Final Call 單元測試 | `npx esbuild tools/final_call.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | Final Call 情境（瀏覽器） | `python3 tools/final_call_playwright.py <dist/index.html> <截圖資料夾>` |
 | 遲到旅客生成分布 | `npx esbuild tools/late_generation.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 先對話再掃描：規則與生成分布 | `npx esbuild tools/talk_flow.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 先對話再掃描：情境（瀏覽器） | `python3 tools/talk_flow_playwright.py <dist/index.html> <截圖資料夾>` |
 | 主畫面圖示靜態檢查 | `python3 -I tools/check_app_icon.py public --index index.html --require-icons`（圖示已定稿，必須全部存在） |
 | 主畫面圖示工具自我測試 | `python3 -I tools/app_icon_pipeline_test.py` |
 | 主畫面圖示子路徑模擬（瀏覽器） | `python3 tools/app_icon_playwright.py dist <截圖資料夾>` |
@@ -686,3 +688,27 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 主畫面圖示只能在 GitHub Pages 上驗證（單獨打開 `index.html` 讀不到外部的 manifest 與圖示，不影響遊戲）。
   - 沒有加入離線支援（Service Worker），沒有網路時無法遊玩。
   - Android 是否顯示「安裝」按鈕由瀏覽器決定。
+
+## 17. 先對話再掃描（Issue #9，v6.2.0-beta.1，審查中）
+
+- **需要對話的旅客**（`src/talk.ts` 的 `talkRequired`）：
+  - 今日故事 ★。
+  - 需要語言或行動協助。
+  - 事先能察覺的異常：走錯登機門、登機證掃描失敗、隨身行李超出限制、要求換座位、趕到登機門、找不到護照、輪椅協助。
+  - **座位重複**是系統配位衝突，旅客自己不知道，維持掃描時才發現，不需要先對話。
+- **操作流程：**
+  - 需要對話的旅客進櫃檯時，只顯示「與旅客對話／旅客有話想說……」，掃描暫時不出現。
+  - 選擇回應、看完結果後，才出現「掃描登機證」；部分最佳回應會直接開始掃描。
+  - 一般旅客只有「掃描登機證」。
+  - 掃描後只有 3 個處理按鈕：確認登機、請旅客稍候、安排登機協助。
+- **對話不取代查驗：** 不論回應好壞，都要掃描、核對航班、組別與資格，異常照原本的事件處理。
+- **不重複對話：** 對話過的旅客（`p.talked`）離開櫃檯再回來，直接掃描。
+- **計分：**
+  - 最佳回應 +20、普通 0、不佳 −15，和原本相同。
+  - 最佳回應讓之後的異常處理耗時減半（`prepped`），效果保留。
+  - 一般旅客不再能對話，原本每位一般旅客都能多拿 +20 的做法取消。分數只影響經驗值（分數 ÷ 12），不影響遊戲幣與星等計算方式。
+- **任務與成就：**
+  - 「與 3 位有話想說的旅客好好對話」只在這班一開始需要對話的旅客有 3 位以上時才出現（`pickMissions(rank, talkableCount)`）。
+  - 成就「好好說話」：單班 4 位以上。
+  - 生成分布見 `tools/talk_flow.test.ts`：各航線平均 5～10.7 位需要對話，任何航班都至少 3 位；有 4 位以上的比例：東京 97～98%、其他航線 99～100%。
+
