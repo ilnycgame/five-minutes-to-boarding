@@ -132,6 +132,8 @@ export interface Save {
   settings: { sfx: boolean; ambient: boolean; hints: boolean };
   flights: number;
   tutorialSeen: boolean;
+  /** V6.3「第一天上班」：done＝完成過、skipped＝選擇跳過；舊存檔沒有這個欄位（undefined） */
+  tutorial?: 'done' | 'skipped';
   staff: 'f' | 'm';
   achievements: string[];
   stats: { assisted: number; stories: number; routes: string[] };

@@ -12,6 +12,7 @@ import { audio } from '../audio';
 import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, classifyContacted, etaSeconds, finalCallSummary, missingPassengers, emptySceneAction, canStopBoarding, type CallState } from '../finalCall';
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk, talkableCount } from '../talk';
+import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
 type Modal =
   | { kind: 'pax'; ev: EventId; paxId: number; phase: 'choose' | 'result'; opts: EventOption[]; opt?: EventOption; outcome?: string }
@@ -34,6 +35,8 @@ interface G {
   manualCalls: number; lastManualAt: number | null;
   pendingFb?: { text: string; tone: 'good' | 'info' }; // 廣播結果在事件視窗開啟時暫存，關閉後再顯示 // Final Call Phase 1：手動再次廣播次數與時間（每班一次性，不寫入存檔）
   talkGood: number; talkTotal: number; recap: FlightResult['recap']; missions: string[]; rank: number; challenge: boolean;
+  // V6.3「第一天上班」教學：目前第幾位（0 起算）、已開放到第幾組、下一位出現的時間、是否完成
+  tut?: { idx: number; open: number; spawnAt: number | null; done: boolean };
 }
 
 const SPEED = (() => { try { return Number(new URLSearchParams(location.search).get('speed')) || 1; } catch { return 1; } })();
@@ -45,16 +48,22 @@ const SPRITE_H = SPRITE_W * 170 / 130;
 const FLOOR_Y = 386 - SPRITE_H;
 
 
-export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx }: {
-  dest: Destination; save: Save; firstTime: boolean;
+export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, onToggleSfx, onTutorialDone, onTutorialComplete }: {
+  dest: Destination; save: Save; tutorialMode?: boolean;
   onEnd: (r: FlightResult) => void; onQuit: () => void; onToggleSfx: () => void;
+  /** 教學完成（只在 tutorialMode）：start＝接著開始正式東京航班、home＝回首頁 */
+  onTutorialDone?: (next: 'start' | 'home') => void;
+  /** 教學：第 5 位旅客完成的當下呼叫一次（記錄「已完成教學」，即使之後直接關閉頁面也算完成） */
+  onTutorialComplete?: () => void;
 }) {
   const up = save.upgrades;
   const hintsOn = save.settings.hints;
   const gRef = useRef<G>(null as any);
   const [, setFrame] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [tutorial, setTutorial] = useState(firstTime ? 0 : -1);
+  const [tutDone, setTutDone] = useState(false); // 教學：5 位旅客都完成
+  const [nudge, setNudge] = useState<{ text: string; id: number } | null>(null); // 教學：前輩對錯誤操作的說明
+  const nudgeTimer = useRef<number>();
   const [popups, setPopups] = useState<Popup[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [closing, setClosing] = useState(false);
@@ -63,12 +72,25 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
   const pid = useRef(1);
   // 使用最新的 onEnd（避免遊戲中切換音效等設定後，結算時寫回舊的存檔內容）
   const onEndRef = useRef(onEnd); onEndRef.current = onEnd;
+  const onTutCompleteRef = useRef(onTutorialComplete); onTutCompleteRef.current = onTutorialComplete;
   const mounted = useRef(true);
   const lastAct = useRef(0);
   const endTimer = useRef<number>();
   useEffect(() => () => { mounted.current = false; window.clearTimeout(endTimer.current); window.clearTimeout(fbTimer.current); }, []);
 
   // ===== 初始化航班 =====
+  if (!gRef.current && tutorialMode) {
+    // 教學：固定 5 位旅客，一次只出現一位；不計時（沒有停止登機）、沒有遲到旅客、Final Call、航班事件與任務
+    const first = makeTutorialPax(dest, 0);
+    gRef.current = {
+      t: 0, total: 1e9, baseTotal: 1e9, rpg: REAL_PER_GAME_SEC, flightSec: 0, pax: [first], late: [], order: new Map([[first.id, 0]]), nextOrder: 1,
+      scanning: null, scanOk: null, modal: null, score: 0, violations: 0, correct: 0, decisions: 0,
+      eventsGood: 0, eventsTotal: 0, globalSat: 0, globals: [], gate: 'B16', log: [], ended: false, warned: true,
+      served: new Set(), manualCalls: 0, lastManualAt: null,
+      talkGood: 0, talkTotal: 0, recap: [], missions: [], rank: 0, challenge: false,
+      tut: { idx: 0, open: 1, spawnAt: null, done: false },
+    };
+  }
   if (!gRef.current) {
     const rank = rankOf(save.xp);
     const challenge = !!save.challenge && rank >= 4;
@@ -114,12 +136,14 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
     window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== id)), 1300);
   };
   const addScore = (n: number) => { g.score += n; popup((n >= 0 ? '+' : '') + n, n >= 0); }; // 分數可為負，確保錯誤操作確實扣分
+  const showNudge = (text: string) => { window.clearTimeout(nudgeTimer.current); setNudge({ text, id: Date.now() }); nudgeTimer.current = window.setTimeout(() => setNudge(null), 4200); };
+  useEffect(() => () => window.clearTimeout(nudgeTimer.current), []);
 
   // ===== 規則 =====
   // 登機節奏（P2-8）：優先登機與第 1 組一開始就開放；其餘組別在前 60% 時間內依序開放；
   // 60% 時間（或場內提早清空、仍有旅客尚未抵達時）發布「最後登機廣播」，候機區旅客全部請回櫃檯；
   // 最後 1 分鐘提醒尚未登機人數。
-  const groupOpenAt = (grp: number) => grp <= 1 ? 0 : ((grp - 1) / dest.groups) * 0.6 * g.baseTotal;
+  const groupOpenAt = (grp: number) => grp <= 1 ? 0 : g.tut ? (grp <= g.tut.open ? 0 : Infinity) : ((grp - 1) / dest.groups) * 0.6 * g.baseTotal; // 教學：組別由前輩引導開放
   const FINAL_CALL = AUTO_FINAL_CALL;
   const groupOpen = (grp: number) => grp === 0 || g.t >= groupOpenAt(grp);
   const allGroupsOpen = () => g.t >= groupOpenAt(dest.groups);
@@ -164,6 +188,15 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
     endFlight(true); // 有旅客未抵達時 endFlight 不會算提前完成
   };
   const queue = () => g.pax.filter((p) => p.state === 'queue' || p.state === 'counter').sort((a, b) => (g.order.get(a.id)! - g.order.get(b.id)!));
+  // 教學：前輩引導「廣播：第 2 組開始登機」，在候機區等候的這組旅客照遊戲原本的流程回到櫃檯
+  const tutOpenGroup = () => {
+    const T = g.tut; if (!T || g.modal || g.ended) return;
+    const w = g.pax.find((p) => p.state === 'waiting' && p.group > T.open);
+    if (!w) return;
+    T.open = w.group; audio.play('pa');
+    g.pax.forEach((p) => { if (p.state === 'waiting' && p.group <= T.open && p.returnAt !== undefined) p.returnAt = g.t + 1.2 * RPG; });
+    g.log.push(`第 ${T.open} 組開始登機`); setNudge(null); redraw();
+  };
 
   const promote = () => {
     if (counterPax()) return;
@@ -250,7 +283,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
 
   // ===== 主迴圈 =====
   const pausedRef = useRef(false);
-  pausedRef.current = paused || tutorial >= 0;
+  pausedRef.current = paused || tutDone;
   useEffect(() => {
     audio.startAmbient();
     audio.play('pa');
@@ -288,7 +321,8 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
     g.t += dt;
     const decay = 1.05 * [1, 0.7, 0.45][up.seats || 0];
     for (const p of g.pax) {
-      if (p.state === 'queue' || p.state === 'counter') p.patience = clamp(p.patience - dt * decay * (p.kind === 'rush' ? 1.4 : 1));
+      if (g.tut) { /* 教學：旅客耐心不會下降 */ }
+      else if (p.state === 'queue' || p.state === 'counter') p.patience = clamp(p.patience - dt * decay * (p.kind === 'rush' ? 1.4 : 1));
       else if (p.state === 'waiting') p.patience = clamp(p.patience - dt * 0.35);
       if (p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') {
         // V6：已查出異常尚未解決、或在候機區等候時，表情至少是「焦急」（耐心耗盡仍為「生氣」）
@@ -338,6 +372,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
       greetFor.current = cNow.id; const cid = cNow.id;
       window.setTimeout(() => { const c2 = counterPax(); if (c2 && c2.id === cid && !c2.scanned && !g.modal) showFb('您好，請出示您的登機證與護照，謝謝！', 'info', 'staff', 2200); }, 1000);
     }
+    if (g.tut) { tutorialStep(); return; } // 教學：沒有倒數、最後登機與結束判定，由教學進度推進
     // 倒數警示
     const remainGame = (g.total - g.t) / RPG;
     if (!g.finalCalled && finalCall()) startFinalCall('time');
@@ -356,6 +391,20 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
       if (act === 'finalCall') startFinalCall('early');
       else if (act === 'end') endFlight(true);
     }
+  }
+
+  // 教學進度：目前這位旅客完成（登機或離開）後，稍等一下再請下一位旅客過來；第 5 位完成即教學完成
+  function tutorialStep() {
+    const T = g.tut!; if (T.done) return;
+    const cur = g.pax[T.idx];
+    if (!cur || (cur.state !== 'boarding' && cur.state !== 'leaving')) return;
+    if (T.spawnAt === null) { T.spawnAt = g.t + 1.8; return; }
+    if (g.t < T.spawnAt) return;
+    T.spawnAt = null;
+    if (T.idx + 1 < TUTORIAL_PAX_N) {
+      T.idx++; const np = makeTutorialPax(dest, T.idx);
+      g.order.set(np.id, g.nextOrder++); g.pax.push(np); g.log.push(`教學旅客 ${T.idx + 1}：${np.name}`);
+    } else { T.done = true; audio.play('ok'); setTutDone(true); onTutCompleteRef.current?.(); }
   }
 
   function finishScan() {
@@ -397,6 +446,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
   const chooseTalk = (o: TalkOption) => {
     const m = g.modal; if (!m || m.kind !== 'talk' || m.phase !== 'choose') return;
     const p = g.pax.find((x) => x.id === m.paxId)!;
+    if (g.tut && o.good !== 'best') { audio.play('err'); showNudge(wrongChoiceText('talk', o.good, o.reply)); redraw(); return; }
     p.talked = true;
     g.t += o.time * RPG;
     g.talkTotal++; g.decisions++;
@@ -427,6 +477,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
     if (!p || !p.scanned || g.modal || g.ended) return;
     const nowMs = performance.now(); if (nowMs - lastAct.current < 250) return; lastAct.current = nowMs;
     const right: 'board' | 'hold' | 'assist' = p.need ? 'assist' : !groupOpen(p.group) ? 'hold' : 'board';
+    if (g.tut && action !== right) { audio.play('err'); showNudge(wrongDecisionText(right, action)); redraw(); return; } // 教學：先說明，再重選（不改變狀態、不扣分）
     const ok = action === right;
     g.decisions++;
     if (ok) {
@@ -455,6 +506,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
   const chooseOption = (o: EventOption) => {
     const m = g.modal; if (!m || m.kind === 'talk' || m.phase !== 'choose') return;
     const mp = m.kind === 'pax' ? g.pax.find((x) => x.id === m.paxId) : undefined;
+    if (g.tut && o.good !== 'best') { audio.play('err'); showNudge(wrongChoiceText('event', o.good, o.result)); redraw(); return; }
     g.t += evCost(o, mp) * RPG;
     g.eventsTotal++; g.decisions++;
     let opt = { ...o };
@@ -607,11 +659,24 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
   const overflowQ = Math.max(0, q.length - 1 - VISIBLE_Q);
   const bubbleId = q.slice(1, 6).find((p) => p.line)?.id;
 
-  const TUT = [
-    { t: '歡迎來到登機門！', d: `今天由你負責 ${dest.flightNo} 飛往${dest.city}的登機作業。右上角是「距離停止登機」的時間（遊戲時間 ${fmtGameTime(g.flightSec)}），時間到就停止登機。`, m: 'happy' as StaffMood },
-    { t: '先掃描，再判斷', d: '旅客走到登機門櫃檯後，按「掃描登機證」確認登機資格，再把登機證上的航班與組別，和上方「目前登機」的組別比對。如果出現「旅客有話想說……」，要先「與旅客對話」，對話完才能掃描。', m: 'focus' as StaffMood },
-    { t: '三個處理按鈕', d: '組別已開始登機 → 確認登機；組別還沒開始 → 請旅客稍候；需要語言或行動協助 → 安排登機協助。遇到異常狀況時，問題沒解決前都不能登機喔！和旅客對話時要選擇合適的回應，標有 ★ 的是今日故事旅客。', m: 'thankful' as StaffMood },
-  ];
+  // ===== 教學：目前應該做的操作（依遊戲實際狀態推導）與前輩提示 =====
+  const T = g.tut;
+  const tutCur = T ? g.pax[T.idx] : undefined;
+  const tutFinished = !!tutCur && (tutCur.state === 'boarding' || tutCur.state === 'leaving');
+  const tx: TutorialAction | null = T && tutCur && !tutFinished ? tutorialExpected({
+    modal: modal ? { kind: modal.kind, phase: modal.phase } : null,
+    counter: cp ? { needsTalk: needsTalk(cp), scanned: cp.scanned, scanning: !!g.scanning, right: cp.need ? 'assist' : !groupOpen(cp.group) ? 'hold' : 'board' } : null,
+    heldWaiting: tutCur.state === 'waiting', groupOpen: groupOpen(tutCur.group),
+  }) : null;
+  const tutFree = !!T && T.idx === TUTORIAL_PAX_N - 1; // 第 5 位：不逐步提示、不高亮
+  const coachMsg = !T ? '' : nudge ? nudge.text : tutFinished ? coachText(T.idx, 'done') : tx ? coachText(T.idx, tx === 'scan' && tutCur!.holdCount > 0 ? 'scanAgain' : tx) : '';
+  // 只突出一個主要按鈕，其他相關按鈕淡化（仍可點，點錯時前輩會說明）
+  const tcls = (a: TutorialAction) => (!T || tutFree || !tx ? '' : tx === a ? ' tut-target' : ' tut-dim');
+  const senpai: 'f' | 'm' = save.staff === 'm' ? 'f' : 'm';
+  // 教學：做對、進到下一步時，前輩對錯誤操作的說明立刻換成下一步的提示
+  const tutKey = T ? `${T.idx}-${tx || 'x'}-${tutFinished}` : '';
+  const lastTutKey = useRef('');
+  if (T && tutKey !== lastTutKey.current) { lastTutKey.current = tutKey; if (nudge) window.setTimeout(() => setNudge(null), 0); }
 
   return (
     <div className={`game2 scene-${save.scene}`}>
@@ -632,10 +697,10 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
         {cp && <div className="spot" style={{ left: COUNTER_X - 30, top: FEET - 34 }} />}
         {overflowQ > 0 && <div className="q-more">還有 <b>{overflowQ}</b> 位旅客排隊中</div>}
         {g.pax.map((p) => (
-          <PaxSprite key={p.id} p={p} pos={posOf(p)} active={p.state === 'counter'} showLine={p.state !== 'queue' || p.id === bubbleId} onTap={() => { if (p.state === 'counter') { setInspectId(null); doScan(); } else if (p.state === 'queue' || p.state === 'waiting') { audio.play('pop'); setInspectId(p.id); } }} inspected={vp === p && p.state !== 'counter'} />
+          <PaxSprite key={p.id} p={p} pos={posOf(p)} active={p.state === 'counter'} showLine={p.state !== 'queue' || p.id === bubbleId} onTap={() => { if (p.state === 'counter') { setInspectId(null); doScan(); } else if (!T && (p.state === 'queue' || p.state === 'waiting')) { audio.play('pop'); setInspectId(p.id); } }} inspected={vp === p && p.state !== 'counter'} />
         ))}
-        <div className="popups">{popups.map((pp) => <div key={pp.id} className={`popup ${pp.good ? 'pg' : 'pb'}`}>{pp.text}</div>)}</div>
-        {lastMinute && <div className="lastmin" />}
+        {!T && <div className="popups">{popups.map((pp) => <div key={pp.id} className={`popup ${pp.good ? 'pg' : 'pb'}`}>{pp.text}</div>)}</div>}
+        {lastMinute && !T && <div className="lastmin" />}
         {closing && <div className="closing"><div><Img k="p_plane" style={{ height: 40 }} /> 停止登機 · Boarding Closed</div></div>}
       </div>
 
@@ -654,21 +719,32 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
         </div>
         <div className={`hcard group ${finalCall() ? 'final' : allGroupsOpen() ? 'all' : ''}`}>
           <div className="htag mint">目前登機</div>
-          <div className="hval">{finalCall() ? '最後登機' : allGroupsOpen() ? '全部組別' : currentGroup() === 1 ? '第 1 組' : `第 1–${currentGroup()} 組`}</div>
+          <div className="hval">{T ? (T.open <= 1 ? '第 1 組' : `第 1–${T.open} 組`) : finalCall() ? '最後登機' : allGroupsOpen() ? '全部組別' : currentGroup() === 1 ? '第 1 組' : `第 1–${currentGroup()} 組`}</div>
         </div>
         <div className="hcard small">
           <div className="htag navy">已登機</div>
           <div className="hval">{boardedN}<small> / {totalPlanned} 位</small></div>
           <div className="hprog"><i style={{ width: `${totalPlanned ? boardedN / totalPlanned * 100 : 0}%` }} /></div>
         </div>
-        <div className={`hcard timer t-${tColor}`}>
-          <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />距離停止登機</div>
-          <div className="htime">{mm}:{ss}</div>
-        </div>
-        <div className="hcard score">
-          <div className="htag yellow"><Img k="ic_score" style={{ height: 18 }} />評分</div>
-          <div className="hval">{g.score}</div>
-        </div>
+        {T ? (<>
+          <div className="hcard timer t-blue tut-clock">
+            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />教學中</div>
+            <div className="htime">不計時</div>
+          </div>
+          <div className="hcard score tut-prog">
+            <div className="htag yellow">第一天上班</div>
+            <div className="hval">{Math.min(TUTORIAL_PAX_N, T.idx + (tutFinished || T.done ? 1 : 0))}<small> / {TUTORIAL_PAX_N} 位</small></div>
+          </div>
+        </>) : (<>
+          <div className={`hcard timer t-${tColor}`}>
+            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />距離停止登機</div>
+            <div className="htime">{mm}:{ss}</div>
+          </div>
+          <div className="hcard score">
+            <div className="htag yellow"><Img k="ic_score" style={{ height: 18 }} />評分</div>
+            <div className="hval">{g.score}</div>
+          </div>
+        </>)}
         <button className="hpause" disabled={closing} onClick={() => { if (g.ended) return; audio.play('click'); setPaused(true); }} aria-label="暫停"><Glyph name="pause" size={26} /></button>
       </div>
 
@@ -704,7 +780,16 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
       })()}
 
       {/* ===== 對話框（設定稿對話框樣式） ===== */}
-      {feedback && !modal && (
+      {T && !modal && coachMsg && !tutDone && (
+        <div key={(nudge?.id || 0) + '-' + T.idx + '-' + (tx || 'x')} className={`dlg ${nudge ? 'dlg-bad' : 'dlg-info'} who-staff coach`} role="status">
+          <div className="dlg-ava"><Img k={staffKey(senpai)} className="ava-staff" /></div>
+          <div className="dlg-body">
+            <div className="dlg-tag">地勤前輩・第 {Math.min(TUTORIAL_PAX_N, T.idx + 1)}/{TUTORIAL_PAX_N} 位</div>
+            <div className="dlg-text">{coachMsg}</div>
+          </div>
+        </div>
+      )}
+      {feedback && !modal && !T && (
         <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
           <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
           <div className="dlg-body">
@@ -750,22 +835,27 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
               <button className="ubtn u-blue" onClick={() => setInspectId(null)}><Glyph name="back" />回到櫃檯旅客</button>
             </>) : !vp.scanned ? (needsTalk(vp) ? (
               // 有話想說的旅客：先對話，掃描暫時不出現（Issue #9）
-              <button className="ubtn u-talk big talk-first" onClick={talk}><Glyph name="chat" size={34} /><span className="tf-main">與旅客對話</span><small>旅客有話想說……</small></button>
+              <button className={`ubtn u-talk big talk-first${tcls('talk')}`} onClick={talk}><Glyph name="chat" size={34} /><span className="tf-main">與旅客對話</span><small>旅客有話想說……</small></button>
             ) : (
-              <button className="ubtn u-scan big" onClick={doScan} disabled={!!g.scanning}><Glyph name="scan" size={34} />{g.scanning ? '掃描中…' : '掃描登機證'}</button>
+              <button className={`ubtn u-scan big${tcls('scan')}`} onClick={doScan} disabled={!!g.scanning}><Glyph name="scan" size={34} />{g.scanning ? '掃描中…' : '掃描登機證'}</button>
             )) : (<div className="act-grid">
-              <button className="ubtn u-board" onClick={() => decide('board')}><Img k="ic_allow" className="bicon" />確認登機</button>
-              <button className="ubtn u-holdpink" onClick={() => decide('hold')}><Img k="ic_hold" className="bicon" />請旅客稍候</button>
-              <button className="ubtn u-assist span2" onClick={() => decide('assist')}><Img k="ic_assist" className="bicon" />安排登機協助</button>
+              <button className={`ubtn u-board${tcls('board')}`} onClick={() => decide('board')}><Img k="ic_allow" className="bicon" />確認登機</button>
+              <button className={`ubtn u-holdpink${tcls('hold')}`} onClick={() => decide('hold')}><Img k="ic_hold" className="bicon" />請旅客稍候</button>
+              <button className={`ubtn u-assist span2${tcls('assist')}`} onClick={() => decide('assist')}><Img k="ic_assist" className="bicon" />安排登機協助</button>
             </div>)}
           </div>
         </>) : (
           <div className="panel-empty">
             <Img k="p_coffee" style={{ height: 56 }} />
+            {T ? (tx === 'openGroup'
+              ? <button className="ubtn u-start tut-open tut-target" onClick={tutOpenGroup}>廣播：第 {tutCur!.group} 組開始登機<small>候機區的旅客會回到櫃檯</small></button>
+              : <span>{tx === 'waitReturn' ? '第 2 組開始登機了，旅客正走回櫃檯……' : T.done ? '五位旅客都處理完畢！' : '下一位旅客正在走過來……'}</span>
+            ) : <>
             <span>{g.pax.some((p) => p.state === 'waiting' && p.returnAt !== undefined) ? '等待候機區旅客回到櫃檯…' : g.late.length ? (g.finalCalled ? (g.late.some((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG) ? `已聯繫的旅客正在趕往登機門，約 ${Math.min(...g.late.filter((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG).map((l) => etaSeconds(l, g.t, RPG)))} 秒後抵達…` : canReannounce(callState()).ok ? '還有旅客尚未抵達登機門，可以再次廣播。' : '還有旅客尚未抵達登機門。') : '似乎還有旅客正在趕來…') : '所有旅客都處理完畢！'}</span>
             {canStopBoarding(callState(), sceneEmpty()) && (
               <button className="ubtn u-stop" onClick={stopBoarding}>停止登機<small>尚未抵達的旅客將列為未登機</small></button>
             )}
+            </>}
           </div>
         )}
       </div>
@@ -781,6 +871,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
                 <p>「{modal.line}」</p>
               </div>
             </div>
+            {T && coachMsg && <div className={`coach-in ${nudge ? 'bad' : ''}`} role="status"><b>前輩：</b>{coachMsg}</div>}
             {modal.phase === 'choose' ? (
               <div className="ev2-opts">
                 <div className="talk-q">你要怎麼回應？</div>
@@ -801,7 +892,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
                 {modal.opt!.action === 'reveal' && <p className="next-step">下一步：掃描登機證後，按「安排登機協助」</p>}
                 {modal.opt!.action === 'none' && <p className="next-step">下一步：掃描登機證，繼續查驗</p>}
               </div>
-              <button className="ubtn u-board wide" onClick={closeTalk}><Glyph name="check" />繼續</button>
+              <button className={`ubtn u-board wide${tcls('talkContinue')}`} onClick={closeTalk}><Glyph name="check" />繼續</button>
             </>)}
           </div>
         </div>
@@ -819,6 +910,7 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
               </div>
               <div className="ev2-pax">{modalPax ? <Img k={paxArt(modalPax)} /> : <Img k={staffKey(save.staff)} />}</div>
             </div>
+            {T && coachMsg && <div className={`coach-in ${nudge ? 'bad' : ''}`} role="status"><b>前輩：</b>{coachMsg}</div>}
             {modal.phase === 'choose' ? (<>
               <p className="ev2-desc">{EVENTS[modal.ev].desc(modalPax)}{modal.kind === 'pax' && modalPax?.scanFailedOnce ? '（重新掃描仍然失敗）' : ''}</p>
               {modal.kind === 'pax' && paxSay(modalPax, modal.ev) && <div className="ev2-say"><b>{modalPax?.name}：</b>「{paxSay(modalPax, modal.ev)}」</div>}
@@ -839,24 +931,25 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
                 <p>{modal.opt!.result}</p>
                 {modal.kind === 'pax' && <p className="next-step">{{ resolve: '下一步：問題已解決，請確認登機組別後按「確認登機」。', repack: '', refer: '下一步：協助人員陪同旅客登機。', hold: '下一步：旅客到候機區等候，狀況處理好後會回到櫃檯。', redirect: '下一步：旅客前往正確的登機門。', deny: '下一步：旅客改搭下一班，這班無法登機。', stay: '下一步：問題尚未解決，請重新選擇處理方式。', retry: '', none: '' }[modal.outcome || 'none']}</p>}
               </div>
-              <button className="ubtn u-board wide" onClick={closeResult}><Glyph name="check" />繼續</button>
+              <button className={`ubtn u-board wide${tcls('eventContinue')}`} onClick={closeResult}><Glyph name="check" />繼續</button>
             </>)}
           </div>
         </div>
       )}
 
-      {/* ===== 新手引導 ===== */}
-      {tutorial >= 0 && (
+      {/* ===== 第一天上班：完成 ===== */}
+      {T && tutDone && (
         <div className="overlay">
-          <div className="tut2">
-            <Img k={staffKey(save.staff)} className="tut2-img" />
+          <div className="tut2 tut-done">
+            <Img k={staffKey(senpai)} className="tut2-img" />
             <div className="tut2-body">
-              <div className="sheet-tag">地勤前輩的小叮嚀 {tutorial + 1}/3</div>
-              <div className="ev2-title">{TUT[tutorial].t}</div>
-              <p>{TUT[tutorial].d}</p>
+              <div className="sheet-tag">第一天上班・完成</div>
+              <div className="ev2-title">恭喜！五位旅客都順利完成</div>
+              <ul className="tut-learned">{TUTORIAL_LEARNED.map((t) => <li key={t}>{t}</li>)}</ul>
+              <p className="muted">教學不計分，也不會列入航班紀錄。接下來是正式值勤：東京 10 位旅客，會有倒數計時。</p>
               <div className="row gap">
-                <button className="ubtn u-ghost" onClick={() => setTutorial(-1)}>跳過</button>
-                <button className="ubtn u-start" onClick={() => { audio.play('click'); setTutorial(tutorial >= 2 ? -1 : tutorial + 1); }}>{tutorial >= 2 ? '開始登機！' : '下一步'}</button>
+                <button className="ubtn u-ghost" onClick={() => { audio.play('click'); onTutorialDone?.('home'); }}>回到首頁</button>
+                <button className="ubtn u-start" onClick={() => { audio.play('click'); onTutorialDone?.('start'); }}>開始正式值勤：東京 10 位旅客</button>
               </div>
             </div>
           </div>
@@ -869,10 +962,10 @@ export default function Game({ dest, save, firstTime, onEnd, onQuit, onToggleSfx
           <div className="pause2">
             <Img k={staffKey(save.staff)} style={{ height: 110 }} />
             <div className="ev2-title">暫停中</div>
-            <p className="muted">倒數已暫停，旅客會乖乖等你回來。</p>
+            <p className="muted">{T ? '教學不計時，隨時都可以繼續。' : '倒數已暫停，旅客會乖乖等你回來。'}</p>
             <button className="ubtn u-start wide" onClick={() => { audio.play('click'); setPaused(false); }}>繼續值勤</button>
             <button className="ubtn u-hold wide" onClick={onToggleSfx}>音效：{save.settings.sfx ? '開' : '關'}</button>
-            <button className="ubtn u-ghost wide" onClick={() => { g.ended = true; window.clearTimeout(endTimer.current); audio.stopAmbient(); onQuit(); }}>放棄本班，回到首頁</button>
+            <button className="ubtn u-ghost wide" onClick={() => { g.ended = true; window.clearTimeout(endTimer.current); audio.stopAmbient(); onQuit(); }}>{T ? '離開教學，回到首頁' : '放棄本班，回到首頁'}</button>
           </div>
         </div>
       )}

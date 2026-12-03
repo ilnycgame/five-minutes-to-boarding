@@ -92,6 +92,8 @@ A browser-based airport ground staff simulation game.
 | 遲到旅客生成分布 | `npx esbuild tools/late_generation.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 先對話再掃描：規則與生成分布 | `npx esbuild tools/talk_flow.test.ts --bundle --platform=node --loader:.png=empty \| node` |
 | 先對話再掃描：情境（瀏覽器） | `python3 tools/talk_flow_playwright.py <dist/index.html> <截圖資料夾>` |
+| 第一天上班：規則（單元） | `npx esbuild tools/tutorial.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 第一天上班：情境（瀏覽器） | `python3 tools/tutorial_playwright.py <dist/index.html> <截圖資料夾>` |
 | 主畫面圖示靜態檢查 | `python3 -I tools/check_app_icon.py public --index index.html --require-icons`（圖示已定稿，必須全部存在） |
 | 主畫面圖示工具自我測試 | `python3 -I tools/app_icon_pipeline_test.py` |
 | 主畫面圖示子路徑模擬（瀏覽器） | `python3 tools/app_icon_playwright.py dist <截圖資料夾>` |
@@ -711,3 +713,31 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 「與 3 位有話想說的旅客好好對話」只在這班需要對話的旅客 ≥ 3 位時出現（`pickMissions(rank, talkableCount)`）。
   - 成就「好好說話」為單班 4 位以上。
 - **節奏：** 對話次數與完成率回到 v6.1.0 水準，各航線倒數不變（`qa/talk_flow/REPORT.md`）。
+
+## 18. 第一天上班：互動式新手教學（Issue #11，v6.3.0-beta.1，審查中）
+
+- **誰會進入：** 真正的新玩家（`isNewPlayer`：0 班、0 經驗、沒有紀錄、沒看過也沒跳過教學）按「開始值勤」時，先出現「第一天上班」入口（東京航線｜5 位教學旅客）。
+  - 有任何執勤紀錄或進度的舊玩家，即使 `tutorialSeen` 缺少或是 false，也不會被送進教學。
+- **跳過：** 入口可以「跳過教學」，會先確認「將直接開始正常航班」；確定後直接開始東京正常航班，存檔記為 `tutorial: 'skipped'`。
+- **重玩：** 設定頁「重新體驗第一天上班」，任何玩家都可以重玩；重玩不會改動任何紀錄。
+- **5 位固定旅客**（`src/tutorial.ts` 的 `TUTORIAL_PAX`，一次只出現一位）：
+  1. 一般旅客：掃描 → 確認登機。
+  2. 第 2 組（尚未開放）：掃描 → 請旅客稍候 → 前輩引導「廣播：第 2 組開始登機」→ 旅客照原本流程回到櫃檯 → 再掃描 → 確認登機。
+  3. 需要行動協助（方案 C，先對話）：對話 → 掃描 → 安排登機協助。
+  4. 隨身行李超出限制（直接掃描）：掃描 → 事件 → 登機門託運 → 確認登機。
+  5. 一般旅客：沒有逐步提示，玩家自己完成。
+- **真的走遊戲流程：** 教學使用同一套掃描、對話、事件與判斷程式，只覆寫旅客資料、時間與可接受的選擇。
+- **引導方式：**
+  - 地勤前輩（與玩家不同性別的地勤角色）每一步一句提示。
+  - 只突出一個主要按鈕（光圈＋「按這裡」），其他相關按鈕淡化但仍可點。
+  - 按錯時前輩說明原因，狀態不變、可以重選。不採計分、不記違規。
+- **時間：** 教學不計時（HUD 顯示「教學中／不計時」），不會因時間到而失敗；沒有遲到旅客、最後登機、航班事件、任務；旅客耐心不會下降。
+- **存檔：**
+  - 第 5 位完成的當下記錄 `tutorial: 'done'`、`tutorialSeen: true`。
+  - 教學不會寫入班數、紀錄、最佳星數、遊戲幣、經驗值、成就或統計。
+  - 中途離開或重新整理不會記為完成，下次從第 1 位重新開始。
+- **完成後：**
+  - 可直接「開始正式值勤：東京 10 位旅客」（全新的航班與完整倒數），或回首頁。
+  - 第一次正式值勤的航班選擇會預選東京。
+- **舊版 3 頁說明視窗已移除。**
+

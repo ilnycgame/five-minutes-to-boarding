@@ -1026,3 +1026,43 @@ img { -webkit-user-drag: none; user-select: none; }
 .act2 > .ubtn.talk-first small { font-size: 16px; font-weight: 800; color: #8A6A2A; }
 .m960 .act2 > .ubtn.talk-first small { font-size: max(14px, var(--fmin)); }
 .act-grid .ubtn.span2 { grid-column: span 2; }
+
+/* ===== V6.3「第一天上班」互動式教學（Issue #11） ===== */
+/* 前輩提示：沿用對話框樣式，標籤改成暖色，區分「地勤前輩」與玩家自己的台詞 */
+.dlg.coach { max-width: 820px; }
+.dlg.coach.dlg-info .dlg-tag { background: linear-gradient(#F7B267, #EE9A4D); }
+.dlg.coach .dlg-text { font-size: 20px; }
+/* 事件／對話視窗內的前輩提示 */
+.coach-in { margin: 4px 0 10px; padding: 8px 14px; border-radius: 14px; background: #FFF4E2; border: 2px solid #F7C98B; color: #6B4E26; font-weight: 800; font-size: 17px; line-height: 1.4; }
+.coach-in b { color: #D9822B; }
+.coach-in.bad { background: #FFF0F1; border-color: #F2A9B3; color: #7A3B45; }
+.coach-in.bad b { color: #D9576B; }
+.m960 .coach-in { font-size: max(15px, var(--fbody)); padding: 6px 12px; margin: 2px 0 6px; }
+/* 只突出一個主要按鈕：脈動光圈＋「按這裡」箭頭；其他按鈕淡化但仍可點（點錯時前輩會說明原因） */
+.ubtn.tut-target { position: relative; z-index: 2; animation: tutpulse 1.3s ease-in-out infinite; }
+.ubtn.tut-target::after { content: '按這裡'; position: absolute; inset: 6px 10px auto auto; width: auto; height: auto; opacity: 1; background: #EE9A4D; color: #fff; font-size: 14px; font-weight: 900; padding: 1px 10px; border-radius: 999px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15); animation: tutbob 1.3s ease-in-out infinite; }
+.m960 .ubtn.tut-target::after { font-size: max(12px, var(--fmin)); }
+.m960 .act-grid .ubtn.tut-target::after { display: none; } /* 手機的處理按鈕較小，只用光圈標示，避免蓋住文字 */
+.dlg.coach { top: 104px; }
+.m960 .dlg.coach, .m960.tiny .dlg.coach { top: 118px; right: 170px; z-index: 60; }
+.ubtn.tut-dim { opacity: .5; filter: saturate(.6); }
+@keyframes tutpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(238,154,77,.0), 0 0 0 4px #EE9A4D; } 50% { box-shadow: 0 0 0 10px rgba(238,154,77,.25), 0 0 0 4px #EE9A4D; } }
+@keyframes tutbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ubtn.tut-target, .ubtn.tut-target::after { animation: none; } }
+/* 「廣播：第 2 組開始登機」 */
+.panel-empty .tut-open { flex-direction: column; gap: 0; min-height: 64px; padding: 6px 24px; font-size: 21px; line-height: 1.2; flex-shrink: 0; }
+.panel-empty .tut-open small { font-size: 14px; font-weight: 800; opacity: .9; }
+.m960 .panel-empty .tut-open { min-height: var(--tap); font-size: max(18px, var(--fbody)); }
+.m960 .panel-empty .tut-open small { font-size: var(--fmin); }
+/* HUD：教學不計時、進度 */
+.hcard.tut-clock .htime { font-size: 30px; letter-spacing: 2px; }
+/* 入口與完成畫面 */
+.tut-sub { font-weight: 900; color: #5B92CF; font-size: 18px; margin: -2px 0 8px; }
+.tut-back { display: block; margin: 10px 0 0 auto; background: none; border: 0; color: #7C8798; font-weight: 800; font-size: 15px; cursor: pointer; text-decoration: underline; min-height: 44px; }
+.tut-learned { margin: 6px 0 8px; padding-left: 1.2em; font-size: 18px; font-weight: 800; color: #45556C; line-height: 1.6; }
+.tut-learned li::marker { color: #66B893; }
+.m960 .tut-sub, .m960 .tut-learned, .m960 .tut-back { font-size: max(15px, var(--fbody)); }
+button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: inherit; }
+.m960 .tut2 .row .ubtn { min-height: calc(var(--tap) + 4px); } /* 教學入口與完成畫面的按鈕：手機觸控 ≥ 44 CSS px */
+.panel-empty .tut-open.tut-target { padding-right: 92px; } /* 「按這裡」標籤不蓋住按鈕文字 */
+.m960 .panel-empty .tut-open.tut-target { padding-right: 118px; }

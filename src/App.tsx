@@ -8,11 +8,13 @@ import { RANKS, rankOf } from './data';
 import { ACHIEVEMENTS, RANK_SCENES } from './progress';
 import { audio } from './audio';
 import Game from './screens/Game';
-import { Home, FlightSelect, Staff, Records, Settings, Result, ChangelogDialog } from './screens/Menus';
+import { Home, FlightSelect, Staff, Records, Settings, Result, ChangelogDialog, TutorialIntro } from './screens/Menus';
+import { isNewPlayer, saveAfterTutorial, TUTORIAL_DEST_ID } from './tutorial';
+import { DESTS } from './data';
 import { Img } from './art/Sprites';
 import { ART } from './art';
 
-type Screen = 'home' | 'select' | 'staff' | 'records' | 'settings' | 'game' | 'result';
+type Screen = 'home' | 'select' | 'staff' | 'records' | 'settings' | 'game' | 'result' | 'tutorial';
 
 function useScale() {
   // 手機橫向（1280×720 縮放後低於 80%）改用獨立的 960×540 版面，字級與按鈕相對放大約 1.33 倍
@@ -39,6 +41,7 @@ export default function App() {
   const [result, setResult] = useState<FlightResult | null>(null);
   const [rankUp, setRankUp] = useState<string | null>(null);
   const [gameKey, setGameKey] = useState(0);
+  const [intro, setIntro] = useState(false); // 「第一天上班」入口
   const { s, portrait, mobile, FW, FH } = useScale();
   // 更新公告：只在啟動時判斷一次（見 notice.ts 的策略說明）
   const [notice, setNotice] = useState<ChangelogEntry | null>(() => {
@@ -58,6 +61,14 @@ export default function App() {
   useEffect(() => { Object.values(ART).forEach((src) => { const im = new Image(); im.src = src as string; }); }, []);
 
   const start = (d: Destination) => { setDest(d); setGameKey((k) => k + 1); setScreen('game'); };
+  const tokyo = DESTS.find((d) => d.id === TUTORIAL_DEST_ID)!;
+  // 「第一天上班」（Issue #11）：教學不會寫入航班紀錄、班數、遊戲幣、經驗值、任務或成就
+  const startTutorial = () => { setIntro(false); setDest(tokyo); setGameKey((k) => k + 1); setScreen('tutorial'); };
+  const skipTutorial = () => { setIntro(false); setSave(saveAfterTutorial(save, 'skipped')); start(tokyo); };
+  const tutorialComplete = () => setSave(saveAfterTutorial(save, 'done')); // 5 位完成的當下記錄
+  const tutorialDone = (next: 'start' | 'home') => { if (next === 'start') start(tokyo); else setScreen('home'); };
+  // 首頁「開始值勤」：真正的新玩家先進入「第一天上班」入口，舊玩家照原本流程
+  const goHome = (x: string) => { if (x === 'select' && isNewPlayer(save)) { setIntro(true); return; } setScreen(x as Screen); };
   const onEnd = (r: FlightResult) => {
     const before = rankOf(save.xp);
     const xp = save.xp + r.xp;
@@ -88,12 +99,18 @@ export default function App() {
 
   let body: React.ReactNode = null;
   switch (screen) {
-    case 'home': body = <Home save={save} go={(x) => setScreen(x as Screen)} />; break;
+    case 'home': body = <>
+      <Home save={save} go={goHome} />
+      {intro && <TutorialIntro save={save} onStart={startTutorial} onSkip={skipTutorial} onBack={() => setIntro(false)} />}
+    </>; break;
     case 'select': body = <FlightSelect save={save} setSave={setSave} onBack={() => setScreen('home')} onStart={start} />; break;
     case 'staff': body = <Staff save={save} setSave={setSave} onBack={() => setScreen(result ? 'home' : 'home')} />; break;
     case 'records': body = <Records save={save} onBack={() => setScreen('home')} />; break;
-    case 'settings': body = <Settings save={save} setSave={setSave} onBack={() => setScreen('home')} onReset={() => { clearSave(); setSave(defaultSave()); setScreen('home'); }} />; break;
-    case 'game': body = dest && <Game key={gameKey} dest={dest} save={save} firstTime={!save.tutorialSeen}
+    case 'settings': body = <Settings save={save} setSave={setSave} onBack={() => setScreen('home')} onReset={() => { clearSave(); setSave(defaultSave()); setScreen('home'); }} onReplayTutorial={startTutorial} />; break;
+    case 'tutorial': body = dest && <Game key={gameKey} dest={dest} save={save} tutorialMode
+      onEnd={() => { /* 教學不會走一般結算 */ }} onQuit={() => setScreen('home')} onTutorialDone={tutorialDone} onTutorialComplete={tutorialComplete}
+      onToggleSfx={() => setSave({ ...save, settings: { ...save.settings, sfx: !save.settings.sfx } })} />; break;
+    case 'game': body = dest && <Game key={gameKey} dest={dest} save={save}
       onEnd={onEnd} onQuit={() => { setSave({ ...save, tutorialSeen: true }); setScreen('home'); }}
       onToggleSfx={() => setSave({ ...save, settings: { ...save.settings, sfx: !save.settings.sfx } })} />; break;
     case 'result': body = result && <Result r={result} save={save} rankUp={rankUp} onAgain={() => setScreen('select')} onHome={() => setScreen('home')} onUpgrade={() => setScreen('staff')} />; break;
@@ -106,7 +123,7 @@ export default function App() {
           // 手機：依實際縮放換算，讓觸控範圍 ≥ 44 CSS px、最小文字 ≥ 12 CSS px
           ['--tap' as any]: `${Math.ceil(46 / s)}px`, ['--fmin' as any]: `${Math.ceil(12.5 / s)}px`, ['--fbody' as any]: `${Math.ceil(14 / s)}px` }}>
         {body}
-        {screen === 'home' && notice && <ChangelogDialog mode="notice" entries={[notice]} onClose={closeNotice} />}
+        {screen === 'home' && notice && !intro && <ChangelogDialog mode="notice" entries={[notice]} onClose={closeNotice} />}
       </div>
       {portrait && (
         <div className="rotate">

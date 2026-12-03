@@ -108,7 +108,8 @@ const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_los
 // ================= 航班選擇 =================
 export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onStart: (d: Destination) => void }) {
   const r = rankOf(save.xp);
-  const [sel, setSel] = useState(DESTS.filter((d) => d.minRank <= r).slice(-1)[0].id);
+  // 第一次正式值勤預選東京（Issue #11）；之後預設最新解鎖的航線，玩家都可以自由選擇
+  const [sel, setSel] = useState(save.flights === 0 ? 'tyo' : DESTS.filter((d) => d.minRank <= r).slice(-1)[0].id);
   const d = DESTS.find((x) => x.id === sel)!;
   return (
     <div className="screen paper">
@@ -313,7 +314,7 @@ export function Records({ save, onBack }: { save: Save; onBack: () => void }) {
 }
 
 // ================= 設定 =================
-export function Settings({ save, setSave, onBack, onReset }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onReset: () => void }) {
+export function Settings({ save, setSave, onBack, onReset, onReplayTutorial }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onReset: () => void; onReplayTutorial: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [log, setLog] = useState(false);
   const tog = (k: keyof Save['settings']) => { audio.play('click'); setSave({ ...save, settings: { ...save.settings, [k]: !save.settings[k] } }); };
@@ -330,10 +331,10 @@ export function Settings({ save, setSave, onBack, onReset }: { save: Save; setSa
             <div className={`switch ${save.settings[k] ? 'on' : ''}`}><i /></div>
           </div>
         ))}
-        <div className="card set-row" onClick={() => { audio.play('click'); setSave({ ...save, tutorialSeen: false }); }}>
-          <div><b>重新顯示新手教學</b><small>下一班開始時再看一次前輩的說明</small></div>
-          <span className="muted">{save.tutorialSeen ? '重新啟用' : '已啟用'}</span>
-        </div>
+        <button className="card set-row set-btn" onClick={() => { audio.play('click'); onReplayTutorial(); }}>
+          <div><b>重新體驗第一天上班</b><small>東京航線・5 位教學旅客，不計時、不影響存檔與紀錄</small></div>
+          <span className="muted">開始 ›</span>
+        </button>
         <div className="card set-row ver-row">
           <div><b>版本資訊</b><small>{RELEASE_DATE} 發布{COMMIT ? `・建置 ${COMMIT}` : ''}</small></div>
           <span className={`ver-pill ${CHANNEL}`}>{VERSION_TEXT}<b>{CHANNEL_LABEL[CHANNEL]}</b></span>
@@ -455,3 +456,36 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
 }
 
 export const uniformColor = (_s: Save) => '#45556C';
+
+/** V6.3「第一天上班」入口：新玩家第一次按「開始值勤」時顯示（Issue #11） */
+export function TutorialIntro({ save, onStart, onSkip, onBack }: { save: Save; onStart: () => void; onSkip: () => void; onBack: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const senpai = save.staff === 'm' ? 'staff_female' : 'staff_male';
+  return (
+    <div className="overlay">
+      <div className="tut2 tut-intro" role="dialog" aria-label="第一天上班">
+        <Img k={senpai} className="tut2-img" />
+        <div className="tut2-body">
+          <div className="sheet-tag">教學模式・5 位旅客</div>
+          <div className="ev2-title">第一天上班</div>
+          <div className="tut-sub">東京航線｜5 位教學旅客</div>
+          {!confirm ? (<>
+            <p>歡迎加入登機門團隊！我是帶你的地勤前輩。今天先在東京 FM 102 登機門，陪你一位一位處理旅客。<b>教學不計時</b>，按錯也沒關係，我會告訴你原因。</p>
+            <div className="row gap">
+              <button className="ubtn u-ghost" onClick={() => { audio.play('click'); setConfirm(true); }}>跳過教學</button>
+              <button className="ubtn u-start" onClick={() => { audio.play('click'); onStart(); }}>開始第一天上班</button>
+            </div>
+            <button className="tut-back" onClick={() => { audio.play('click'); onBack(); }}>回到首頁</button>
+          </>) : (<>
+            <p><b>跳過教學將直接開始正常航班</b>（東京・10 位旅客，有倒數計時）。之後可以在「設定」重新體驗第一天上班。</p>
+            <div className="row gap">
+              <button className="ubtn u-ghost" onClick={() => { audio.play('click'); setConfirm(false); }}>返回</button>
+              <button className="ubtn u-hold" onClick={() => { audio.play('click'); onSkip(); }}>確定跳過，開始正常航班</button>
+            </div>
+          </>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
