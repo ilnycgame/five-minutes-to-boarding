@@ -4,7 +4,7 @@ A browser-based airport ground staff simulation game.
 
 機場登機門地勤模擬網頁小遊戲。韓系可愛插畫風，16:9 橫向畫面，可在電腦與手機瀏覽器遊玩。
 
-**目前正式版：v6.0.0**（2026-12-01 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
+**目前正式版：v6.3.0**（2026-12-03 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
 版本號、更新紀錄與發布紀錄見第 13、14 節；各階段修改內容見第 6～12 節。
 
 ---
@@ -714,7 +714,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 成就「好好說話」為單班 4 位以上。
 - **節奏：** 對話次數與完成率回到 v6.1.0 水準，各航線倒數不變（`qa/talk_flow/REPORT.md`）。
 
-## 18. 第一天上班：互動式新手教學（Issue #11，v6.3.0-beta.1，審查中）
+## 18. 第一天上班：互動式新手教學（Issue #11，v6.3.0）
 
 - **誰會進入：** 真正的新玩家（`isNewPlayer`：0 班、0 經驗、沒有紀錄、沒看過也沒跳過教學）按「開始值勤」時，先出現「第一天上班」入口（東京航線｜5 位教學旅客）。
   - 有任何執勤紀錄或進度的舊玩家，即使 `tutorialSeen` 缺少或是 false，也不會被送進教學。

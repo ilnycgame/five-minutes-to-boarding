@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.3.0', date: '2026-12-03', channel: 'stable',
+    items: [
+      '新增「第一天上班」：第一次值勤時，由地勤前輩陪你在東京登機門處理 5 位教學旅客。',
+      '教學一步一步提示要按的按鈕，不計時；按錯會說明原因，可以重新選擇。',
+      '教學可以跳過，也可以在「設定」重新體驗；不會影響正式航班的進度與紀錄。',
+      '第一次正式值勤會預先選好東京航線。',
+    ],
+  },
+  {
     version: '6.3.0-beta.1', date: '2026-12-03', channel: 'beta',
     items: [
       '新增「第一天上班」：第一次值勤時，由地勤前輩陪你在東京登機門處理 5 位教學旅客。',
