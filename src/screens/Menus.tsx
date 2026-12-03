@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useFocusTrap } from '../focusTrap';
 import type { Save, FlightResult, Destination } from '../types';
 import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
 import { ACHIEVEMENTS, RANK_REWARDS, makeComment } from '../progress';
@@ -460,27 +461,31 @@ export const uniformColor = (_s: Save) => '#45556C';
 /** V6.3「第一天上班」入口：新玩家第一次按「開始值勤」時顯示（Issue #11） */
 export function TutorialIntro({ save, onStart, onSkip, onBack }: { save: Save; onStart: () => void; onSkip: () => void; onBack: () => void }) {
   const [confirm, setConfirm] = useState(false);
+  const [backFromConfirm, setBackFromConfirm] = useState(false);
   const senpai = save.staff === 'm' ? 'staff_female' : 'staff_male';
+  const box = useRef<HTMLDivElement>(null);
+  // 開啟→「開始第一天上班」；確認畫面→「返回」；取消跳過→回到「跳過教學」；關閉→還給首頁「開始值勤」
+  useFocusTrap(box, confirm ? 'confirm' : backFromConfirm ? 'back' : 'intro', confirm ? '.tut-cancel' : backFromConfirm ? '.tut-skip' : undefined);
   return (
     <div className="overlay">
-      <div className="tut2 tut-intro" role="dialog" aria-label="第一天上班">
+      <div className="tut2 tut-intro" role="dialog" aria-modal="true" aria-labelledby="tut-intro-title" ref={box}>
         <Img k={senpai} className="tut2-img" />
         <div className="tut2-body">
           <div className="sheet-tag">教學模式・5 位旅客</div>
-          <div className="ev2-title">第一天上班</div>
+          <div className="ev2-title" id="tut-intro-title">第一天上班</div>
           <div className="tut-sub">東京航線｜5 位教學旅客</div>
           {!confirm ? (<>
             <p>歡迎加入登機門團隊！我是帶你的地勤前輩。今天先在東京 FM 102 登機門，陪你一位一位處理旅客。<b>教學不計時</b>，按錯也沒關係，我會告訴你原因。</p>
             <div className="row gap">
-              <button className="ubtn u-ghost" onClick={() => { audio.play('click'); setConfirm(true); }}>跳過教學</button>
-              <button className="ubtn u-start" onClick={() => { audio.play('click'); onStart(); }}>開始第一天上班</button>
+              <button className="ubtn u-ghost tut-skip" onClick={() => { audio.play('click'); setConfirm(true); }}>跳過教學</button>
+              <button className="ubtn u-start" data-autofocus onClick={() => { audio.play('click'); onStart(); }}>開始第一天上班</button>
             </div>
             <button className="tut-back" onClick={() => { audio.play('click'); onBack(); }}>回到首頁</button>
           </>) : (<>
-            <p><b>跳過教學將直接開始正常航班</b>（東京・10 位旅客，有倒數計時）。之後可以在「設定」重新體驗第一天上班。</p>
+            <p role="alert"><b>跳過教學將直接開始正常的東京航班</b>（有倒數計時）。之後可以在「設定」重新體驗第一天上班。</p>
             <div className="row gap">
-              <button className="ubtn u-ghost" onClick={() => { audio.play('click'); setConfirm(false); }}>返回</button>
-              <button className="ubtn u-hold" onClick={() => { audio.play('click'); onSkip(); }}>確定跳過，開始正常航班</button>
+              <button className="ubtn u-ghost tut-cancel" onClick={() => { audio.play('click'); setBackFromConfirm(true); setConfirm(false); }}>返回</button>
+              <button className="ubtn u-hold tut-confirm-skip" onClick={() => { audio.play('click'); onSkip(); }}>確定跳過，開始正常航班</button>
             </div>
           </>)}
         </div>

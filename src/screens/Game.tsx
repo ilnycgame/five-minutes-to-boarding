@@ -12,6 +12,7 @@ import { audio } from '../audio';
 import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, classifyContacted, etaSeconds, finalCallSummary, missingPassengers, emptySceneAction, canStopBoarding, type CallState } from '../finalCall';
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk, talkableCount } from '../talk';
+import { useFocusTrap } from '../focusTrap';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
 type Modal =
@@ -940,19 +941,19 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {/* ===== 第一天上班：完成 ===== */}
       {T && tutDone && (
         <div className="overlay">
-          <div className="tut2 tut-done">
+          <TutDoneBox>
             <Img k={staffKey(senpai)} className="tut2-img" />
             <div className="tut2-body">
               <div className="sheet-tag">第一天上班・完成</div>
               <div className="ev2-title">恭喜！五位旅客都順利完成</div>
               <ul className="tut-learned">{TUTORIAL_LEARNED.map((t) => <li key={t}>{t}</li>)}</ul>
-              <p className="muted">教學不計分，也不會列入航班紀錄。接下來是正式值勤：東京 10 位旅客，會有倒數計時。</p>
+              <p className="muted tut-next">教學不計分，也不會列入航班紀錄。接下來是正式的東京值勤，會有倒數計時{save.challenge && rankOf(save.xp) >= 4 ? '；目前開啟主管挑戰模式，旅客與異常會增加' : ''}。</p>
               <div className="row gap">
                 <button className="ubtn u-ghost" onClick={() => { audio.play('click'); onTutorialDone?.('home'); }}>回到首頁</button>
-                <button className="ubtn u-start" onClick={() => { audio.play('click'); onTutorialDone?.('start'); }}>開始正式值勤：東京 10 位旅客</button>
+                <button className="ubtn u-start tut-go" data-autofocus onClick={() => { audio.play('click'); onTutorialDone?.('start'); }}>開始東京值勤</button>
               </div>
             </div>
-          </div>
+          </TutDoneBox>
         </div>
       )}
 
@@ -1001,4 +1002,11 @@ function PaxSprite({ p, pos, active, showLine, onTap, inspected }: { p: Pax; pos
       {p.line && showLine && (p.state === 'counter' || p.state === 'queue' || p.state === 'boarding' || (p.state === 'waiting' && (p.lineUntil || 0) > performance.now())) && <div className={`bubble2 ${p.state === 'boarding' ? 'thanks' : ''}`}>{p.line}</div>}
     </div>
   );
+}
+
+/** 教學完成視窗外框：焦點留在視窗內（Issue #11 審查修正） */
+function TutDoneBox({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box);
+  return <div className="tut2 tut-done" role="dialog" aria-modal="true" aria-label="第一天上班完成" ref={box}>{children}</div>;
 }
