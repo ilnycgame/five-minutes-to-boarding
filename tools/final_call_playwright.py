@@ -99,6 +99,10 @@ async def main():
 
         ctx, pg, errs = await start(b)
         await pg.evaluate(SETUP, {'respond': 1, 'travel': 12}); await pg.wait_for_timeout(400)
+        if await pg.locator('.talk-first').count():  # v6.2：隨機到需要先對話的旅客時，先完成對話才有掃描按鈕
+            await pg.click('.talk-first'); await pg.wait_for_timeout(150)
+            i = await pg.evaluate("__fmb.modal.opts.findIndex((o) => o.good === 'best')")
+            await pg.click(f'.ev2-opt >> nth={i}'); await pg.wait_for_timeout(150); await pg.click('.ubtn.u-board.wide'); await pg.wait_for_timeout(200)
         await pg.click('.u-scan'); await pg.wait_for_timeout(50)
         s = await pg.evaluate(STATE)
         check('掃描中：按鈕停用（請先完成目前的作業）', s['btnDisabled'] and '先完成' in s['why'], s['why'])
@@ -233,19 +237,22 @@ async def main():
         s = await pg.evaluate(STATE)
         check('之後跨過 60%：自動最後登機不會再觸發第二次', s['finalLogs'] == 1, s['finalLogs'])
         await pg.wait_for_function("() => __fmb.pax.some((p) => p.state === 'counter' && (p.id === 9001 || p.origIssue === 'late'))", timeout=15000)
-        # v6.2（Issue #9）：遲到旅客屬於「有話想說」的旅客，先對話（選最佳回應）再掃描
-        if await pg.locator('.talk-first').count():
-            await pg.click('.talk-first'); await pg.wait_for_timeout(150)
-            i = await pg.evaluate("__fmb.modal.opts.findIndex((o) => o.good === 'best')")
-            await pg.click(f'.ev2-opt >> nth={i}'); await pg.wait_for_timeout(150); await pg.click('.ubtn.u-board.wide'); await pg.wait_for_timeout(200)
-        if not await pg.evaluate("__fmb.scanning || __fmb.pax.find((x) => x.state === 'counter').scanned"): await pg.click('.act2 .u-scan')
-        await pg.wait_for_function("() => { const p = __fmb.pax.find((x) => x.state === 'counter'); return p && p.scanned && !__fmb.scanning; }", timeout=10000)
-        if await pg.evaluate("!!__fmb.modal"):
-            await pg.click('.ev2-opt >> nth=0'); await pg.wait_for_timeout(200)
-            if await pg.locator('.evcard2 .u-board').count(): await pg.click('.evcard2 .u-board')
-            await pg.wait_for_timeout(300)
-        if await pg.evaluate("__fmb.pax.some((p) => p.state === 'counter')"):
-            await pg.click('.act-grid .u-board'); await pg.wait_for_timeout(300)
+        # v6.2（Issue #9）：遲到旅客屬於「有話想說」的旅客，先對話（選最佳回應）再掃描。
+        # 依畫面實際狀態逐步處理（對話／事件視窗可能晚一點才出現），避免時間差造成點擊被擋住。
+        for _ in range(40):
+            if await pg.evaluate("!!window.__fmb_result"): break
+            m = await pg.evaluate("() => __fmb.modal ? { phase: __fmb.modal.phase || '', best: (__fmb.modal.opts || []).findIndex((o) => o.good === 'best') } : null")
+            if m:
+                if await pg.locator('.ev2-opt').count():
+                    await pg.click(f'.ev2-opt >> nth={max(0, m["best"])}')
+                elif await pg.locator('.ubtn.u-board.wide').count(): await pg.click('.ubtn.u-board.wide')
+                elif await pg.locator('.evcard2 .u-board').count(): await pg.click('.evcard2 .u-board')
+            elif await pg.evaluate("__fmb.scanning"): pass
+            elif await pg.locator('.talk-first').count(): await pg.click('.talk-first')
+            elif await pg.evaluate("(() => { const c = __fmb.pax.find((x) => x.state === 'counter'); return !!c && !c.scanned; })()") and await pg.locator('.act2 .u-scan').count():
+                await pg.click('.act2 .u-scan')
+            elif await pg.locator('.act-grid .u-board').count(): await pg.click('.act-grid .u-board')
+            await pg.wait_for_timeout(250)
         await pg.wait_for_function("() => !!window.__fmb_result", timeout=20000)
         r7 = await pg.evaluate("() => { const r = __fmb_result; return { early: r.early, noShow: r.noShow, boarded: r.boarded, boardable: r.boardable, notBoarded: r.waitingLeft, playerDenied: r.playerDenied, total: r.total, otherFlight: r.redirected, deniedDocs: r.validDenied }; }")
         check('遲到旅客最後到場並完成登機：未抵達 0、人數恆等式成立', r7['noShow'] == 0 and r7['boarded'] + r7['notBoarded'] + r7['playerDenied'] == r7['boardable'] and r7['boardable'] + r7['otherFlight'] + r7['deniedDocs'] == r7['total'], r7)
