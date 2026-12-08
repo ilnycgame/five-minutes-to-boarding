@@ -207,7 +207,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .home-bubble::after { content: ''; position: absolute; left: 60px; bottom: -14px; border: 10px solid transparent; border-top-color: #fff; }
 .home-badges { position: absolute; left: 52px; bottom: 26px; display: flex; gap: 10px; }
 .home-fly { position: absolute; width: 120px; top: 40px; left: 0; animation: homefly 18s linear infinite; opacity: .95; }
-@keyframes homefly { 0% { transform: translate(560px, 200px) rotate(-8deg); } 100% { transform: translate(1400px, -60px) rotate(-12deg); } }
+/* p_plane.png 機頭朝左：往右上飛要左右翻轉，機頭才朝前 */
+@keyframes homefly { 0% { transform: translate(560px, 200px) rotate(-8deg) scaleX(-1); } 100% { transform: translate(1400px, -60px) rotate(-12deg) scaleX(-1); } }
 /* ===== 一般頁面 ===== */
 .paper { background: radial-gradient(circle at 12% 0%, #FFFFFF, transparent 45%), linear-gradient(#FFF6F3, #FCEFEC); }
 .back2 { display: flex; align-items: center; gap: 4px; font-size: 20px; font-weight: 900; color: #45556C; background: #fff; border-radius: 999px; padding: 10px 22px 10px 12px; box-shadow: 0 0 0 2px #EADCD6, 0 4px 0 #E2D0C8; }
@@ -438,7 +439,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .staff3 { animation: none; }
 /* 場景動態（3.4） */
 .sky-plane { position: absolute; z-index: 1; height: 34px; top: 150px; left: 0; opacity: .9; animation: skyplane 38s linear infinite; pointer-events: none; }
-@keyframes skyplane { 0% { transform: translate(1320px, 30px) scaleX(-1); } 100% { transform: translate(-200px, -40px) scaleX(-1); } }
+/* p_plane.png 機頭朝左：往左上飛不翻轉，機頭微微朝上 */
+@keyframes skyplane { 0% { transform: translate(1320px, 30px) rotate(3deg); } 100% { transform: translate(-200px, -40px) rotate(3deg); } }
 .scan-tip { position: absolute; z-index: 45; left: 830px; top: 210px; background: linear-gradient(#F0FBE6, #C9EDB0); color: #2F7A3E; font-weight: 900; font-size: 20px; padding: 6px 16px; border-radius: 999px; box-shadow: 0 0 0 3px #fff, 0 6px 14px rgba(60,120,60,.25); animation: scantip 1.1s ease forwards; pointer-events: none; }
 @keyframes scantip { 0% { transform: translateY(10px) scale(.7); opacity: 0; } 20% { transform: translateY(0) scale(1.08); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
 .lastmin { position: absolute; inset: 0; z-index: 44; pointer-events: none; box-shadow: inset 0 0 80px 10px rgba(240,90,110,.45); animation: lastmin 1s ease-in-out infinite; }
