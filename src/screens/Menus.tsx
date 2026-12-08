@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../focusTrap';
+import { FG_STYLE } from '../art/skyMask';
 import type { Save, FlightResult, Destination } from '../types';
 import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
 import { ACHIEVEMENTS, RANK_REWARDS, makeComment } from '../progress';
@@ -65,9 +66,11 @@ export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
   return (
     <div className={`screen home2 scene-${save.scene}`}>
       <Img k="bg_gate" className="home-bg" />
+      {/* 窗外飛機：畫在背景與「室內前景」之間，只從窗戶的天空露出來 */}
+      <div className="home-sky"><Img k="p_plane" className="home-fly" /></div>
+      <Img k="bg_gate" className="home-bg bg-fg" style={FG_STYLE} />
       <div className="scene-grade" />
       <div className="home-veil" />
-      <Img k="p_plane" className="home-fly" />
       <Img k="logo" className="home-logo" />
       <div className="home-grid">
         {items.map((it) => (

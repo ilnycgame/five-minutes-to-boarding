@@ -13,6 +13,7 @@ import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, clas
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk, talkableCount } from '../talk';
 import { useFocusTrap } from '../focusTrap';
+import { FG_STYLE } from '../art/skyMask';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
 type Modal =
@@ -684,12 +685,14 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {/* ===== 場景層 ===== */}
       <div className="world">
         <Img k="bg_gate" className="bg-img" style={{ left: -OX, top: -OY, width: 751 * S }} />
+        {/* 窗外飛機：畫在背景與「室內前景」之間，只從窗戶的天空露出來 */}
+        <div className="sky-box" style={{ left: -OX, top: -OY, width: 751 * S, height: 256 * S }}><Img k="p_plane" className="sky-plane" /></div>
+        <Img k="bg_gate" className="bg-img bg-fg" style={{ left: -OX, top: -OY, width: 751 * S, ...FG_STYLE }} />
         {/* 告示牌登機門號碼：背景圖上畫的是 B16，換登機門後以同色牌面覆蓋並顯示實際登機門 */}
         {g.gate !== 'B16' && <div key={g.gate} className="gate-patch" style={{ left: 556 * S - OX, top: 33 * S - OY, width: 62 * S, height: 31 * S }}>{g.gate}</div>}
         <div className="scene-grade" />
         <div className="top-veil" />
         {/* 地勤（玩家角色，依狀態切換表情） */}
-        <Img k="p_plane" className="sky-plane" />
         <StaffImg key={act?.id || 0} g={save.staff} mood={mood} className="staff3" style={{ left: 1016, top: 150 }} />
         <Img k="fg_counter" className="counter2" style={{ left: 514 * S - OX, top: 124 * S - OY, width: 182 * S }} />
         <Img k="p_scanner" className={`scanner3 ${g.scanning ? 'on' : ''} ${g.scanOk === true ? 'ok' : g.scanOk === false ? 'bad' : ''}`} style={{ left: 870, top: 262 }} />
