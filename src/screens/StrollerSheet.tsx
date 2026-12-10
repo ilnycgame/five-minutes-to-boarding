@@ -33,6 +33,12 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
   const pct = Math.round((bagged ? 1 : st.wrap) * 100);
   const senpai: 'f' | 'm' = staff === 'm' ? 'f' : 'm';
   const isKey = (e: React.KeyboardEvent) => e.key === ' ' || e.key === 'Enter';
+  // 觸控按下時瀏覽器會把手指「鎖」在按下的按鈕上（implicit pointer capture），手指滑出去也不會觸發 pointerleave，
+  // 所以每次移動都自己檢查是否還在娃娃車按鈕範圍內；滑出就歸零（行李條保留），滑回來要重新按才會開始。
+  const outside = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
   const cartLabel = st.stage === 'tag' ? '娃娃車：按一下貼上行李條'
     : st.stage === 'wrap' ? `娃娃車：按住約 1 秒套上大袋（可按住空白鍵或 Enter），目前 ${pct}%`
     : '娃娃車已套好大袋';
@@ -60,7 +66,8 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
               aria-label={cartLabel} aria-disabled={bagged}
               onClick={() => { if (st.stage === 'tag') onTap(); }}
               onPointerDown={(e) => { if (st.stage === 'wrap' && e.button === 0) { e.preventDefault(); onHoldStart('pointer'); } }}
-              onPointerUp={onHoldEnd} onPointerLeave={onHoldEnd} onPointerCancel={onHoldEnd}
+              onPointerMove={(e) => { if (st.stage === 'wrap' && outside(e)) onHoldEnd(); }}
+              onPointerUp={onHoldEnd} onPointerLeave={onHoldEnd} onPointerCancel={onHoldEnd} onLostPointerCapture={onHoldEnd}
               onKeyDown={(e) => {
                 if (isKey(e) && st.stage === 'wrap') { e.preventDefault(); if (!e.repeat) onHoldStart('key'); }
                 else if (e.key === 'Escape') onHoldEnd();

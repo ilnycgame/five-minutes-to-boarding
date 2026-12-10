@@ -339,6 +339,42 @@ async def main():
         check('沒有程式錯誤（鍵盤）', not errs, errs)
         await ctx.close()
 
+        # ===== 6b. 觸控（手機橫向 844×390）：用真實觸控事件，不只測滑鼠移出 =====
+        # 觸控按下時瀏覽器會把手指鎖在按鈕上（implicit pointer capture），滑出去不會觸發 pointerleave（Milu 驗收時發現）
+        ctx, pg, errs = await ctx_with(b, DONE, {'width': 844, 'height': 390}, True)
+        await start(pg, '曼谷'); await process_until_stroller(pg, '曼谷'); await pg.wait_for_timeout(1300)
+        cdp = await ctx.new_cdp_session(pg)
+        T = lambda t, pts: cdp.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': pts})
+        await pg.tap('.st-cart'); await pg.wait_for_timeout(250)
+        check('觸控：點一下娃娃車貼上行李條', (await st(pg))['stage'] == 'wrap' and (await st(pg))['tagged'])
+        x, y = await cart_center(pg)
+        bb = await pg.locator('.st-cart').bounding_box()
+        await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(230)
+        w1 = (await st(pg))['wrap']
+        check('觸控：按住約 0.2 秒，進度約 20%', 0.1 <= w1 <= 0.4, w1)
+        await T('touchMove', [{'x': x, 'y': max(2, bb['y'] - 30)}]); await pg.wait_for_timeout(150)
+        s1 = await st(pg)
+        check('觸控：手指滑出娃娃車按鈕（沒有抬起）→ 進度立刻歸零、行李條保留', s1['stage'] == 'wrap' and s1['wrap'] == 0 and s1['tagged'], s1)
+        await pg.wait_for_timeout(1200)
+        check('觸控：滑出後繼續按著 1.2 秒，不會自己套到 100%', (await st(pg))['stage'] == 'wrap' and (await st(pg))['wrap'] == 0)
+        check('觸控：滑出時顯示「手放開了，進度歸零（行李條還在）」', '行李條還在' in await pg.inner_text('.st-hint'))
+        await T('touchMove', [{'x': x, 'y': y}]); await pg.wait_for_timeout(1300)
+        check('觸控：沒抬起就滑回娃娃車，不會重新開始（要重新按）', (await st(pg))['stage'] == 'wrap' and (await st(pg))['wrap'] == 0)
+        await T('touchEnd', []); await pg.wait_for_timeout(150)
+        await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(350); await T('touchEnd', []); await pg.wait_for_timeout(150)
+        check('觸控：短按約 0.35 秒不會完成，放開歸零', (await st(pg))['stage'] == 'wrap' and (await st(pg))['wrap'] == 0)
+        await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(400)
+        await T('touchMove', [{'x': x + 12, 'y': y + 8}]); await pg.wait_for_timeout(250)
+        w2 = (await st(pg))['wrap']
+        check('觸控：手指在娃娃車範圍內小幅移動，進度照常累積', w2 >= 0.5, w2)
+        await pg.wait_for_timeout(700); await T('touchEnd', []); await pg.wait_for_timeout(200)
+        check('觸控：重新按住約 1 秒完成套袋', (await st(pg))['stage'] == 'handover')
+        await pg.screenshot(path=OUT + 'mobile_touch_handover.png')
+        await pg.tap('.st-staff'); await wait(pg, "() => !__fmb.stroller", 4000)
+        check('觸控：點機邊同事完成交接', await ev(pg, "__fmb.strollerDone") == 1)
+        check('沒有程式錯誤（觸控）', not errs, errs)
+        await ctx.close()
+
         # 暫停中斷長按、暫停時焦點可以操作暫停選單
         ctx, pg, errs = await ctx_with(b, DONE)
         await start(pg, '曼谷'); await process_until_stroller(pg, '曼谷')
