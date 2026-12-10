@@ -22,7 +22,7 @@ const maskStyle = (g: string): React.CSSProperties => ({ maskImage: g, WebkitMas
 
 export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, onHoldStart, onHoldEnd, onHandover }: {
   st: StrollerState; pax: Pax; staff: 'f' | 'm'; paused: boolean; slipped: boolean; wobble: number;
-  onTap: () => void; onHoldStart: (src: 'pointer' | 'key') => void; onHoldEnd: () => void; onHandover: () => void;
+  onTap: () => void; onHoldStart: (src: 'pointer' | 'key') => void; onHoldEnd: (by?: 'pointer' | 'any') => void; onHandover: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   // 開啟時焦點在娃娃車；不在階段切換時自動移到同事（避免按住空白鍵套袋、放開時直接觸發交接）
@@ -71,14 +71,16 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
               aria-label={cartLabel} aria-disabled={bagged}
               onClick={() => { if (st.stage === 'tag') onTap(); }}
               onPointerDown={(e) => { if (st.stage === 'wrap' && e.button === 0) { e.preventDefault(); onHoldStart('pointer'); } }}
-              onPointerMove={(e) => { if (st.stage === 'wrap' && outside(e)) onHoldEnd(); }}
-              onPointerUp={onHoldEnd} onPointerLeave={onHoldEnd} onPointerCancel={onHoldEnd} onLostPointerCapture={onHoldEnd}
+              // 滑鼠／觸控事件只結束由滑鼠／觸控開始的長按（鍵盤按住時滑鼠飄走不會中斷）
+              onPointerMove={(e) => { if (st.stage === 'wrap' && outside(e)) onHoldEnd('pointer'); }}
+              onPointerUp={() => onHoldEnd('pointer')} onPointerLeave={() => onHoldEnd('pointer')}
+              onPointerCancel={() => onHoldEnd('pointer')} onLostPointerCapture={() => onHoldEnd('pointer')}
               onKeyDown={(e) => {
                 if (isKey(e) && st.stage === 'wrap') { e.preventDefault(); if (!e.repeat) onHoldStart('key'); }
-                else if (e.key === 'Escape') onHoldEnd();
+                else if (e.key === 'Escape') onHoldEnd('any');
               }}
-              onKeyUp={(e) => { if (isKey(e) && st.stage === 'wrap') { e.preventDefault(); onHoldEnd(); } }}
-              onBlur={onHoldEnd}
+              onKeyUp={(e) => { if (isKey(e) && st.stage === 'wrap') { e.preventDefault(); onHoldEnd('any'); } }}
+              onBlur={() => onHoldEnd('any')}
               onContextMenu={(e) => e.preventDefault()}>
               <span key={wobble} className={`st-cartbox ${wobble ? 'st-wobble' : ''} ${st.stage === 'leaving' ? 'st-go' : ''}`}>
                 {!bagged && <Img k="stroller_empty" className="st-car" style={st.wrap > 0 ? maskStyle(`linear-gradient(to bottom, transparent ${cut - SOFT}%, #000 ${cut + SOFT}%)`) : undefined} />}

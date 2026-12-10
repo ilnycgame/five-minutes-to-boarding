@@ -14,7 +14,7 @@ import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } fr
 import { talkRequired, needsTalk, talkableCount } from '../talk';
 import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
-import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
+import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
@@ -239,7 +239,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   };
 
   // ===== V6.4 機邊托運娃娃車（Issue #13）=====
-  // 規則在 stroller.ts：貼行李條 → 長按約 1 秒套大袋（放開歸零、行李條保留）→ 點機邊同事交接＝完成登機。
+  // 規則在 stroller.ts：貼行李條 → 長按約 3 秒套大袋（放開歸零、行李條保留）→ 點機邊同事交接＝完成登機。
   const holdRef = useRef<{ start: number; raf: number; src: 'pointer' | 'key' } | null>(null);
   const [slipped, setSlipped] = useState(false);   // 手滑放開（顯示「行李條還在，再按住一次」）
   const [wobble, setWobble] = useState(0);         // 套到一半微微晃一下
@@ -257,7 +257,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const st = g.stroller; if (!st || st.stage !== 'tag' || g.ended || pausedRef.current) return;
     g.stroller = tapStroller(st); audio.play('pop'); redraw();
   };
-  /** 2. 開始長按：以真實時間計算（不受測試加速影響），約 1 秒套好 */
+  /** 2. 開始長按：以真實時間計算（不受測試加速影響），約 3 秒套好（WRAP_HOLD_MS） */
   const startHold = (src: 'pointer' | 'key') => {
     const st = g.stroller; if (!st || st.stage !== 'wrap' || g.ended || pausedRef.current || holdRef.current) return;
     setSlipped(false); audio.play('click');
@@ -272,9 +272,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     };
     holdRef.current = { start: performance.now(), raf: requestAnimationFrame(tick), src };
   };
-  /** 放開／離開範圍／觸控取消／切走頁面／暫停：進度歸零，行李條保留 */
-  function endHold() {
+  /** 放開／離開範圍／觸控取消／切走頁面／暫停：進度歸零，行李條保留。
+   * by='pointer'（滑鼠／觸控事件）只結束由滑鼠／觸控開始的長按；鍵盤按住時滑鼠飄出娃娃車不會中斷（holdEndsBy） */
+  function endHold(by: 'pointer' | 'any' = 'any') {
     const h = holdRef.current;
+    if (h && !holdEndsBy(h.src, by)) return;
     if (h) { cancelAnimationFrame(h.raf); holdRef.current = null; }
     const st = g?.stroller;
     if (st && st.stage === 'wrap' && st.wrap > 0) { g.stroller = releaseWrap(st); setSlipped(true); audio.play('err'); redraw(); }
@@ -874,7 +876,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {g.stroller && !closing && (() => {
         const sp = g.pax.find((x) => x.id === g.stroller!.paxId);
         return sp ? <StrollerSheet st={g.stroller} pax={sp} staff={save.staff} paused={paused} slipped={slipped} wobble={wobble}
-          onTap={strTap} onHoldStart={startHold} onHoldEnd={endHold} onHandover={strHandover} /> : null;
+          onTap={strTap} onHoldStart={startHold} onHoldEnd={(by) => endHold(by)}onHandover={strHandover} /> : null;
       })()}
       {toast && <div key={toast.id} className="st-toast" role="status"><b>{toast.title}</b><span>{toast.sub}</span></div>}
 

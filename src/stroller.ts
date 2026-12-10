@@ -87,6 +87,12 @@ export function releaseWrap(st: StrollerState): StrollerState {
   return { ...st, wrap: 0 };
 }
 
+/** 長按是怎麼開始的：滑鼠／觸控（pointer）或鍵盤空白鍵／Enter（key） */
+export type HoldSrc = 'pointer' | 'key';
+/** 中斷來源：滑鼠／觸控事件（放開、移出、取消、失去 capture）只會結束「由滑鼠／觸控開始」的長按；
+ * 'any'（放開按鍵、Escape、失焦、暫停、切走頁面）一律結束。用鍵盤按住時滑鼠飄出娃娃車，不會中斷套袋。 */
+export const holdEndsBy = (held: HoldSrc, by: 'pointer' | 'any') => by === 'any' || by === held;
+
 /** 3. 交給機邊同事：只有套好袋才可以；同一位旅客只會成功一次 */
 export const canHandover = (st: StrollerState | null | undefined) => !!st && st.stage === 'handover' && !st.awarded;
 export function handover(st: StrollerState): StrollerState {

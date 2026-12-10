@@ -3,7 +3,7 @@
 import {
   STROLLER_ROUTES, STROLLER_BONUS, STROLLER_ACH, WRAP_HOLD_MS, isStrollerRoute, strollerTeachPending, strollerSlot,
   canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, canHandover, handover, strollerSteps, strollerHint,
-  strollerCoach, handoverToast, saveAfterStroller, strollerCoins, wrapPhase,
+  strollerCoach, handoverToast, saveAfterStroller, strollerCoins, wrapPhase, holdEndsBy,
 } from '../src/stroller';
 import { generateFlight } from '../src/engine';
 import { DESTS } from '../src/data';
@@ -78,6 +78,11 @@ ok('套好袋後放開：不會歸零', releaseWrap(w100) === w100);
 const h1 = handover(w100);
 ok('交接：進入推走動畫、只發一次獎勵', h1.stage === 'leaving' && h1.awarded && !canHandover(h1));
 ok('連點交接：第二次沒有任何變化（不會重複登機或發獎）', handover(h1) === h1);
+
+// 中斷來源：鍵盤按住時滑鼠飄出娃娃車不能中斷；滑鼠／觸控按住時移出仍要中斷
+ok('鍵盤開始的長按：滑鼠離開（pointerleave 等）不會結束', !holdEndsBy('key', 'pointer'));
+ok('滑鼠／觸控開始的長按：pointerleave 仍會結束', holdEndsBy('pointer', 'pointer'));
+ok('放開按鍵、Escape、失焦、暫停（any）：兩種長按都會結束', holdEndsBy('key', 'any') && holdEndsBy('pointer', 'any'));
 
 ok('長按時間：3 秒（2026-12-10 實機試玩後由 1 秒調整）', WRAP_HOLD_MS === 3000);
 ok('三階段：0%「套上車頂」、50%「拉到底」、90%「束緊袋口」', wrapPhase(0) === '套上車頂' && wrapPhase(0.5) === '拉到底' && wrapPhase(0.9) === '束緊袋口' && wrapPhase(1) === '束緊袋口');
