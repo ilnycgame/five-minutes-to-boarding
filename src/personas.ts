@@ -94,7 +94,7 @@ export const PERSONAS: Record<string, Persona> = {
   },
   // V6.4（Issue #13）：帶娃娃車的親子旅客。只由 engine.ts 依航線插入（weight 0、沒有異常），不會出現在一般抽選
   stroller_family: {
-    sprite: 'stroller_family', scale: 1.14, kind: 'family', label: '親子旅客・娃娃車', weight: 0, priority: true,
+    sprite: 'stroller_family', scale: 1.06, kind: 'family', label: '親子・娃娃車', weight: 0, priority: true,
     names: N.zhF,
     issues: [],
     stories: ['寶寶第一次出國，娃娃車是我們的移動小城堡。', '推著娃娃車逛完免稅店，寶寶總算睡著了。', '要帶寶寶回去給外公外婆看，娃娃車是外公送的。'],

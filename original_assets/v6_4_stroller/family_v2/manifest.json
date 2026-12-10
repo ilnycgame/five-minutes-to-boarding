@@ -1,0 +1,13 @@
+{
+  "target": "src/assets/v6/stroller/stroller_family.png",
+  "format": "PNG RGBA",
+  "width": 265,
+  "height": 560,
+  "visibleBoundsLTRB_exclusive": [
+    8,
+    8,
+    257,
+    552
+  ],
+  "sha256": "ccbfeda28b272a23dd5f848fee385c85754ab916b1663baab4087fa048348d70"
+}

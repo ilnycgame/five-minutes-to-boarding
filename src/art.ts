@@ -61,7 +61,8 @@ import v5_staff_male_welcome from './assets/v5/staff_male_welcome.png';
 import v6_pax_businesswoman_angry from './assets/v6/pax_businesswoman_angry.png';
 import v6_pax_businesswoman_worried from './assets/v6/pax_businesswoman_worried.png';
 import v6_staff_male_computer from './assets/v6/staff_male_computer.png';
-// v6/stroller/：V6.4 娃娃車機邊托運素材包（Issue #13）。車／袋子／行李條保留原畫布與錨點；親子旅客與機邊同事裁掉透明留白並縮到 560px 高
+// v6/stroller/：V6.4 娃娃車機邊托運素材包（Issue #13）。車／袋子／行李條保留原畫布與錨點；機邊同事裁掉透明留白並縮到 560px 高；
+// 抱寶寶的親子旅客為 PR #14 重畫版（family_v2，沿用 V5 親子旅客的 Q 版比例，265×560 原樣放入）
 import stroller_empty from './assets/v6/stroller/stroller_empty.png';
 import stroller_bagged from './assets/v6/stroller/stroller_bagged.png';
 import stroller_bag_tag from './assets/v6/stroller/stroller_bag_tag.png';
