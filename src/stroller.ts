@@ -21,8 +21,16 @@ export const STROLLER_BONUS = { coins: 10, score: 15 } as const;
 /** 第一次成功交接解鎖的成就 */
 export const STROLLER_ACH = { id: 'stroller', title: '小車也登機', desc: '第一次在登機門完成娃娃車機邊托運' } as const;
 
-/** 長按套袋需要的時間（毫秒）：約 1 秒；放開就歸零 */
-export const WRAP_HOLD_MS = 1000;
+/** 長按套袋需要的時間（毫秒）：3 秒；放開就歸零。
+ * 2026-12-10 Iris 實機試玩覺得 1 秒太快（像點一下），Slack 討論後定 3 秒（5 秒容易變成乾等，手滑還要重來）。 */
+export const WRAP_HOLD_MS = 3000;
+/** 套袋三個階段（依進度顯示，讓玩家看得到袋子一步步套上去） */
+export const WRAP_PHASES = [
+  { until: 1 / 3, label: '套上車頂' },
+  { until: 2 / 3, label: '拉到底' },
+  { until: 1, label: '束緊袋口' },
+] as const;
+export const wrapPhase = (wrap: number) => WRAP_PHASES.find((p) => wrap < p.until)?.label ?? WRAP_PHASES[WRAP_PHASES.length - 1].label;
 /** 交接動畫（同事把車推走）的時間；狀態在點下的當下就已完成，動畫結束才關掉畫面 */
 export const HANDOVER_ANIM_MS = 950;
 
@@ -97,7 +105,7 @@ export function strollerSteps(st: StrollerState): { label: string; done: boolean
 export function strollerHint(st: StrollerState): string {
   switch (st.stage) {
     case 'tag': return '點一下娃娃車，貼上行李條';
-    case 'wrap': return st.wrap > 0 ? '繼續按住，袋子快套好了……' : '按住娃娃車，直到進度條跑滿';
+    case 'wrap': return st.wrap > 0 ? `${wrapPhase(st.wrap)}中……繼續按住` : '按住娃娃車約 3 秒，直到進度條跑滿';
     case 'handover': return '套袋完成，點右側的機邊同事交接';
     case 'leaving': return '機邊同事把娃娃車推走了';
   }
@@ -108,7 +116,7 @@ export function strollerCoach(st: StrollerState, slipped = false): string {
   if (slipped) return '手放開了，袋子掉下來，沒關係！行李條還在，再按住娃娃車一次就好。';
   switch (st.stage) {
     case 'tag': return '帶娃娃車的旅客要在登機門把車收下來托運。先點一下娃娃車，掛上行李條。倒數先幫你暫停。';
-    case 'wrap': return '接著套大袋：按住娃娃車不要放，大約 1 秒，進度條跑滿就套好了。';
+    case 'wrap': return '接著套大袋：按住娃娃車不要放，大約 3 秒，袋子會套上車頂、拉到底、束緊袋口，進度條跑滿就套好了。';
     case 'handover': return '套好了！點右邊的機邊同事，請他把車送到機邊。交接完旅客就算登機，不用再按確認登機。';
     case 'leaving': return '完成！之後再遇到娃娃車就要自己來，倒數會照常進行喔。';
   }

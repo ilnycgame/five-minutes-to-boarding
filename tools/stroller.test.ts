@@ -3,7 +3,7 @@
 import {
   STROLLER_ROUTES, STROLLER_BONUS, STROLLER_ACH, WRAP_HOLD_MS, isStrollerRoute, strollerTeachPending, strollerSlot,
   canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, canHandover, handover, strollerSteps, strollerHint,
-  strollerCoach, handoverToast, saveAfterStroller, strollerCoins,
+  strollerCoach, handoverToast, saveAfterStroller, strollerCoins, wrapPhase,
 } from '../src/stroller';
 import { generateFlight } from '../src/engine';
 import { DESTS } from '../src/data';
@@ -69,8 +69,8 @@ ok('套袋中：不能交接', !canHandover(st));
 const w0 = holdWrap(st, 0), w50 = holdWrap(st, WRAP_HOLD_MS / 2), w99 = holdWrap(st, WRAP_HOLD_MS - 1), w100 = holdWrap(st, WRAP_HOLD_MS);
 ok('按住 0%：進度 0', w0.wrap === 0 && w0.stage === 'wrap');
 ok('按住 50%：進度 0.5、仍在套袋', Math.abs(w50.wrap - 0.5) < 1e-9 && w50.stage === 'wrap');
-ok('短按（未滿 1 秒）：不會完成（防誤觸）', w99.stage === 'wrap' && w99.wrap < 1);
-ok('按住 100%（約 1 秒）：套袋完成、可以交接', w100.stage === 'handover' && w100.wrap === 1 && canHandover(w100));
+ok('短按（未滿 3 秒）：不會完成（防誤觸）', w99.stage === 'wrap' && w99.wrap < 1);
+ok('按住 100%（約 3 秒）：套袋完成、可以交接', w100.stage === 'handover' && w100.wrap === 1 && canHandover(w100));
 const slip = releaseWrap(w50);
 ok('手滑放開：進度歸零、行李條保留、仍在套袋步驟', slip.wrap === 0 && slip.tagged && slip.stage === 'wrap');
 ok('重新按住可以繼續完成', holdWrap(slip, WRAP_HOLD_MS * 1.2).stage === 'handover');
@@ -78,6 +78,11 @@ ok('套好袋後放開：不會歸零', releaseWrap(w100) === w100);
 const h1 = handover(w100);
 ok('交接：進入推走動畫、只發一次獎勵', h1.stage === 'leaving' && h1.awarded && !canHandover(h1));
 ok('連點交接：第二次沒有任何變化（不會重複登機或發獎）', handover(h1) === h1);
+
+ok('長按時間：3 秒（2026-12-10 實機試玩後由 1 秒調整）', WRAP_HOLD_MS === 3000);
+ok('三階段：0%「套上車頂」、50%「拉到底」、90%「束緊袋口」', wrapPhase(0) === '套上車頂' && wrapPhase(0.5) === '拉到底' && wrapPhase(0.9) === '束緊袋口' && wrapPhase(1) === '束緊袋口');
+ok('套袋中的說明會顯示目前階段', strollerHint(w50).includes('拉到底') && strollerHint(holdWrap(st, WRAP_HOLD_MS * 0.1)).includes('套上車頂') && strollerHint(openStroller(1, false)).length > 0);
+ok('前輩提示寫 3 秒與三個階段', strollerCoach({ ...st, stage: 'wrap' }).includes('3 秒') && strollerCoach({ ...st, stage: 'wrap' }).includes('束緊袋口'));
 
 // ---- 文字 ----
 ok('步驟列：三步依序', JSON.stringify(strollerSteps(openStroller(1, false)).map((s) => s.cur)) === '[true,false,false]' && strollerSteps(w100).map((s) => s.done).join() === 'true,true,false' && strollerSteps(h1).every((s) => s.done));

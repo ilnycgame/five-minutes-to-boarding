@@ -11,6 +11,7 @@ os.makedirs(OUT, exist_ok=True)
 URL = 'file://' + os.path.abspath(SRC) + '?speed=3'
 CHROME = '/usr/bin/google-chrome'
 PASS = FAIL = 0
+HOLD = 3000  # 套袋長按時間（src/stroller.ts WRAP_HOLD_MS；2026-12-10 由 1 秒改為 3 秒）
 
 def check(name, cond, info=''):
     global PASS, FAIL
@@ -81,7 +82,7 @@ async def hold(pg, ms):
 
 async def handover_flow(pg):
     await pg.click('.st-cart'); await pg.wait_for_timeout(200)
-    await hold(pg, 1250)
+    await hold(pg, HOLD + 250)
     await pg.click('.st-staff'); await wait(pg, "() => !__fmb.stroller", 6000)
 
 async def in_view(pg, sel):
@@ -141,10 +142,14 @@ async def main():
         # 0 / 50 / 100
         x, y = await cart_center(pg); await pg.mouse.move(x, y); await pg.mouse.down(); await pg.wait_for_timeout(60)
         v0 = int(await pg.get_attribute('.st-prog', 'aria-valuenow'))
-        await pg.wait_for_timeout(450)
+        ph0 = await ev(pg, "[...document.querySelectorAll('.st-phases span')].map((e) => e.className)")
+        await pg.wait_for_timeout(HOLD // 2 - 60)
         v50 = int(await pg.get_attribute('.st-prog', 'aria-valuenow')); w50 = (await st(pg))['wrap']
+        ph50 = await ev(pg, "[...document.querySelectorAll('.st-phases span')].map((e) => e.className)")
         check('按住 0%：剛按下時進度接近 0', v0 <= 15, v0)
-        check('按住約 0.5 秒：進度約 50%（袋子套到一半）', 35 <= v50 <= 70 and 0.35 <= w50 <= 0.7, {'aria': v50, 'wrap': w50})
+        check('按住約 1.5 秒：進度約 50%（袋子套到一半）', 35 <= v50 <= 70 and 0.35 <= w50 <= 0.7, {'aria': v50, 'wrap': w50})
+        check('三階段標示：剛按下是「套上車頂」，一半時「套上車頂」完成、目前「拉到底」', ph0 == ['cur', '', ''] and ph50 == ['done', 'cur', ''], {'0': ph0, '50': ph50})
+        check('套到一半：說明文字顯示目前階段', '拉到底中' in await pg.inner_text('.st-hint'))
         check('套到一半：袋子與車身同時顯示（由上往下揭露）', await pg.locator('.st-bag').count() == 1 and await pg.locator('.st-car').count() == 1)
         await pg.screenshot(path=OUT + 'desktop_teach_3_wrap50.png')
         # 手滑：移出按鈕範圍
@@ -165,9 +170,10 @@ async def main():
         check('切走視窗（blur）：進度歸零', (await st(pg))['wrap'] == 0)
         await pg.mouse.up(); await pg.wait_for_timeout(80)
         # 持續按壓完成
-        await hold(pg, 1250)
+        await hold(pg, HOLD + 250)
         s = await st(pg)
-        check('持續按住約 1 秒：套袋完成（100%），可以交接', s['stage'] == 'handover' and s['wrap'] == 1 and int(await pg.get_attribute('.st-prog', 'aria-valuenow')) == 100, s)
+        check('持續按住約 3 秒：套袋完成（100%），可以交接', s['stage'] == 'handover' and s['wrap'] == 1 and int(await pg.get_attribute('.st-prog', 'aria-valuenow')) == 100, s)
+        check('套袋完成：三階段標示收起，改顯示已套袋', await pg.locator('.st-phases').count() == 0 and await pg.locator('.st-done-chip').count() == 1)
         check('套袋完成：只顯示袋子、行李條移到袋口', await pg.locator('.st-car').count() == 0 and await pg.locator('.st-bag').count() == 1 and await pg.locator('.st-tag').count() == 1)
         check('套袋完成：機邊同事出現「接收娃娃車」提示並可點', await pg.locator('.st-staff-say').count() == 1 and not await ev(pg, "document.querySelector('.st-staff').disabled"))
         check('仍未登機（要交接才算）', await ev(pg, "__fmb.pax.filter((p) => p.boarded).length") == boarded0)
@@ -217,7 +223,7 @@ async def main():
         await pg.screenshot(path=OUT + 'desktop_normal_1_tag.png')
         t1 = await ev(pg, "__fmb.t"); await pg.wait_for_timeout(1500)
         check('再次遇到：托運期間倒數照常進行', await ev(pg, "__fmb.t") > t1 + 1)
-        await pg.click('.st-cart'); await pg.wait_for_timeout(200); await hold(pg, 1250)
+        await pg.click('.st-cart'); await pg.wait_for_timeout(200); await hold(pg, HOLD + 250)
         await pg.screenshot(path=OUT + 'desktop_normal_2_handover.png')
         await pg.click('.st-staff'); await pg.wait_for_timeout(150)
         toast = await pg.inner_text('.st-toast')
@@ -240,7 +246,7 @@ async def main():
         # Final Call 時間門檻：先不發布
         await ev(pg, "__fmb.t = Math.max(__fmb.t, 0.6 * __fmb.baseTotal + 0.05)"); await pg.wait_for_timeout(500)
         check('托運畫面開著：最後登機廣播先不發布', await ev(pg, "!__fmb.finalCalled"))
-        await pg.click('.st-cart'); await pg.wait_for_timeout(200); await hold(pg, 1250); await pg.click('.st-staff')
+        await pg.click('.st-cart'); await pg.wait_for_timeout(200); await hold(pg, HOLD + 250); await pg.click('.st-staff')
         await wait(pg, "() => !__fmb.stroller", 4000); await pg.wait_for_timeout(500)
         check('托運完成後：航班事件接著出現', await ev(pg, "__fmb.globals[0].fired === true && !!__fmb.modal && __fmb.modal.kind === 'global'"))
         while await handle_modal(pg): pass
@@ -329,9 +335,9 @@ async def main():
         await pg.keyboard.down(' '); await pg.wait_for_timeout(400); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(120)
         check('鍵盤：按住時按 Esc 取消，進度歸零、行李條保留', (await st(pg))['wrap'] == 0 and (await st(pg))['tagged'])
         await pg.keyboard.up(' '); await pg.wait_for_timeout(80)
-        await pg.keyboard.down(' '); await pg.wait_for_timeout(1250); await pg.keyboard.up(' '); await pg.wait_for_timeout(200)
+        await pg.keyboard.down(' '); await pg.wait_for_timeout(HOLD + 250); await pg.keyboard.up(' '); await pg.wait_for_timeout(200)
         s = await st(pg)
-        check('鍵盤：按住空白鍵約 1 秒完成套袋，放開時不會誤觸交接', s['stage'] == 'handover' and await ev(pg, "__fmb.strollerDone") == 0, s)
+        check('鍵盤：按住空白鍵約 3 秒完成套袋，放開時不會誤觸交接', s['stage'] == 'handover' and await ev(pg, "__fmb.strollerDone") == 0, s)
         await pg.keyboard.press('Tab'); f = await ev(pg, FOC)
         check('鍵盤：Tab 移到機邊同事', f['inSheet'] and 'st-staff' in f['cls'], f)
         await pg.keyboard.press('Enter'); await wait(pg, "() => !__fmb.stroller", 4000)
@@ -349,26 +355,26 @@ async def main():
         check('觸控：點一下娃娃車貼上行李條', (await st(pg))['stage'] == 'wrap' and (await st(pg))['tagged'])
         x, y = await cart_center(pg)
         bb = await pg.locator('.st-cart').bounding_box()
-        await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(230)
+        await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(HOLD * 23 // 100)
         w1 = (await st(pg))['wrap']
-        check('觸控：按住約 0.2 秒，進度約 20%', 0.1 <= w1 <= 0.4, w1)
+        check('觸控：按住約 0.7 秒，進度約 20%', 0.1 <= w1 <= 0.4, w1)
         await T('touchMove', [{'x': x, 'y': max(2, bb['y'] - 30)}]); await pg.wait_for_timeout(150)
         s1 = await st(pg)
         check('觸控：手指滑出娃娃車按鈕（沒有抬起）→ 進度立刻歸零、行李條保留', s1['stage'] == 'wrap' and s1['wrap'] == 0 and s1['tagged'], s1)
-        await pg.wait_for_timeout(1200)
-        check('觸控：滑出後繼續按著 1.2 秒，不會自己套到 100%', (await st(pg))['stage'] == 'wrap' and (await st(pg))['wrap'] == 0)
+        await pg.wait_for_timeout(HOLD + 200)
+        check('觸控：滑出後繼續按著 3.2 秒，不會自己套到 100%', (await st(pg))['stage'] == 'wrap' and (await st(pg))['wrap'] == 0)
         check('觸控：滑出時顯示「手放開了，進度歸零（行李條還在）」', '行李條還在' in await pg.inner_text('.st-hint'))
-        await T('touchMove', [{'x': x, 'y': y}]); await pg.wait_for_timeout(1300)
+        await T('touchMove', [{'x': x, 'y': y}]); await pg.wait_for_timeout(HOLD + 200)
         check('觸控：沒抬起就滑回娃娃車，不會重新開始（要重新按）', (await st(pg))['stage'] == 'wrap' and (await st(pg))['wrap'] == 0)
         await T('touchEnd', []); await pg.wait_for_timeout(150)
         await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(350); await T('touchEnd', []); await pg.wait_for_timeout(150)
         check('觸控：短按約 0.35 秒不會完成，放開歸零', (await st(pg))['stage'] == 'wrap' and (await st(pg))['wrap'] == 0)
-        await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(400)
-        await T('touchMove', [{'x': x + 12, 'y': y + 8}]); await pg.wait_for_timeout(250)
+        await T('touchStart', [{'x': x, 'y': y}]); await pg.wait_for_timeout(HOLD * 4 // 10)
+        await T('touchMove', [{'x': x + 12, 'y': y + 8}]); await pg.wait_for_timeout(HOLD * 15 // 100)
         w2 = (await st(pg))['wrap']
         check('觸控：手指在娃娃車範圍內小幅移動，進度照常累積', w2 >= 0.5, w2)
-        await pg.wait_for_timeout(700); await T('touchEnd', []); await pg.wait_for_timeout(200)
-        check('觸控：重新按住約 1 秒完成套袋', (await st(pg))['stage'] == 'handover')
+        await pg.wait_for_timeout(HOLD // 2 + 200); await T('touchEnd', []); await pg.wait_for_timeout(200)
+        check('觸控：重新按住約 3 秒完成套袋', (await st(pg))['stage'] == 'handover')
         await pg.screenshot(path=OUT + 'mobile_touch_handover.png')
         await pg.tap('.st-staff'); await wait(pg, "() => !__fmb.stroller", 4000)
         check('觸控：點機邊同事完成交接', await ev(pg, "__fmb.strollerDone") == 1)
@@ -411,10 +417,10 @@ async def main():
             await layout('貼標', ['.st-cart'])
             await pg.screenshot(path=OUT + f'{"mobile" if mob else "desktop"}_{tag}_1_tag.png')
             await pg.click('.st-cart'); await pg.wait_for_timeout(250)
-            x, y = await cart_center(pg); await pg.mouse.move(x, y); await pg.mouse.down(); await pg.wait_for_timeout(520)
+            x, y = await cart_center(pg); await pg.mouse.move(x, y); await pg.mouse.down(); await pg.wait_for_timeout(HOLD // 2)
             await pg.screenshot(path=OUT + f'{"mobile" if mob else "desktop"}_{tag}_2_wrap50.png')
             await pg.mouse.up(); await pg.wait_for_timeout(150)
-            await hold(pg, 1250)
+            await hold(pg, HOLD + 250)
             await layout('交接', ['.st-staff', '.st-give'])
             over = await ev(pg, "(() => { const g = document.querySelector('.st-give').getBoundingClientRect(); const c = document.querySelector('.st-coach'); if (!c) return false; const r = c.getBoundingClientRect(); return !(g.bottom <= r.top || g.top >= r.bottom || g.right <= r.left || g.left >= r.right); })()")
             check(f'{tag}：交接按鈕不被前輩提示遮住', not over)
@@ -437,7 +443,7 @@ async def main():
         anim = await ev(pg, "getComputedStyle(document.querySelector('.st-cartbox')).animationName")
         await pg.mouse.up()
         check('降低動態效果：套袋晃動與提示脈動都關閉', anim == 'none', anim)
-        await hold(pg, 1250); await pg.click('.st-staff'); await wait(pg, "() => !__fmb.stroller", 4000)
+        await hold(pg, HOLD + 250); await pg.click('.st-staff'); await wait(pg, "() => !__fmb.stroller", 4000)
         check('降低動態效果：流程照樣可以完成', await ev(pg, "__fmb.strollerDone") == 1)
         check('沒有程式錯誤（降低動態效果）', not errs, errs)
         await ctx.close()
