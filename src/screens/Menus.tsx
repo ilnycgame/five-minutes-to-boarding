@@ -420,7 +420,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
           </section>
           {/* 下：遊戲幣、經驗值、成就 */}
           <section className="r4-reward">
-            <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{doneMissions.length > 0 ? `（含任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}）` : ''}</small></div>
+            <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{[doneMissions.length > 0 ? `任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}` : '', r.strollerCoins ? `機邊托運 +${r.strollerCoins}` : ''].filter(Boolean).map((x, i, a) => (i === 0 ? '（含' : '') + x + (i === a.length - 1 ? '）' : '、')).join('')}</small></div>
             <div className="rw-xp"><b>EXP +{r.xp}</b>{rankUp && <span className="rankup2">升職！{rankUp}</span>}</div>
             <div className="rw-ach">
               {achDefs.length ? achDefs.map((a) => <span key={a.id} className="ach-chip"><Img k="p_star" style={{ height: 22 }} />{a.title}</span>) : <span className="muted small">這班沒有新成就，下一班再挑戰看看！</span>}

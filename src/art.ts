@@ -61,5 +61,11 @@ import v5_staff_male_welcome from './assets/v5/staff_male_welcome.png';
 import v6_pax_businesswoman_angry from './assets/v6/pax_businesswoman_angry.png';
 import v6_pax_businesswoman_worried from './assets/v6/pax_businesswoman_worried.png';
 import v6_staff_male_computer from './assets/v6/staff_male_computer.png';
-export const ART = { bg_gate, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_gateChange, ev_late, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome, v6_pax_businesswoman_angry, v6_pax_businesswoman_worried, v6_staff_male_computer };
+// v6/stroller/：V6.4 娃娃車機邊托運素材包（Issue #13）。車／袋子／行李條保留原畫布與錨點；親子旅客與機邊同事裁掉透明留白並縮到 560px 高
+import stroller_empty from './assets/v6/stroller/stroller_empty.png';
+import stroller_bagged from './assets/v6/stroller/stroller_bagged.png';
+import stroller_bag_tag from './assets/v6/stroller/stroller_bag_tag.png';
+import stroller_ramp_staff from './assets/v6/stroller/stroller_ramp_staff.png';
+import stroller_family from './assets/v6/stroller/stroller_family.png';
+export const ART = { bg_gate, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_gateChange, ev_late, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome, v6_pax_businesswoman_angry, v6_pax_businesswoman_worried, v6_staff_male_computer, stroller_empty, stroller_bagged, stroller_bag_tag, stroller_ramp_staff, stroller_family };
 export type ArtKey = keyof typeof ART;

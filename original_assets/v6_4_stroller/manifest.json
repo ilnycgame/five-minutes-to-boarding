@@ -1,0 +1,125 @@
+{
+  "issue": "https://github.com/ilnycgame/five-minutes-to-boarding/issues/13",
+  "format": "PNG RGBA",
+  "coordinateOrigin": "top-left",
+  "anchors": "建議起點。基準線 y=530 為地面參考線，最大不透明像素列 y=529。掛點以實際 UI 微調。",
+  "assets": [
+    {
+      "file": "sprites/stroller_empty.png",
+      "purpose": "空娃娃車",
+      "width": 512,
+      "height": 548,
+      "visibleBoundsLTRB_exclusive": [
+        75,
+        56,
+        436,
+        530
+      ],
+      "anchors": {
+        "wheelBaselineY": 530,
+        "tagAnchorXY": [
+          122,
+          113
+        ]
+      },
+      "bytes": 180894,
+      "sha256": "b923930f773b2f07e09407aae406da113b744af226b5caaa6eb6e637803ceeb5",
+      "source": "source/stroller_empty.png",
+      "sourceSize": [
+        1217,
+        1293
+      ]
+    },
+    {
+      "file": "sprites/stroller_bag_tag.png",
+      "purpose": "行李條疊圖",
+      "width": 224,
+      "height": 224,
+      "visibleBoundsLTRB_exclusive": [
+        16,
+        16,
+        208,
+        207
+      ],
+      "anchors": {
+        "attachPointXY": [
+          36,
+          42
+        ]
+      },
+      "bytes": 36166,
+      "sha256": "d2a0ee5c694e6d967e275d1a7c8c48c278954e466a22c883128337d2baaffd54",
+      "source": "source/stroller_bag_tag.png",
+      "sourceSize": [
+        1536,
+        1024
+      ]
+    },
+    {
+      "file": "sprites/stroller_bagged.png",
+      "purpose": "已套袋的車",
+      "width": 512,
+      "height": 548,
+      "visibleBoundsLTRB_exclusive": [
+        75,
+        50,
+        437,
+        530
+      ],
+      "anchors": {
+        "bagBaselineY": 530,
+        "tagAnchorXY": [
+          142,
+          112
+        ]
+      },
+      "bytes": 161220,
+      "sha256": "394f97762107fca34cd676e538010ac185be2b5c28c0cc083cfc40a52326756b",
+      "source": "source/stroller_bagged.png",
+      "sourceSize": [
+        1217,
+        1292
+      ]
+    },
+    {
+      "file": "sprites/stroller_ramp_staff.png",
+      "purpose": "機邊同事",
+      "width": 464,
+      "height": 804,
+      "visibleBoundsLTRB_exclusive": [
+        22,
+        31,
+        442,
+        773
+      ],
+      "anchors": {},
+      "bytes": 263932,
+      "sha256": "bc7ec75ef87f8c071330f30fb5a9fad6b06f5d31ec3b808a6a174d5d7f708995",
+      "source": "source/stroller_ramp_staff.png",
+      "sourceSize": [
+        1182,
+        1330
+      ]
+    },
+    {
+      "file": "sprites/stroller_family.png",
+      "purpose": "等候的親子旅客",
+      "width": 524,
+      "height": 804,
+      "visibleBoundsLTRB_exclusive": [
+        152,
+        22,
+        372,
+        782
+      ],
+      "anchors": {},
+      "bytes": 217165,
+      "sha256": "5a3ee9f5fdb0a32ba5b40f5c4b60e317becd7638a81f8296404dd6d146407f24",
+      "source": "source/stroller_family.png",
+      "sourceSize": [
+        1024,
+        1536
+      ]
+    }
+  ]
+}

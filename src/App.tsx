@@ -13,6 +13,7 @@ import { isNewPlayer, saveAfterTutorial, TUTORIAL_DEST_ID } from './tutorial';
 import { DESTS } from './data';
 import { Img } from './art/Sprites';
 import { ART } from './art';
+import { saveAfterStroller } from './stroller';
 
 type Screen = 'home' | 'select' | 'staff' | 'records' | 'settings' | 'game' | 'result' | 'tutorial';
 
@@ -90,7 +91,8 @@ export default function App() {
     const have = new Set(save.achievements || []);
     const newAch = ACHIEVEMENTS.filter((a) => !have.has(a.id) && a.check(r, ns)).map((a) => a.id);
     ns = { ...ns, achievements: [...have, ...newAch] };
-    r = { ...r, newAch };
+    // 航班中途已寫入存檔的成就（第一次交接娃娃車）也在結算畫面列為本班新成就；不會重複加入存檔
+    r = { ...r, newAch: Array.from(new Set([...(r.midAch || []), ...newAch])) };
     setSave(ns);
     setRankUp(after > before ? RANKS[after].name : null);
     try { if (location.search.includes('speed=')) (window as any).__fmb_result = r; } catch { /* */ }
@@ -111,7 +113,7 @@ export default function App() {
       onEnd={() => { /* 教學不會走一般結算 */ }} onQuit={() => setScreen('home')} onTutorialDone={tutorialDone} onTutorialComplete={tutorialComplete}
       onToggleSfx={() => setSave({ ...save, settings: { ...save.settings, sfx: !save.settings.sfx } })} />; break;
     case 'game': body = dest && <Game key={gameKey} dest={dest} save={save}
-      onEnd={onEnd} onQuit={() => { setSave({ ...save, tutorialSeen: true }); setScreen('home'); }}
+      onEnd={onEnd} onStrollerHandover={() => setSave(saveAfterStroller(save))} onQuit={() => { setSave({ ...save, tutorialSeen: true }); setScreen('home'); }}
       onToggleSfx={() => setSave({ ...save, settings: { ...save.settings, sfx: !save.settings.sfx } })} />; break;
     case 'result': body = result && <Result r={result} save={save} rankUp={rankUp} onAgain={() => setScreen('select')} onHome={() => setScreen('home')} onUpgrade={() => setScreen('staff')} />; break;
   }
