@@ -1223,6 +1223,19 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .fc-clue.thin .fc-clue-txt { font-size: max(15px, var(--fbody)); }
 .fc-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: #E8E4EF; color: #4A3A78; font: inherit; font-size: 18px; font-weight: 900; cursor: pointer; }
 .fc-bar button:focus-visible, .fc-cluebtn:focus-visible, .fc-x:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
+/* 手機按鈕：兩行（上面動作、下面次數／時間），不縮字，文字留在按鈕內 */
+.fc-card.calm .fc-foot > button { flex-direction: column; gap: 0; line-height: 1.15; white-space: normal; text-align: center; overflow: hidden; padding: 2px 6px; }
+.fc-card.calm .fc-foot > button small { display: block; font-size: var(--fmin, 12.5px); }
+.fc-card.calm .fc-foot > .fc-cluebtn { flex-direction: row; gap: 4px; }
+/* 下一步：櫃檯有人時，這張卡是次要操作；櫃檯空了，建議的那顆按鈕變主色 */
+.fc-card.calm.secondary { border-color: #E6E2EE; background: rgba(253,251,255,.94); }
+.fc-card.calm.secondary .fc-call, .fc-card.calm.secondary .fc-cluebtn, .fc-card.calm.secondary .fc-send:not(:disabled) { background: #fff; color: #6F6385; box-shadow: 0 0 0 1.5px #DCD2F0; }
+.fc-card.calm.secondary .fc-chip { background: #B9B2C6; }
+.fc-card.calm .suggest { box-shadow: 0 0 0 3px #5B4385, 0 3px 0 #3E2C63 !important; }
+.fc-card.calm .fc-cluebtn.suggest { background: #5B4385; color: #fff; }
+.fc-bar.s-suggest .fc-status { color: #5B4385; }
+.next-tag { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); z-index: 2; padding: 2px 12px; border-radius: 999px; background: #5B4385; color: #fff; font-size: var(--fmin, 13px); font-weight: 900; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(60,40,80,.25); }
+.act2 { position: relative; }
 /* 托運畫面：機邊同事去找人了 */
 .st-staff.away .st-staff-img { filter: grayscale(.8) opacity(.35); }
 .st-staff.away .st-give { background: #EEF4FF; color: #3F5A8A; }

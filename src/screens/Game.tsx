@@ -989,17 +989,25 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           const ds = dispatchState();
           const k = g.crew.kind;
           const note = fcNote.current && fcNote.current.until > performance.now() ? fcNote.current.text : null;
+          // 下一步建議：櫃檯有人時先處理眼前旅客（這張卡降成次要）；櫃檯空了才建議派人或再廣播（不鎖操作、不改規則）
+          const busyCounter = !!cp;
+          const remainSec = (g.total - g.t) / RPG;
+          const suggest: 'send' | 'call' | null = busyCounter || k === 'search' || g.clue?.result === 'found' ? null
+            : pending && ds.ok && remainSec >= NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC + FC.ARRIVE_CUTOFF ? 'send'
+            : can.ok ? 'call' : null;
           const status = k === 'search' ? `同事找人中 ${crewEta(g.crew, g.t, RPG)}秒`
             : g.clue?.result === 'found' && tg ? (tg.boarded ? `${tg.name} 已登機` : `已找到 ${tg.name}，請掃證`)
             : g.clue?.result === 'notFound' && tg ? `沒找到 ${tg.name}`
             : note ? note
+            : suggest === 'send' ? '可派同事協尋'
+            : suggest === 'call' ? '可再次廣播'
             : k === 'stroller' ? `同事交接娃娃車 ${crewEta(g.crew, g.t, RPG)}秒`
             : pending ? '有協尋線索'
             : `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
           const showThin = pending && clueOpen;
           return (
-            <div className={`fc-card calm ${fcOpen ? 'open' : ''}`} aria-label="最後登機">
-              <div className={`fc-bar s-${k !== 'idle' ? 'busy' : g.clue?.result ?? (pending ? 'clue' : 'none')}`}>
+            <div className={`fc-card calm ${fcOpen ? 'open' : ''} ${busyCounter ? 'secondary' : ''}`} aria-label="最後登機">
+              <div className={`fc-bar s-${suggest ? 'suggest' : k !== 'idle' ? 'busy' : g.clue?.result ?? (pending ? 'clue' : 'none')}`}>
                 <b className="fc-chip">最後登機</b>
                 <span className="fc-status" role="status">{status}</span>
                 <button className="fc-more" aria-expanded={fcOpen} onClick={() => { audio.play('click'); setFcOpen((o) => !o); setClueOpen(false); }}>{fcOpen ? '收合' : '詳情'}</button>
@@ -1020,9 +1028,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               )}
               {!fcOpen && (
                 <div className="fc-foot">
-                  {pending && !showThin && <button className="fc-cluebtn" onClick={() => { audio.play('click'); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" />協尋線索</button>}
-                  {showThin && <button className="fc-send" disabled={!ds.ok} onClick={dispatch}>{ds.ok ? `派人找・約 ${NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒` : '目前無法派遣'}</button>}
-                  <button className="fc-call" disabled={!can.ok} onClick={reannounce}>再次廣播<small>剩 {left} 次</small></button>
+                  {pending && !showThin && <button className={`fc-cluebtn ${suggest === 'send' ? 'suggest' : ''}`} onClick={() => { audio.play('click'); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" /><span>協尋線索</span></button>}
+                  {showThin && <button className={`fc-send ${suggest === 'send' ? 'suggest' : ''}`} disabled={!ds.ok} onClick={dispatch}>{ds.ok ? <><span>派人找</span><small>約 {NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒</small></> : <><span>目前無法派遣</span><small>同事{CREW_STATUS[k]}</small></>}</button>}
+                  <button className={`fc-call ${suggest === 'call' ? 'suggest' : ''}`} disabled={!can.ok} onClick={reannounce}><span>再次廣播</span><small>剩 {left} 次</small></button>
                 </div>
               )}
             </div>
@@ -1153,6 +1161,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             {g.scanning && <div className="scan-prog"><div style={{ width: `${Math.min(100, g.scanning.prog * 100)}%` }} /></div>}
           </div>
           <div className="act2">
+            {calm && cp && vp === cp && <div className="next-tag" role="note">先處理眼前旅客</div>}
             {vp !== cp ? (<>
               <div className="peek-note">{vp.state === 'waiting' ? '這位旅客正在候機區等待，回到櫃檯後再處理。' : `這位旅客還在排隊（第 ${q.indexOf(vp)} 位），輪到他時才能處理。`}</div>
               <button className="ubtn u-blue" onClick={() => setInspectId(null)}><Glyph name="back" />回到櫃檯旅客</button>
@@ -1177,7 +1186,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               ? <button className="ubtn u-start tut-open tut-target" onClick={tutOpenGroup}>廣播：第 {tutCur!.group} 組開始登機<small>候機區的旅客會回到櫃檯</small></button>
               : <span>{tx === 'waitReturn' ? '第 2 組開始登機了，旅客正走回櫃檯……' : T.done ? '五位旅客都處理完畢！' : '下一位旅客正在走過來……'}</span>
             ) : <>
-            <span>{g.pax.some((p) => p.state === 'waiting' && p.returnAt !== undefined) ? '等待候機區旅客回到櫃檯…' : g.late.length ? (g.finalCalled ? (g.late.some((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG) ? `已聯繫的旅客正在趕往登機門，約 ${Math.min(...g.late.filter((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG).map((l) => etaSeconds(l, g.t, RPG)))} 秒後抵達…` : canReannounce(callState()).ok ? '還有旅客尚未抵達登機門，可以再次廣播。' : '還有旅客尚未抵達登機門。') : '似乎還有旅客正在趕來…') : '所有旅客都處理完畢！'}</span>
+            <span>{g.pax.some((p) => p.state === 'waiting' && p.returnAt !== undefined) ? '等待候機區旅客回到櫃檯…' : g.late.length ? (g.finalCalled ? (
+              // V6.5 手機（紐約）：和最後登機狀態列的建議一致
+              calm && g.crew.kind === 'search' ? `同事正在找人，約 ${crewEta(g.crew, g.t, RPG)} 秒後回報…`
+              : calm && g.clue && !g.clue.used && clueLate() && !clueLate()!.contacted && dispatchState().ok && (g.total - g.t) / RPG >= NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC + FC.ARRIVE_CUTOFF ? '還有旅客尚未抵達登機門，可以派同事協尋。'
+              : g.late.some((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG) ? `已聯繫的旅客正在趕往登機門，約 ${Math.min(...g.late.filter((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG).map((l) => etaSeconds(l, g.t, RPG)))} 秒後抵達…` : canReannounce(callState()).ok ? '還有旅客尚未抵達登機門，可以再次廣播。' : '還有旅客尚未抵達登機門。') : '似乎還有旅客正在趕來…') : '所有旅客都處理完畢！'}</span>
             {canStopBoarding(callState(), sceneEmpty()) && (
               <button className="ubtn u-stop" onClick={stopBoarding}>停止登機<small>尚未抵達的旅客將列為未登機</small></button>
             )}

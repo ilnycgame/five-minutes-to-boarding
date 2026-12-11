@@ -75,6 +75,8 @@ async def to_close(pg):
 async def in_view(pg, sel):
     return await ev(pg, """(s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { ok: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, w: Math.round(r.width), h: Math.round(r.height) }; }""", sel)
 
+# 按鈕裡每一段文字都要留在按鈕框內（iPhone 實機曾出現「再次廣播 剩 2 次」溢出）；回傳溢出的按鈕文字
+TEXT_FIT = """(sel) => { const bad = []; document.querySelectorAll(sel).forEach((b) => { if (!b.offsetParent) return; const r = b.getBoundingClientRect(); const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) { if (q.left < r.left - 1 || q.right > r.right + 1 || q.top < r.top - 1 || q.bottom > r.bottom + 1) { bad.push(b.textContent.trim()); return; } } } if (b.scrollWidth > b.clientWidth + 1) bad.push(b.textContent.trim() + '(scroll)'); }); return bad; }"""
 MIN_FONT = """(sel) => { let m = 99; document.querySelectorAll(sel + ' *').forEach((e) => { if (e.children.length === 0 && e.textContent.trim() && getComputedStyle(e).display !== 'none' && e.offsetParent) m = Math.min(m, parseFloat(getComputedStyle(e).fontSize)); }); return m; }"""
 LATE = "(() => { const id = __fmb.clue.paxId; const s = __fmb.pax.find((p) => p.id === id); const l = __fmb.late.find((p) => p.id === id); return { id, inScene: !!s, state: s ? s.state : (l ? l.state : null), boarded: s ? !!s.boarded : false, name: (s || l).name }; })()"
 
@@ -274,18 +276,37 @@ async def main():
                             v = await in_view(pg, sel)
                             check(f'{tag}：{sel} 完整在畫面內' + ('、觸控 ≥ 44px' if sel in ('.fc-call', '.fc-send') else ''), v and v['ok'] and (sel not in ('.fc-call', '.fc-send') or v['h'] >= 44), v)
                         check(f'{tag}：薄卡顯示預計耗時', '約 45 秒' in await pg.inner_text('.fc-send'))
+                        fit = await ev(pg, TEXT_FIT, '.fc-card button')
+                        check(f'{tag}：薄卡按鈕的文字都在按鈕內', not fit, fit)
                         await pg.screenshot(path=OUT + f'{pre}_calm_thin.png')
                     ov = await ev(pg, "(() => { const c = document.querySelector('.fc-card').getBoundingClientRect(); const e = document.querySelector('.act2, .act-grid'); if (!e) return true; const s = e.getBoundingClientRect(); return c.right <= s.left + 1 || c.bottom <= s.top + 1; })()")
                     check(f'{tag} {staff}：卡片不蓋住櫃檯按鈕', ov)
+                    fit = await ev(pg, TEXT_FIT, '.fc-card button')
+                    check(f'{tag} {staff}：最後登機卡按鈕的文字都在按鈕內', not fit, fit)
+                    check(f'{tag} {staff}：櫃檯有人：主按鈕上方「先處理眼前旅客」、左上卡片降成次要', await pg.locator('.next-tag').count() == 1 and '先處理眼前旅客' in await pg.inner_text('.next-tag') and await pg.locator('.fc-card.secondary').count() == 1)
+                    ok_scan0 = await ev(pg, "(() => { const b = document.querySelector('.act2 .u-scan, .act2 .talk-first, .act-grid .u-board'); if (!b) return 'none'; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(e) || (e && e.classList.contains('next-tag')); })()")
+                    check(f'{tag} {staff}：櫃檯主按鈕沒被遮住、可以按', ok_scan0 is True, ok_scan0)
+                    if staff == 'stroller':
+                        await ev(pg, "__fmb.pax.forEach((p) => { if (!p.boarded && p.state !== 'done') { p.state = 'done'; p.boarded = true; p.status = 'boarded'; } })"); await pg.wait_for_timeout(400)
+                        bar = await pg.inner_text('.fc-bar')
+                        check(f'{tag}：櫃檯空了、同事忙：建議「可再次廣播」，再次廣播變主色', '可再次廣播' in bar and await pg.locator('.fc-call.suggest').count() == 1 and await pg.locator('.next-tag').count() == 0 and await pg.locator('.fc-card.secondary').count() == 0, bar)
+                        await pg.screenshot(path=OUT + f'{pre}_calm_suggest_call.png')
                     fs = await ev(pg, MIN_FONT, '.fc-card')
                     check(f'{tag} {staff}：最後登機卡文字 ≥ 12px', fs >= 11.9, fs)
                     if staff == 'idle':
                         t0 = await ev(pg, "__fmb.t"); await pg.wait_for_timeout(600)
                         check(f'{tag}：薄卡開著時倒數繼續', await ev(pg, "__fmb.t") > t0)
+                        await pg.click('.fc-x'); await pg.wait_for_timeout(150)
+                        await ev(pg, "__fmb.pax.forEach((p) => { if (!p.boarded && p.state !== 'done') { p.state = 'done'; p.boarded = true; p.status = 'boarded'; } })"); await pg.wait_for_timeout(400)
+                        bar = await pg.inner_text('.fc-bar')
+                        check(f'{tag}：櫃檯空了、同事有空、時間夠：建議「可派同事協尋」，協尋鈕變主色', '可派同事協尋' in bar and await pg.locator('.fc-cluebtn.suggest').count() == 1 and await pg.locator('.next-tag').count() == 0, bar)
+                        await pg.screenshot(path=OUT + f'{pre}_calm_suggest_send.png')
+                        check(f'{tag}：櫃檯下方的提示和狀態列一致（可以派同事協尋）', '可以派同事協尋' in await ev(pg, "document.body.innerText"))
+                        await pg.click('.fc-cluebtn'); await pg.wait_for_timeout(200)
                         await pg.click('.fc-send'); await pg.wait_for_timeout(300)
                         check(f'{tag}：選完自動收回，狀態列顯示「同事找人中」', await pg.locator('.fc-clue').count() == 0 and '同事找人中' in await pg.inner_text('.fc-bar'))
                         ok_scan = await ev(pg, "(() => { const b = document.querySelector('.act2 .u-scan, .act2 .talk-first, .act-grid .u-board'); if (!b) return 'none'; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(e); })()")
-                        check(f'{tag}：櫃檯按鈕沒被遮住、可以按', ok_scan is True, ok_scan)
+                        check(f'{tag}：櫃檯按鈕沒被遮住、可以按', ok_scan in (True, 'none'), ok_scan)
                 else:
                     for sel in ['.fc-call', '.fc-send', '.fc-clue']:
                         v = await in_view(pg, sel)
@@ -294,6 +315,11 @@ async def main():
                     check(f'{tag} {staff}：線索文字 ≥ 12px', fs >= 11.9, fs)
                     await pg.screenshot(path=OUT + f'{pre}_clue_{staff}.png')
                 if staff == 'idle':
+                    if mob:  # 上面把場內旅客都處理掉了；關門名單用新的一班（同一個固定情境）
+                        check(f'沒有程式錯誤（{tag} {staff} 協尋）', not errs, errs)
+                        await ctx.close()
+                        ctx, pg, errs = await fixture(b, f'staff={staff}&bags=2', {'width': w, 'height': h}, mob)
+                        await pg.click('.fc-cluebtn'); await pg.click('.fc-send'); await pg.wait_for_timeout(200)
                     await to_close(pg)
                     check(f'{tag}：關門後收掉對話與協尋卡，只留未到名單', await pg.locator('.dlg').count() == 0 and await pg.locator('.fc-card').count() == 0 and await pg.locator('.gc-sheet').count() == 1)
                     await pg.click('.gc-row >> nth=0 >> .gc-who'); await pg.wait_for_timeout(200)
