@@ -14,6 +14,8 @@ import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } fr
 import { talkRequired, needsTalk, talkableCount } from '../talk';
 import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
+import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
+import { StrollerSheet } from './StrollerSheet';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
 type Modal =
@@ -39,6 +41,8 @@ interface G {
   talkGood: number; talkTotal: number; recap: FlightResult['recap']; missions: string[]; rank: number; challenge: boolean;
   // V6.3「第一天上班」教學：目前第幾位（0 起算）、已開放到第幾組、下一位出現的時間、是否完成
   tut?: { idx: number; open: number; spawnAt: number | null; done: boolean };
+  // V6.4 機邊托運娃娃車（Issue #13）：目前開著的托運畫面、這班是否要首次教學、完成交接數、本班是否解鎖成就
+  stroller: StrollerState | null; strollerTeach: boolean; strollerDone: number; strollerAch: boolean;
 }
 
 const SPEED = (() => { try { return Number(new URLSearchParams(location.search).get('speed')) || 1; } catch { return 1; } })();
@@ -50,13 +54,15 @@ const SPRITE_H = SPRITE_W * 170 / 130;
 const FLOOR_Y = 386 - SPRITE_H;
 
 
-export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, onToggleSfx, onTutorialDone, onTutorialComplete }: {
+export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, onToggleSfx, onTutorialDone, onTutorialComplete, onStrollerHandover }: {
   dest: Destination; save: Save; tutorialMode?: boolean;
   onEnd: (r: FlightResult) => void; onQuit: () => void; onToggleSfx: () => void;
   /** 教學完成（只在 tutorialMode）：start＝接著開始正式東京航班、home＝回首頁 */
   onTutorialDone?: (next: 'start' | 'home') => void;
   /** 教學：第 5 位旅客完成的當下呼叫一次（記錄「已完成教學」，即使之後直接關閉頁面也算完成） */
   onTutorialComplete?: () => void;
+  /** 娃娃車交接成功的當下呼叫：記錄首次教學完成與成就「小車也登機」（只寫這兩項，遊戲幣在結算才加） */
+  onStrollerHandover?: () => void;
 }) {
   const up = save.upgrades;
   const hintsOn = save.settings.hints;
@@ -75,6 +81,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 使用最新的 onEnd（避免遊戲中切換音效等設定後，結算時寫回舊的存檔內容）
   const onEndRef = useRef(onEnd); onEndRef.current = onEnd;
   const onTutCompleteRef = useRef(onTutorialComplete); onTutCompleteRef.current = onTutorialComplete;
+  const onStrollerRef = useRef(onStrollerHandover); onStrollerRef.current = onStrollerHandover;
   const mounted = useRef(true);
   const lastAct = useRef(0);
   const endTimer = useRef<number>();
@@ -91,6 +98,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       served: new Set(), manualCalls: 0, lastManualAt: null,
       talkGood: 0, talkTotal: 0, recap: [], missions: [], rank: 0, challenge: false,
       tut: { idx: 0, open: 1, spawnAt: null, done: false },
+      stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
     };
   }
   if (!gRef.current) {
@@ -113,6 +121,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       eventsGood: 0, eventsTotal: 0, globalSat: 0, globals, gate: 'B16', log: [], ended: false, warned: false,
       served: new Set(), manualCalls: 0, lastManualAt: null,
       talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
+      stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
     };
   }
   const g = gRef.current;
@@ -153,7 +162,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // ===== Final Call Phase 1：再次廣播 =====
   const callState = (): CallState => ({
     t: g.t, total: g.total, rpg: RPG, finalCalled: !!g.finalCalled, ended: g.ended,
-    busy: pausedRef.current || !!g.modal || !!g.scanning,
+    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller,
     manualCalls: g.manualCalls, lastManualAt: g.lastManualAt, late: g.late,
   });
   const reannounce = () => {
@@ -203,7 +212,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const promote = () => {
     if (counterPax()) return;
     const q = queue();
-    if (q[0]) { q[0].state = 'counter'; q[0].line = q[0].line && q[0].wasResolved ? q[0].line : q[0].issue ? ISSUE_LINE[q[0].issue].replace('{dest}', q[0].dest) : q[0].need ? (q[0].need === 'language' ? 'Excuse me, could you help me?' : '不好意思，可以協助我嗎？') : pick(['您好～', '麻煩了！', '這是我的登機證。', '輪到我了嗎？']); g.scanOk = null; }
+    if (q[0]) { q[0].state = 'counter'; q[0].line = q[0].line && q[0].wasResolved ? q[0].line : q[0].stroller && !q[0].strollerDone ? '我們有一台娃娃車要在登機門托運。' : q[0].issue ? ISSUE_LINE[q[0].issue].replace('{dest}', q[0].dest) : q[0].need ? (q[0].need === 'language' ? 'Excuse me, could you help me?' : '不好意思，可以協助我嗎？') : pick(['您好～', '麻煩了！', '這是我的登機證。', '輪到我了嗎？']); g.scanOk = null; }
   };
   const finishPax = (p: Pax) => { g.served.add(p.id); };
   // 完成登機：boarded（一般）或 referred（由協助人員陪同登機）
@@ -229,10 +238,81 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     p.issue = null; p.status = 'resolved'; p.wasResolved = true; p.scanned = true; g.scanOk = true;
   };
 
+  // ===== V6.4 機邊托運娃娃車（Issue #13）=====
+  // 規則在 stroller.ts：貼行李條 → 長按約 3 秒套大袋（放開歸零、行李條保留）→ 點機邊同事交接＝完成登機。
+  const holdRef = useRef<{ start: number; raf: number; src: 'pointer' | 'key' } | null>(null);
+  const [slipped, setSlipped] = useState(false);   // 手滑放開（顯示「行李條還在，再按住一次」）
+  const [wobble, setWobble] = useState(0);         // 套到一半微微晃一下
+  const [toast, setToast] = useState<{ id: number; title: string; sub: string } | null>(null);
+  const toastTimer = useRef<number>();
+  useEffect(() => () => { window.clearTimeout(toastTimer.current); if (holdRef.current) cancelAnimationFrame(holdRef.current.raf); }, []);
+  const startStroller = (p: Pax) => {
+    if (g.stroller || g.ended || !canOpenStroller(p)) return;
+    g.stroller = openStroller(p.id, g.strollerTeach); setSlipped(false);
+    p.line = undefined; // 旅客退到左側等候，對話泡泡改由托運畫面說明
+    g.log.push(`${p.name}：開始機邊托運娃娃車${g.strollerTeach ? '（首次教學，倒數暫停）' : ''}`);
+  };
+  /** 1. 點娃娃車：貼行李條 */
+  const strTap = () => {
+    const st = g.stroller; if (!st || st.stage !== 'tag' || g.ended || pausedRef.current) return;
+    g.stroller = tapStroller(st); audio.play('pop'); redraw();
+  };
+  /** 2. 開始長按：以真實時間計算（不受測試加速影響），約 3 秒套好（WRAP_HOLD_MS） */
+  const startHold = (src: 'pointer' | 'key') => {
+    const st = g.stroller; if (!st || st.stage !== 'wrap' || g.ended || pausedRef.current || holdRef.current) return;
+    setSlipped(false); audio.play('click');
+    const tick = () => {
+      const h = holdRef.current; const s2 = g.stroller;
+      if (!h || !s2 || s2.stage !== 'wrap' || g.ended) { holdRef.current = null; return; }
+      const before = s2.wrap;
+      g.stroller = holdWrap(s2, performance.now() - h.start);
+      if (before < 0.5 && g.stroller.wrap >= 0.5) setWobble(Date.now());
+      if (g.stroller.stage === 'handover') { holdRef.current = null; audio.play('ok'); redraw(); return; }
+      redraw(); h.raf = requestAnimationFrame(tick);
+    };
+    holdRef.current = { start: performance.now(), raf: requestAnimationFrame(tick), src };
+  };
+  /** 放開／離開範圍／觸控取消／切走頁面／暫停：進度歸零，行李條保留。
+   * by='pointer'（滑鼠／觸控事件）只結束由滑鼠／觸控開始的長按；鍵盤按住時滑鼠飄出娃娃車不會中斷（holdEndsBy） */
+  function endHold(by: 'pointer' | 'any' = 'any') {
+    const h = holdRef.current;
+    if (h && !holdEndsBy(h.src, by)) return;
+    if (h) { cancelAnimationFrame(h.raf); holdRef.current = null; }
+    const st = g?.stroller;
+    if (st && st.stage === 'wrap' && st.wrap > 0) { g.stroller = releaseWrap(st); setSlipped(true); audio.play('err'); redraw(); }
+  }
+  /** 3. 交給機邊同事：同一個動作完成登機、加分、成就與提示；連點只會成功一次 */
+  const strHandover = () => {
+    const st = g.stroller; if (!st || !canHandover(st) || g.ended || pausedRef.current) return;
+    const p = g.pax.find((x) => x.id === st.paxId); if (!p || p.boarded) return;
+    g.stroller = handover(st);
+    p.strollerDone = true;
+    g.decisions++; g.correct++; audio.play('ok');
+    addScore(100 + Math.round(p.patience / 100 * 30));   // 與一般「確認登機」相同的得分
+    g.score += STROLLER_BONUS.score; window.setTimeout(() => popup(`+${STROLLER_BONUS.score} 機邊托運`, true), 260);
+    p.sat += 14; g.strollerDone++;
+    boardPax(p, true); p.line = '謝謝！'; p.note = '娃娃車已交機邊托運・完成登機';
+    g.log.push(`${p.name}：娃娃車交給機邊同事，完成登機`);
+    const first = !g.strollerAch && !(save.achievements || []).includes(STROLLER_ACH.id);
+    if (first) g.strollerAch = true;
+    g.strollerTeach = false;
+    onStrollerRef.current?.();
+    window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), ...handoverToast(g.strollerDone, first) });
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+    // 推走動畫結束才關掉托運畫面、叫下一位（狀態在點下的當下就已完成）
+    window.setTimeout(() => { if (g.stroller && g.stroller.paxId === p.id) { g.stroller = null; if (!g.ended) promote(); redraw(); } }, HANDOVER_ANIM_MS);
+    redraw();
+  };
+  // 暫停（含切走頁面）時：長按中斷、進度歸零
+  useEffect(() => { if (paused) endHold(); }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const b = () => endHold(); window.addEventListener('blur', b); return () => window.removeEventListener('blur', b); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ===== 結束 =====
   const endFlight = useCallback((earlyReq: boolean) => {
     if (g.ended) return;
     g.ended = true; g.scanning = null; g.modal = null;
+    g.stroller = null; endHold(); // 停止登機時托運畫面一起關閉；尚未交接的娃娃車旅客列為未登機
     const appeared = g.pax;
     // Final Call Phase 1：停止登機時仍未抵達登機門的本班旅客（只在 g.late，不會與 g.pax 重複）
     // 列入本班應登機人數與「未完成登機」，避免不處理 Final Call 反而得分較高；另外單列人數
@@ -269,13 +349,15 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       return { title: st.title, text: good ? st.goodEnd : st.badEnd, good };
     });
     const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
-      validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge };
+      validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge,
+      strollers: g.strollerDone, strollerCoins: strollerCoins(g.strollerDone), midAch: g.strollerAch ? [STROLLER_ACH.id] : [] };
     const { stars } = computeStars(base0);
     const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
     const missions = g.missions.map((id) => { const m = MISSIONS.find((x) => x.id === id)!; return { id, title: m.title, reward: m.reward, done: m.check(forCheck) }; });
     const base = { ...base0, missions };
     const coinMul = 1 + (save.owned.includes('l_poster') ? 0.05 : 0) + (save.owned.includes('l_sofa') ? 0.08 : 0);
-    const coins = Math.round(((dest.reward * (0.45 + 0.3 * stars) + boarded * 3) * coinMul + missions.filter((m) => m.done).reduce((a, m) => a + m.reward, 0)) * (g.challenge ? 1.5 : 1));
+    // 娃娃車機邊托運的額外遊戲幣：每台固定 +10，不乘家具加成與挑戰倍率（數值集中在 stroller.ts，待確認）
+    const coins = Math.round(((dest.reward * (0.45 + 0.3 * stars) + boarded * 3) * coinMul + missions.filter((m) => m.done).reduce((a, m) => a + m.reward, 0)) * (g.challenge ? 1.5 : 1)) + strollerCoins(g.strollerDone);
     const xp = Math.max(0, Math.round(g.score / 12 + stars * 25));
     audio.stopAmbient();
     setClosing(true);
@@ -292,13 +374,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     let raf = 0; let last = performance.now(); let acc = 0;
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now;
-      if (!g.ended && !pausedRef.current && !g.modal) step(dt);
+      if (!g.ended && !pausedRef.current && !g.modal && !g.stroller?.teach) step(dt); // 娃娃車首次教學：倒數暫停
       acc += dt;
       if (acc > 0.05) { acc = 0; redraw(); }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    const vis = () => { if (document.hidden) setPaused(true); };
+    const vis = () => { if (document.hidden) { endHold(); setPaused(true); } };
     document.addEventListener('visibilitychange', vis);
     return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); audio.stopAmbient(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -357,7 +439,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.late = g.late.filter((l) => l.state === 'waiting');
     // 航班事件
     for (const ge of g.globals) {
-      if (!ge.fired && g.t >= ge.at) {
+      if (!ge.fired && g.t >= ge.at && !g.stroller) { // 托運畫面開著時先不觸發航班事件，關閉後再觸發
         ge.fired = true; audio.play('pa');
         if (ge.id === 'captain') g.total = Math.max(g.t + 20 * RPG, g.total - 30 * RPG); // 已確認的時間調整，與玩家選項無關
         g.modal = { kind: 'global', ev: ge.id, phase: 'choose', opts: shuffle(EVENTS[ge.id].options()) }; g.scanning = null; return;
@@ -377,8 +459,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (g.tut) { tutorialStep(); return; } // 教學：沒有倒數、最後登機與結束判定，由教學進度推進
     // 倒數警示
     const remainGame = (g.total - g.t) / RPG;
-    if (!g.finalCalled && finalCall()) startFinalCall('time');
-    if (!g.warned && remainGame <= 60) {
+    if (!g.finalCalled && finalCall() && !g.stroller) startFinalCall('time'); // 托運畫面關閉後才發布，不和托運搶畫面
+    if (!g.warned && remainGame <= 60 && !g.stroller) {
       g.warned = true; audio.play('warn');
       const inScene = g.pax.filter((p) => classifyPax(p) === 'notBoarded').length;
       const miss = missingPassengers(g.late).length;
@@ -419,7 +501,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       if (p.issue === 'scanFail') { audio.play('err'); flashScan(false); } else audio.play('scan');
       g.modal = { kind: 'pax', ev: p.issue, paxId: p.id, phase: 'choose', opts: shuffle(EVENTS[p.issue].options(p)) };
       p.expr = p.issue === 'wrongGate' ? 'confused' : p.issue === 'passport' || p.issue === 'late' ? 'anxious' : p.expr;
-    } else { g.scanOk = true; audio.play('scan'); flashScan(true); p.note = p.wasResolved ? p.note : '登機證確認完成，請核對登機組別'; }
+    } else {
+      g.scanOk = true; audio.play('scan'); flashScan(true); p.note = p.wasResolved ? p.note : '登機證確認完成，請核對登機組別';
+      // V6.4：娃娃車旅客查驗通過 → 開啟機邊托運（旅客先不計入已登機）
+      if (canOpenStroller(p)) { p.note = '登機資格已確認・娃娃車要在登機門托運'; startStroller(p); }
+    }
   }
 
   // ===== 玩家操作 =====
@@ -427,7 +513,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const doScan = () => {
     if (timeUp()) return;
     const p = counterPax();
-    if (!p || p.scanned || g.scanning || g.modal || g.ended) return;
+    if (!p || p.scanned || g.scanning || g.modal || g.ended || g.stroller) return;
     if (needsTalk(p)) return; // 有話想說的旅客要先完成對話才能掃描（Issue #9）
     audio.play('click');
     g.scanning = { id: p.id, prog: 0, dur: SCAN_DUR[up.scanner || 0] };
@@ -438,7 +524,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const talk = () => {
     if (timeUp()) return;
     const p = counterPax();
-    if (!p || g.modal || g.ended || g.scanning) return;
+    if (!p || g.modal || g.ended || g.scanning || g.stroller) return;
     if (!needsTalk(p)) return; // 一般旅客不需要對話；同一位旅客對話過就不再重做（Issue #9）
     audio.play('pop');
     const d = getDialog(p, { groupOpen: groupOpen(p.group), group: p.group });
@@ -476,7 +562,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const decide = (action: 'board' | 'hold' | 'assist') => {
     if (timeUp()) return;
     const p = counterPax();
-    if (!p || !p.scanned || g.modal || g.ended) return;
+    if (!p || !p.scanned || g.modal || g.ended || g.stroller) return;
+    if (p.stroller && !p.strollerDone) { showFb('這位旅客的娃娃車要先在登機門托運，交給機邊同事後才算登機。', 'info'); if (canOpenStroller(p)) startStroller(p); redraw(); return; }
     const nowMs = performance.now(); if (nowMs - lastAct.current < 250) return; lastAct.current = nowMs;
     const right: 'board' | 'hold' | 'assist' = p.need ? 'assist' : !groupOpen(p.group) ? 'hold' : 'board';
     if (g.tut && action !== right) { audio.play('err'); showNudge(wrongDecisionText(right, action)); redraw(); return; } // 教學：先說明，再重選（不改變狀態、不扣分）
@@ -647,6 +734,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 其餘旅客在畫面外的排隊區等候，以「還有 N 位排隊中」提示。請旅客稍候者移到左側候機區座位。
   const COUNTER_X = 702, GAP = 172, VISIBLE_Q = 3;
   const posOf = (p: Pax): { x: number; y: number; s: number; op: number; z: number } => {
+    // 機邊托運中：親子旅客抱著孩子站到左側等候（托運畫面不擋住旅客，看得出還在同一個登機門）
+    if (p.state === 'counter' && g.stroller && g.stroller.paxId === p.id) return { x: 34, y: FEET, s: 1, op: 1, z: 35 };
     if (p.state === 'counter') return { x: COUNTER_X, y: FEET, s: 1, op: 1, z: 35 };
     if (p.state === 'queue') {
       const i = q.indexOf(p);
@@ -740,8 +829,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <div className="hval">{Math.min(TUTORIAL_PAX_N, T.idx + (tutFinished || T.done ? 1 : 0))}<small> / {TUTORIAL_PAX_N} 位</small></div>
           </div>
         </>) : (<>
-          <div className={`hcard timer t-${tColor}`}>
-            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />距離停止登機</div>
+          <div className={`hcard timer t-${tColor} ${g.stroller?.teach ? 'st-paused' : ''}`}>
+            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach ? '教學中・倒數暫停' : '距離停止登機'}</div>
             <div className="htime">{mm}:{ss}</div>
           </div>
           <div className="hcard score">
@@ -783,6 +872,14 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         );
       })()}
 
+      {/* ===== V6.4 機邊托運娃娃車 ===== */}
+      {g.stroller && !closing && (() => {
+        const sp = g.pax.find((x) => x.id === g.stroller!.paxId);
+        return sp ? <StrollerSheet st={g.stroller} pax={sp} staff={save.staff} paused={paused} slipped={slipped} wobble={wobble}
+          onTap={strTap} onHoldStart={startHold} onHoldEnd={(by) => endHold(by)}onHandover={strHandover} /> : null;
+      })()}
+      {toast && <div key={toast.id} className="st-toast" role="status"><b>{toast.title}</b><span>{toast.sub}</span></div>}
+
       {/* ===== 對話框（設定稿對話框樣式） ===== */}
       {T && !modal && coachMsg && !tutDone && (
         <div key={(nudge?.id || 0) + '-' + T.idx + '-' + (tx || 'x')} className={`dlg ${nudge ? 'dlg-bad' : 'dlg-info'} who-staff coach`} role="status">
@@ -793,7 +890,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           </div>
         </div>
       )}
-      {feedback && !modal && !T && (
+      {feedback && !modal && !T && !g.stroller && (
         <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
           <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
           <div className="dlg-body">
@@ -803,7 +900,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         </div>
       )}
 
-      {steps.length > 0 && !modal && (
+      {steps.length > 0 && !modal && !g.stroller && (
         <div className="stepper">{steps.map((st, i) => <span key={i} className={`step ${st.done ? 'done' : ''} ${st.cur ? 'cur' : ''}`}><i>{st.done ? '✓' : i + 1}</i>{st.t}</span>)}</div>
       )}
       {/* ===== 下方操作區 ===== */}
@@ -842,7 +939,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               <button className={`ubtn u-talk big talk-first${tcls('talk')}`} onClick={talk}><Glyph name="chat" size={34} /><span className="tf-main">與旅客對話</span><small>旅客有話想說……</small></button>
             ) : (
               <button className={`ubtn u-scan big${tcls('scan')}`} onClick={doScan} disabled={!!g.scanning}><Glyph name="scan" size={34} />{g.scanning ? '掃描中…' : '掃描登機證'}</button>
-            )) : (<div className="act-grid">
+            )) : vp.stroller && !vp.strollerDone ? (
+              // 娃娃車旅客：查驗通過後在機邊托運畫面完成，不顯示「確認登機」（托運畫面意外關閉時可重新開啟）
+              <button className="ubtn u-board big st-reopen" disabled={!!g.stroller} onClick={() => { if (canOpenStroller(vp)) { audio.play('click'); startStroller(vp); redraw(); } }}><Img k="stroller_empty" className="bicon" />機邊托運娃娃車</button>
+            ) : (<div className="act-grid">
               <button className={`ubtn u-board${tcls('board')}`} onClick={() => decide('board')}><Img k="ic_allow" className="bicon" />確認登機</button>
               <button className={`ubtn u-holdpink${tcls('hold')}`} onClick={() => decide('hold')}><Img k="ic_hold" className="bicon" />請旅客稍候</button>
               <button className={`ubtn u-assist span2${tcls('assist')}`} onClick={() => decide('assist')}><Img k="ic_assist" className="bicon" />安排登機協助</button>

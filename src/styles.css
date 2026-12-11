@@ -1072,3 +1072,103 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .tut2 .row .ubtn { min-height: calc(var(--tap) + 4px); } /* 教學入口與完成畫面的按鈕：手機觸控 ≥ 44 CSS px */
 .panel-empty .tut-open.tut-target { padding-right: 92px; } /* 「按這裡」標籤不蓋住按鈕文字 */
 .m960 .panel-empty .tut-open.tut-target { padding-right: 118px; }
+
+/* ===== V6.4 機邊托運娃娃車（Issue #13）===== */
+/* 托運畫面在 HUD 之下（倒數持續可見、可暫停），在場景、操作區、最後登機卡片之上；淡色遮罩擋住背景操作 */
+.st-veil { position: absolute; inset: 0; z-index: 59; background: rgba(58,70,88,.2); animation: fadein .2s; }
+.st-sheet { position: absolute; left: 196px; right: 150px; top: 104px; bottom: 18px; z-index: 59; display: flex; flex-direction: column; gap: 8px;
+  background: rgba(253,251,255,.97); border-radius: 30px; padding: 16px 24px 14px; box-shadow: 0 0 0 4px #fff, 0 16px 40px rgba(60,40,80,.28); animation: cardin .3s cubic-bezier(.2,1.4,.4,1); }
+.st-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.st-kicker { font-size: 15px; font-weight: 800; color: #6F6385; }
+.st-title { font-size: 30px; font-weight: 900; color: #3C3555; line-height: 1.15; }
+.st-badge { flex: none; padding: 7px 16px; border-radius: 14px; font-size: 16px; font-weight: 800; }
+.st-badge.teach { background: #EDE6FA; color: #5B4A8A; }
+.st-badge.live { background: #FFE8E3; color: #B4524A; }
+.st-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.st-steps li { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border-radius: 12px; background: #EFEDF4; color: #8A8499; font-size: 17px; font-weight: 800; }
+.st-steps li i { font-style: normal; }
+.st-steps li.done { background: #DFF1E8; color: #2F7255; }
+.st-steps li.cur { background: #5B4A8A; color: #fff; }
+.st-stage { flex: 1; min-height: 0; display: flex; gap: 16px; align-items: stretch; }
+.st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; background: radial-gradient(ellipse at 50% 55%, #EFE6FB 0%, rgba(239,230,251,0) 70%); border-radius: 22px; }
+.st-prog { width: 46%; height: 12px; border-radius: 8px; background: #E6E2EE; overflow: hidden; flex: none; margin-top: 4px; }
+.st-prog.idle { visibility: hidden; }
+.st-phases { flex: none; width: 46%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: -2px; }
+.st-phases span { text-align: center; font-size: 14px; font-weight: 800; color: #A9A3B8; }
+.st-phases span.cur { color: #5B4A8A; }
+.st-phases span.done { color: #2F7255; }
+.m960 .st-phases { width: 60%; }
+.m960 .st-phases span { font-size: var(--fmin); }
+.st-prog i { display: block; height: 100%; background: linear-gradient(90deg, #9C84D6, #7E66C2); border-radius: 8px; }
+.st-prog.full i { background: #6FBF98; }
+.st-cart { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 420px; border: 0; background: transparent; padding: 0; cursor: pointer; border-radius: 22px;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; }
+.st-cart[aria-disabled="true"] { cursor: default; }
+.st-cart:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
+.st-cartbox { position: relative; display: block; height: 100%; max-height: 300px; aspect-ratio: 512 / 548; transition: transform .9s cubic-bezier(.5,0,.7,.4), opacity .7s ease .2s; }
+.st-cartbox img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.st-cartbox img.st-tag { height: auto; transition: left .35s ease, top .35s ease; animation: tagon .35s cubic-bezier(.2,1.6,.4,1); filter: drop-shadow(0 2px 2px rgba(80,60,90,.25)); }
+.st-cartbox.st-go { transform: translateX(150%) scale(.85); opacity: 0; }
+.st-wobble { animation: stwobble .45s ease-in-out; }
+@keyframes stwobble { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-2.4deg); } 65% { transform: rotate(1.8deg); } }
+@keyframes tagon { 0% { transform: scale(.4) rotate(-20deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.st-tap { position: absolute; right: 8%; top: 12%; padding: 4px 12px; border-radius: 12px; background: #EE9A4D; color: #fff; font-size: 16px; font-weight: 900; box-shadow: 0 3px 0 #C97A33; pointer-events: none; }
+.st-tap.hold { background: #7E66C2; box-shadow: 0 3px 0 #5B4A8A; }
+.st-done-chip { position: absolute; right: 6%; top: 10%; padding: 5px 12px; border-radius: 12px; background: #DFF1E8; color: #2F7255; font-size: 16px; font-weight: 900; pointer-events: none; }
+.st-target.st-cart .st-cartbox { filter: drop-shadow(0 0 0 rgba(238,154,77,0)); animation: sttarget 1.4s ease-in-out infinite; }
+.st-target.st-cart .st-cartbox.st-wobble { animation: stwobble .45s ease-in-out; }
+@keyframes sttarget { 0%, 100% { filter: drop-shadow(0 0 0 rgba(238,154,77,0)); } 50% { filter: drop-shadow(0 0 10px rgba(238,154,77,.75)); } }
+.st-hint { flex: none; font-size: 19px; font-weight: 800; color: #4A4262; text-align: center; min-height: 28px; display: flex; gap: 14px; align-items: center; }
+.st-slip { color: #B4524A; }
+.st-thanks { color: #2F7255; }
+.st-side { flex: none; width: 240px; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; position: relative; }
+.st-staff { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; border: 0; background: transparent; padding: 0; cursor: pointer; border-radius: 22px; -webkit-tap-highlight-color: transparent; }
+.st-staff:disabled { cursor: default; }
+.st-staff:disabled .st-staff-img { filter: grayscale(.55) opacity(.6); }
+.st-staff-fig { position: relative; flex: 1; min-height: 0; max-height: 250px; display: flex; justify-content: center; }
+.st-staff-img { height: 100%; width: auto; object-fit: contain; transition: transform .9s ease; }
+.st-staff.st-take .st-staff-img { transform: translateX(26px); }
+.st-give { flex: none; width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #E7E4EE; color: #8A8499; font-size: 19px; font-weight: 900; }
+.st-staff.ready .st-give { background: #5B4A8A; color: #fff; box-shadow: 0 4px 0 #3F3266; }
+.st-staff.st-take .st-give { background: #DFF1E8; color: #2F7255; box-shadow: none; }
+.st-staff.ready { animation: stpulse 1.3s ease-in-out infinite; }
+.st-staff:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
+@keyframes stpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(238,154,77,0); } 50% { box-shadow: 0 0 0 8px rgba(238,154,77,.28); } }
+/* 「接收娃娃車」提示放在同事頭部左側（朝向袋子），不遮住同事 */
+.st-staff-say { position: absolute; top: 10%; right: calc(100% - 18px); white-space: nowrap; z-index: 2; padding: 6px 14px; border-radius: 14px; background: #fff; color: #3C3555; font-size: 16px; font-weight: 900; box-shadow: 0 3px 10px rgba(80,60,90,.18); animation: stsay .3s cubic-bezier(.2,1.4,.4,1); }
+@keyframes stsay { from { transform: translateX(10px) scale(.9); opacity: 0; } }
+.st-coach { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 16px; background: #FFF4E6; border: 2px solid #F6D48A; }
+.st-coach.bad { background: #FFECEA; border-color: #F2B1A8; }
+.st-coach-ava { height: 46px; width: auto; flex: none; }
+.st-coach p { margin: 0; font-size: 17px; font-weight: 700; color: #4A4262; line-height: 1.4; }
+.hcard.timer.st-paused .htime { opacity: .55; }
+/* 交接完成的角落提示（已協助特殊旅客／首次成就共用一則） */
+.st-toast { position: absolute; right: 14px; top: 104px; z-index: 62; display: flex; flex-direction: column; gap: 2px; max-width: 360px; padding: 10px 16px; border-radius: 16px; background: #FFFBEF; border: 2px solid #F6D48A; box-shadow: 0 6px 16px rgba(80,60,90,.18); animation: sttoast 3.2s ease forwards; pointer-events: none; }
+.st-toast b { font-size: 18px; color: #3C3555; }
+.st-toast span { font-size: 15px; color: #6F6385; font-weight: 700; }
+@keyframes sttoast { 0% { transform: translateY(-10px) scale(.9); opacity: 0; } 8% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+.ubtn.st-reopen .bicon { height: 40px; width: auto; }
+
+/* 手機橫向：字級與觸控依實際縮放（--tap、--fbody、--fmin），左側留給等候的親子旅客 */
+.m960 .st-sheet { left: 128px; right: 8px; top: 84px; bottom: 8px; padding: 10px 16px 10px; gap: 6px; border-radius: 24px; }
+.m960 .st-kicker { font-size: var(--fmin); }
+.m960 .st-title { font-size: calc(var(--fbody) * 1.35); }
+.m960 .st-badge { font-size: var(--fmin); padding: 4px 12px; }
+.m960 .st-steps li { min-height: calc(var(--tap) * .8); font-size: var(--fmin); gap: 4px; }
+.m960 .st-hint { font-size: var(--fbody); min-height: 0; }
+.m960 .st-side { width: 230px; }
+.m960 .st-give { min-height: var(--tap); font-size: var(--fbody); }
+.m960 .st-staff-say { font-size: var(--fmin); }
+.m960 .st-tap, .m960 .st-done-chip { font-size: var(--fmin); }
+.m960 .st-coach { padding: 4px 10px; }
+.m960 .st-coach p { font-size: var(--fmin); line-height: 1.3; }
+.m960 .st-coach-ava { height: 36px; }
+.m960 .st-toast { top: 82px; right: 8px; }
+.m960 .st-toast b { font-size: var(--fbody); }
+.m960 .st-toast span { font-size: var(--fmin); }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-wobble, .st-target.st-cart .st-cartbox, .st-target.st-cart .st-cartbox.st-wobble, .st-staff.ready, .st-toast, .st-cartbox img.st-tag, .st-staff-say { animation: none !important; }
+  .st-toast { opacity: 1; }
+  .st-cartbox, .st-staff-img, .st-cartbox img.st-tag { transition: none; }
+}

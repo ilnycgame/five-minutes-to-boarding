@@ -1,6 +1,7 @@
 // ===== 升職獎勵、每班任務、成就、結算評語（5.3、5.4） =====
 import type { EventId, FlightResult, Save } from './types';
 import { TALK_MISSION_N } from './talk';
+import { STROLLER_ACH } from './stroller';
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 // 依職級解鎖的事件（升職會讓遊戲內容逐漸增加）
@@ -55,6 +56,8 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'storyteller', title: '溫暖的故事', desc: '累計妥善處理 5 位今日故事旅客', check: (_r, s) => (s.stats?.stories || 0) >= 5 },
   { id: 'all_clear', title: '一個都不漏', desc: '提前處理完所有旅客', check: (r) => r.early && r.waitingLeft === 0 },
   { id: 'world', title: '飛遍五條航線', desc: '每條航線都至少完成一班', check: (_r, s) => (s.stats?.routes || []).length >= 5 },
+  // V6.4：第一次完成娃娃車機邊托運。通常在交接當下就寫入存檔（Game → App），這裡的檢查是結算時的保險
+  { id: STROLLER_ACH.id, title: STROLLER_ACH.title, desc: STROLLER_ACH.desc, check: (r) => (r.strollers || 0) >= 1 },
 ];
 
 // ===== 結算評語（依實際結果產生） =====

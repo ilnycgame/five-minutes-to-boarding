@@ -2,6 +2,7 @@ import type { Destination, IssueId, Pax, Save, FlightResult } from './types';
 import { DESTS } from './data';
 import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory } from './personas';
 import { eventsUnlocked } from './progress';
+import { isStrollerRoute, strollerSlot, STROLLER_PER_FLIGHT, STROLLER_SLOT_MAX } from './stroller';
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const ri = (a: number, b: number) => Math.floor(rnd(a, b + 1));
@@ -115,12 +116,36 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
   });
   // 排隊順序：避免相同角色圖前後相鄰（P1-4），只交換順序，不改變任何人物資料
   // 外觀相近的角色視為同一組（例如兩種輪椅旅客、兩種親子旅客）
-  const lookGroup = (p: Pax) => ({ pax_special: 'wheel', v5_pax_accessibility: 'wheel', pax_family: 'family', v5_pax_parent_child: 'family', pax_rush: 'rush', v5_pax_late: 'rush' } as Record<string, string>)[p.sprite] || p.sprite;
+  const lookGroup = (p: Pax) => ({ pax_special: 'wheel', v5_pax_accessibility: 'wheel', pax_family: 'family', v5_pax_parent_child: 'family', pax_rush: 'rush', v5_pax_late: 'rush', stroller_family: 'family' } as Record<string, string>)[p.sprite] || p.sprite;
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 1; i < pax.length; i++) {
       if (lookGroup(pax[i]) !== lookGroup(pax[i - 1])) continue;
       const j = pax.findIndex((q, k) => k > i && lookGroup(q) !== lookGroup(pax[i - 1]) && lookGroup(pax[k - 1]) !== lookGroup(pax[i]) && (k + 1 >= pax.length || lookGroup(pax[k + 1]) !== lookGroup(pax[i])));
       if (j > 0) [pax[i], pax[j]] = [pax[j], pax[i]];
+    }
+  }
+
+  // V6.4（Issue #13）：曼谷以上的航線每班固定 1 位帶娃娃車的親子旅客，排在第 2～4 位（確保會輪到）。
+  // 取代該位置一位沒有異常、不是今日故事的一般旅客，總人數不變；避免與另一位親子旅客前後相鄰。
+  if (isStrollerRoute(dest.id)) {
+    const plain = (i: number) => i >= 1 && i < pax.length && !pax[i].issue && !pax[i].featured && !pax[i].stroller;
+    for (let k = 0; k < STROLLER_PER_FLIGHT; k++) {
+      // 1) 取代一位一般旅客（優先第 2～4 位，其次任何位置）
+      const src = [1, 2, 3].find(plain) ?? pax.findIndex((_, i) => plain(i));
+      if (src < 1) continue;
+      const sp = makePax(dest, PERSONAS.stroller_family, null, dest.groups);
+      for (let t = 0; t < 8 && used.has(sp.name); t++) sp.name = pick(PERSONAS.stroller_family.names);
+      used.delete(pax[src].name); used.add(sp.name);
+      sp.stroller = true;
+      pax[src] = sp;
+      // 2) 只交換順序，把娃娃車旅客排到第 2～4 位；盡量不和另一位親子旅客前後相鄰
+      const max = Math.min(STROLLER_SLOT_MAX, pax.length - 1);
+      const want = strollerSlot(pax.length);
+      const slots = [want, ...[1, 2, 3].filter((i) => i !== want)].filter((i) => i <= max);
+      // 模擬交換後的排隊順序，檢查左右鄰居是不是另一位親子旅客
+      const fine = (i: number) => { const o = [...pax]; [o[src], o[i]] = [o[i], o[src]]; return ![i - 1, i + 1].some((j) => j >= 0 && j < o.length && lookGroup(o[j]) === 'family'); };
+      const dst = slots.find(fine) ?? (src <= max ? src : slots[0]);
+      if (dst !== src) [pax[src], pax[dst]] = [pax[dst], pax[src]];
     }
   }
 

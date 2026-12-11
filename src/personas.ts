@@ -92,6 +92,13 @@ export const PERSONAS: Record<string, Persona> = {
     issues: ['dupSeat', 'seatChange', 'bigBag', 'scanFail'],
     stories: ['女兒說要去看會下雪的地方，還帶了小兔子一起出國。', '女兒把護照套換成兔子圖案，說這樣比較可愛。', '這是我們母女第一次兩個人一起旅行。'],
   },
+  // V6.4（Issue #13）：帶娃娃車的親子旅客。只由 engine.ts 依航線插入（weight 0、沒有異常），不會出現在一般抽選
+  stroller_family: {
+    sprite: 'stroller_family', scale: 1.06, kind: 'family', label: '親子・娃娃車', weight: 0, priority: true,
+    names: N.zhF,
+    issues: [],
+    stories: ['寶寶第一次出國，娃娃車是我們的移動小城堡。', '推著娃娃車逛完免稅店，寶寶總算睡著了。', '要帶寶寶回去給外公外婆看，娃娃車是外公送的。'],
+  },
   v5_pax_late: {
     sprite: 'v5_pax_late', scale: 1.12, kind: 'rush', label: '趕時間旅客', weight: 2,
     names: [...N.zhM, ...N.jpM],

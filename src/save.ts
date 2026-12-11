@@ -35,6 +35,7 @@ export function migrateSave(d: any): Save {
     stats: { assisted: Math.round(num(d.stats?.assisted, 0)), stories: Math.round(num(d.stats?.stories, 0)), routes: strArr(d.stats?.routes) },
     challenge: bool(d.challenge, false),
     ...(d.tutorial === 'done' || d.tutorial === 'skipped' ? { tutorial: d.tutorial as 'done' | 'skipped' } : {}),
+    ...(d.strollerTutorial === 'done' ? { strollerTutorial: 'done' as const } : {}),
   };
 }
 

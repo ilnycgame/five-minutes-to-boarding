@@ -79,6 +79,10 @@ export interface Pax {
   expr: Expr;
   x: number; // 場景位置 (0-1280)
   boarded?: boolean;
+  /** V6.4（Issue #13）：帶娃娃車的親子旅客，掃描通過後要在登機門完成機邊托運才算登機 */
+  stroller?: boolean;
+  /** 娃娃車已交給機邊同事（交接當下同時完成登機，只會發生一次） */
+  strollerDone?: boolean;
 }
 
 export interface EventOption {
@@ -134,6 +138,8 @@ export interface Save {
   tutorialSeen: boolean;
   /** V6.3「第一天上班」：done＝完成過、skipped＝選擇跳過；舊存檔沒有這個欄位（undefined） */
   tutorial?: 'done' | 'skipped';
+  /** V6.4 娃娃車機邊托運首次教學：完成交接才記為 done；舊存檔沒有這個欄位 */
+  strollerTutorial?: 'done';
   staff: 'f' | 'm';
   achievements: string[];
   stats: { assisted: number; stories: number; routes: string[] };
@@ -187,4 +193,9 @@ export interface FlightResult {
   newAch: string[];
   rankBefore: number;
   challenge: boolean;
+  /** V6.4：本班完成機邊托運的娃娃車數、因此加入的遊戲幣（已含在 coins） */
+  strollers?: number;
+  strollerCoins?: number;
+  /** 航班中途已解鎖並寫入存檔的成就（例：第一次交接娃娃車），結算畫面一起顯示 */
+  midAch?: string[];
 }
