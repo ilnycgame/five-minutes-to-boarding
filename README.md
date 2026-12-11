@@ -4,7 +4,7 @@ A browser-based airport ground staff simulation game.
 
 機場登機門地勤模擬網頁小遊戲。韓系可愛插畫風，16:9 橫向畫面，可在電腦與手機瀏覽器遊玩。
 
-**目前正式版：v6.3.0**（2026-12-03 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
+**目前正式版：v6.4.0**（2026-12-11 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
 版本號、更新紀錄與發布紀錄見第 13、14 節；各階段修改內容見第 6～12 節。
 
 ---
@@ -746,7 +746,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 第一次正式值勤的航班選擇會預選東京。
 - **舊版 3 頁說明視窗已移除。**
 
-## 19. 機邊托運娃娃車（Issue #13，v6.4.0-beta.1，審查中）
+## 19. 機邊托運娃娃車（Issue #13，v6.4.0）
 
 - **哪裡會遇到：** 曼谷、巴黎、紐約（★★ 以上）每班固定 1 位帶娃娃車的親子旅客，排在第 2～4 位。
   - 東京、首爾不會出現；V6.3「第一天上班」教學也不會出現。
