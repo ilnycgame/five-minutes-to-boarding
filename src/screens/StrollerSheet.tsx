@@ -20,9 +20,11 @@ const tagStyle = (a: { x: number; y: number }): React.CSSProperties => ({
 const SOFT = 0.7; // 揭露邊緣柔化（% 畫布高，約 2–4px）
 const maskStyle = (g: string): React.CSSProperties => ({ maskImage: g, WebkitMaskImage: g });
 
-export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, onHoldStart, onHoldEnd, onHandover }: {
+export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, onHoldStart, onHoldEnd, onHandover, crewAwaySec = null }: {
   st: StrollerState; pax: Pax; staff: 'f' | 'm'; paused: boolean; slipped: boolean; wobble: number;
   onTap: () => void; onHoldStart: (src: 'pointer' | 'key') => void; onHoldEnd: (by?: 'pointer' | 'any') => void; onHandover: () => void;
+  /** V6.5：機邊同事去找人了（共用人力），還要幾秒回來；null＝在場 */
+  crewAwaySec?: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   // 開啟時焦點在娃娃車；不在階段切換時自動移到同事（避免按住空白鍵套袋、放開時直接觸發交接）
@@ -97,14 +99,14 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
             </div>
           </div>
           <div className="st-side">
-            <button type="button" className={`st-staff ${st.stage === 'handover' ? 'ready st-target' : ''} ${st.stage === 'leaving' ? 'st-take' : ''}`}
-              disabled={st.stage !== 'handover'} onClick={onHandover}
-              aria-label={st.stage === 'handover' ? '交給機邊同事：接收娃娃車' : '機邊同事（套好袋後才能交接）'}>
+            <button type="button" className={`st-staff ${st.stage === 'handover' && crewAwaySec === null ? 'ready st-target' : ''} ${st.stage === 'leaving' ? 'st-take' : ''} ${crewAwaySec !== null && st.stage !== 'leaving' ? 'away' : ''}`}
+              disabled={st.stage !== 'handover' || crewAwaySec !== null} onClick={onHandover}
+              aria-label={crewAwaySec !== null && st.stage !== 'leaving' ? `機邊同事去找人了，約 ${crewAwaySec} 秒後回來` : st.stage === 'handover' ? '交給機邊同事：接收娃娃車' : '機邊同事（套好袋後才能交接）'}>
               <span className="st-staff-fig">
                 <Img k="stroller_ramp_staff" className="st-staff-img" />
-                {st.stage === 'handover' && <span className="st-staff-say" aria-hidden="true">我來接收娃娃車！</span>}
+                {st.stage === 'handover' && crewAwaySec === null && <span className="st-staff-say" aria-hidden="true">我來接收娃娃車！</span>}
               </span>
-              <span className="st-give">{st.stage === 'leaving' ? '已交接' : '交給機邊同事'}</span>
+              <span className="st-give">{st.stage === 'leaving' ? '已交接' : crewAwaySec !== null ? `同事找人中・約 ${crewAwaySec} 秒` : '交給機邊同事'}</span>
             </button>
           </div>
         </div>

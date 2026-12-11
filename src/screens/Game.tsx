@@ -16,6 +16,8 @@ import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
+import { GateClosePanel } from './GateClosePanel';
+import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, type CrewTask, type Clue, type GateClose } from '../noShow';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
 type Modal =
@@ -43,6 +45,9 @@ interface G {
   tut?: { idx: number; open: number; spawnAt: number | null; done: boolean };
   // V6.4 機邊托運娃娃車（Issue #13）：目前開著的托運畫面、這班是否要首次教學、完成交接數、本班是否解鎖成就
   stroller: StrollerState | null; strollerTeach: boolean; strollerDone: number; strollerAch: boolean;
+  // V6.5 未到旅客處理（Issue #15，首版只有紐約）：機邊同事（共用人力）、找人線索、關門後的未登機名單
+  noShow: boolean; crew: CrewTask; clue: Clue | null; gateClose: GateClose | null;
+  closeDelay?: number; delayPenalty?: number;
 }
 
 const SPEED = (() => { try { return Number(new URLSearchParams(location.search).get('speed')) || 1; } catch { return 1; } })();
@@ -99,6 +104,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       talkGood: 0, talkTotal: 0, recap: [], missions: [], rank: 0, challenge: false,
       tut: { idx: 0, open: 1, spawnAt: null, done: false },
       stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
+      noShow: false, crew: { kind: 'idle' }, clue: null, gateClose: null,
     };
   }
   if (!gRef.current) {
@@ -122,6 +128,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       served: new Set(), manualCalls: 0, lastManualAt: null,
       talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
+      noShow: isNoShowRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null,
     };
   }
   const g = gRef.current;
@@ -162,7 +169,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // ===== Final Call Phase 1：再次廣播 =====
   const callState = (): CallState => ({
     t: g.t, total: g.total, rpg: RPG, finalCalled: !!g.finalCalled, ended: g.ended,
-    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller,
+    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller || !!g.gateClose,
     manualCalls: g.manualCalls, lastManualAt: g.lastManualAt, late: g.late,
   });
   const reannounce = () => {
@@ -196,7 +203,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (!canStopBoarding(callState(), sceneEmpty())) return;
     audio.play('click');
     g.log.push(`提早停止登機（尚未抵達 ${missingPassengers(g.late).length} 位）`);
-    endFlight(true); // 有旅客未抵達時 endFlight 不會算提前完成
+    closeOrEnd(true); // 有旅客未抵達時 endFlight 不會算提前完成
   };
   const queue = () => g.pax.filter((p) => p.state === 'queue' || p.state === 'counter').sort((a, b) => (g.order.get(a.id)! - g.order.get(b.id)!));
   // 教學：前輩引導「廣播：第 2 組開始登機」，在候機區等候的這組旅客照遊戲原本的流程回到櫃檯
@@ -284,6 +291,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   /** 3. 交給機邊同事：同一個動作完成登機、加分、成就與提示；連點只會成功一次 */
   const strHandover = () => {
     const st = g.stroller; if (!st || !canHandover(st) || g.ended || pausedRef.current) return;
+    // V6.5：機邊同事是共用人力，去找人時要等他回來才能交接（首次教學不受影響，避免倒數暫停時卡住）
+    if (!st.teach && !crewIdle(g.crew)) { showFb(`機邊同事去找人了，約 ${searchEta(g.crew, g.t, RPG)} 秒後回來。`, 'info'); redraw(); return; }
     const p = g.pax.find((x) => x.id === st.paxId); if (!p || p.boarded) return;
     g.stroller = handover(st);
     p.strollerDone = true;
@@ -307,6 +316,86 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 暫停（含切走頁面）時：長按中斷、進度歸零
   useEffect(() => { if (paused) endHold(); }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const b = () => endHold(); window.addEventListener('blur', b); return () => window.removeEventListener('blur', b); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ===== V6.5 未到旅客處理（Issue #15，紐約）=====
+  const [closeMsg, setCloseMsg] = useState<{ text: string; tone: 'info' | 'bad' | 'good' } | null>(null);
+  const clueTarget = () => (g.clue ? g.late.find((l) => l.id === g.clue!.paxId) ?? null : null);
+  const dispatchState = () => canDispatch({ clue: g.clue, crew: g.crew, finalCalled: !!g.finalCalled, ended: g.ended || !!g.gateClose,
+    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller, target: clueTarget() });
+  /** 派機邊同事去找人：交代同事花一點時間（DISPATCH_COST），之後同事約 SEARCH_SEC 遊戲秒後回報 */
+  function dispatch() {
+    const ok = dispatchState();
+    if (!ok.ok || !g.clue) { if (!ok.ok) showFb(ok.text, 'info'); redraw(); return; }
+    audio.play('click'); staffAct('focus', 1200);
+    const who = clueTarget()?.name ?? '旅客';
+    step(NO_SHOW.DISPATCH_COST * RPG); // 交代同事也要時間（與廣播相同，推進同一個邏輯時鐘）
+    if (g.ended || g.gateClose || !g.clue) { redraw(); return; }
+    const d = dispatchSearch(g.clue, g.t, RPG);
+    g.clue = d.clue; g.crew = d.crew;
+    g.log.push(`派機邊同事去找 ${who}`);
+    showFb(`已請機邊同事去找 ${who}，約 ${NO_SHOW.SEARCH_SEC} 秒後回報。你可以繼續處理其他旅客。`, 'info', 'staff', 3200);
+    redraw();
+  }
+  /**
+   * 停止登機（倒數歸零、提早停止、場內清空）：紐約航班先「關門」，不立刻結算。
+   * 關門後停止掃證、取消找人並釋放同事；名單上每位未登機旅客要查托運：0 件直接拉掉，有托運就派同事卸載，全部處理完才結算。
+   * 其他航線照原本的流程直接結算。
+   */
+  function closeOrEnd(early: boolean) {
+    if (g.ended || g.gateClose) return;
+    if (!g.noShow) { endFlight(early); return; }
+    const rows = closeRows(g.pax.map((p) => ({ ...p, outcome: classifyPax(p) })), missingPassengers(g.late));
+    if (!rows.length) { endFlight(early); return; }
+    if (g.crew.kind === 'search') g.log.push('關門：取消找人，機邊同事回到登機門');
+    g.crew = { kind: 'idle' }; g.scanning = null; g.modal = null; g.stroller = null; endHold(); setInspectId(null);
+    g.gateClose = { at: performance.now(), rows, early };
+    g.log.push(`關門：未登機 ${rows.length} 位，查托運行李`);
+    audio.play('warn'); setCloseMsg(null);
+    redraw();
+  }
+  function closeCheck(paxId: number) {
+    const c = g.gateClose; if (!c || g.ended || pausedRef.current) return;
+    c.rows = c.rows.map((r) => (r.paxId === paxId ? { ...r, checked: true } : r)); audio.play('click'); setCloseMsg(null); redraw();
+  }
+  function closeAct(paxId: number, act: 'pull' | 'offload') {
+    const c = g.gateClose; if (!c || g.ended || c.doneAt || pausedRef.current) return;
+    const r = c.rows.find((x) => x.paxId === paxId); if (!r) return;
+    const ok = canAct(r, act, g.crew);
+    if (!ok.ok) { audio.play('err'); setCloseMsg({ text: ok.text, tone: 'bad' }); redraw(); return; }
+    if (act === 'pull') {
+      c.rows = c.rows.map((x) => (x.paxId === paxId ? { ...x, status: 'pulled' } : x));
+      g.log.push(`${r.name}：沒有托運行李，從登機名單拉掉`); audio.play('click');
+      setCloseMsg({ text: `${r.name} 沒有托運行李，已從登機名單拉掉。`, tone: 'info' });
+    } else {
+      const s = requestOffload(c, g.crew, paxId, performance.now());
+      g.gateClose = s.close; g.crew = s.crew;
+      g.log.push(`${r.name}：派機邊同事卸下托運行李 ${r.bags.length} 件（${r.bags.join('、')}）${s.queued ? '，排隊中' : ''}`); audio.play('pa');
+      setCloseMsg({ text: s.queued ? `${r.name} 的行李條已交給機邊同事，他卸完目前這位就接著處理。` : `已把 ${r.name} 的行李條 ${r.bags.join('、')} 交給機邊同事，卸下後會回報。`, tone: 'info' });
+    }
+    finishCloseIfDone(); redraw();
+  }
+  /** 關門後每一幀：卸載回報、全部完成後結算（暫停時延誤與卸載時間一起暫停） */
+  function tickClose(realMs: number) {
+    const c = g.gateClose; if (!c || g.ended) return;
+    if (pausedRef.current) { c.at += realMs; if (c.doneAt) c.doneAt += realMs; if (g.crew.kind === 'offload') g.crew = { ...g.crew, until: g.crew.until + realMs }; return; }
+    const r = tickOffload(c, g.crew, performance.now());
+    if (r) {
+      g.gateClose = r.close; g.crew = r.crew;
+      if (r.reported) { g.log.push(`${r.reported.name}：行李已卸下（${r.reported.bags.length} 件），完成拉客`); audio.play('ok'); setCloseMsg({ text: `機邊同事回報：${r.reported.name} 的行李 ${r.reported.bags.length} 件已卸下，完成拉客。`, tone: 'good' }); }
+      finishCloseIfDone();
+    }
+  }
+  function finishCloseIfDone() {
+    const c = g.gateClose; if (!c || c.doneAt || !allDone(c)) return;
+    c.doneAt = performance.now();
+    const d = delayPenalty((c.doneAt - c.at) / 1000);
+    g.closeDelay = d.delaySec; g.delayPenalty = d.penalty;
+    g.score = Math.max(0, g.score - d.penalty);
+    g.log.push(`未登機旅客處理完成，延誤 ${d.delaySec} 秒${d.penalty ? `（−${d.penalty} 分）` : ''}`);
+    setCloseMsg({ text: `全部處理完成，可以關艙門起飛了。${d.penalty ? `關門後延誤 ${Math.round(d.delaySec)} 秒，扣 ${d.penalty} 分。` : ''}`, tone: 'good' });
+    const early = c.early;
+    window.setTimeout(() => { if (mounted.current && !g.ended) endFlight(early); }, 1200);
+  }
 
   // ===== 結束 =====
   const endFlight = useCallback((earlyReq: boolean) => {
@@ -350,7 +439,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     });
     const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
       validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge,
-      strollers: g.strollerDone, strollerCoins: strollerCoins(g.strollerDone), midAch: g.strollerAch ? [STROLLER_ACH.id] : [] };
+      strollers: g.strollerDone, strollerCoins: strollerCoins(g.strollerDone), midAch: g.strollerAch ? [STROLLER_ACH.id] : [],
+      search: g.clue?.used ? (g.clue.result ?? null) : null, closeDelay: g.closeDelay, delayPenalty: g.delayPenalty,
+      offloadedBags: g.gateClose ? g.gateClose.rows.filter((r) => r.status === 'offloaded').reduce((a, r) => a + r.bags.length, 0) : 0,
+      pulledPax: g.gateClose ? g.gateClose.rows.length : 0 };
     const { stars } = computeStars(base0);
     const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
     const missions = g.missions.map((id) => { const m = MISSIONS.find((x) => x.id === id)!; return { id, title: m.title, reward: m.reward, done: m.check(forCheck) }; });
@@ -373,8 +465,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     audio.play('pa');
     let raf = 0; let last = performance.now(); let acc = 0;
     const loop = (now: number) => {
+      const realMs = Math.min(100, now - last);
       const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now;
-      if (!g.ended && !pausedRef.current && !g.modal && !g.stroller?.teach) step(dt); // 娃娃車首次教學：倒數暫停
+      if (g.gateClose) tickClose(realMs); // V6.5：已關門，倒數停止，只處理卸載回報與結算
+      else if (!g.ended && !pausedRef.current && !g.modal && !g.stroller?.teach) step(dt); // 娃娃車首次教學：倒數暫停
       acc += dt;
       if (acc > 0.05) { acc = 0; redraw(); }
       raf = requestAnimationFrame(loop);
@@ -396,12 +490,25 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const lead = reason === 'early' ? '場內旅客已處理完畢，提早發布最後登機廣播：' : '最後登機廣播：';
     showFb(`${lead}${dest.flightNo} 飛往${dest.city}的旅客，請盡速前往 ${g.gate} 登機門。${back ? `已請候機區 ${back} 位旅客回到櫃檯。` : ''}${miss ? `尚未抵達登機門 ${miss} 位，可以再次廣播聯繫。` : ''}`, 'info', 'staff', 3400);
     g.log.push(reason === 'early' ? '最後登機廣播（場內已清空）' : '最後登機廣播');
+    // V6.5（紐約）：第一次廣播後仍有旅客沒到 → 同事提供線索，玩家可以派機邊同事去找（每班最多一位）
+    if (g.noShow && !g.clue) { g.clue = makeClue(missingPassengers(g.late)); if (g.clue) g.log.push(`線索：${g.clue.text}`); }
     // 提早進入時在桌面展開卡片，讓玩家看到尚未抵達的旅客；手機畫面空間小，維持收合（收合時仍顯示人數與「再次廣播」）
     if (reason === 'early' && !document.querySelector('.frame.m960')) setFcOpen(true);
   }
 
   function step(dt: number) {
     if (g.pendingFb && !g.modal) { const f = g.pendingFb; g.pendingFb = undefined; showFb(f.text, f.tone, 'staff', 3600); }
+    // V6.5：派去找人的機邊同事回報（找到的旅客改在現在抵達登機門，仍要照常掃證）
+    if (g.crew.kind === 'search' && g.clue) {
+      const res = resolveSearch(g.crew, g.clue, g.late, g.t + dt);
+      if (res) {
+        const who = g.late.find((l) => l.id === g.clue!.paxId)?.name ?? '旅客';
+        g.crew = res.crew; g.clue = res.clue;
+        const late = g.t + dt >= g.total - FC.ARRIVE_CUTOFF * RPG;
+        g.log.push(res.arrivedSoon ? `機邊同事找到 ${who}` : `機邊同事沒找到 ${who}`);
+        showFb(res.arrivedSoon ? (late ? `同事找到 ${who} 了，但已經來不及趕到登機門。` : `同事找到 ${who} 了，正帶他回到登機門，記得照常掃描登機證。`) : `同事回報：沒找到 ${who}，他可能還在路上，也可以再廣播一次。`, res.arrivedSoon && !late ? 'good' : 'info', 'staff', 3400);
+      }
+    }
     g.t += dt;
     const decay = 1.05 * [1, 0.7, 0.45][up.seats || 0];
     for (const p of g.pax) {
@@ -467,13 +574,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       showFb(`最後一分鐘！場內尚未登機 ${inScene} 位${miss ? `、尚未抵達登機門 ${miss} 位` : ''}，即將停止登機。`, 'info', 'staff', 3000);
     }
     // 結束判定：倒數歸零＝停止登機
-    if (g.t >= g.total) { endFlight(false); return; }
+    if (g.t >= g.total) { closeOrEnd(false); return; }
     if (sceneEmpty()) {
       // Final Call Phase 1：場內清空但仍有旅客未抵達 → 提早進入最後登機（不再讓遲到旅客瞬間出現）；
       // 已在最後登機則等待或結束（見 finalCall.ts emptySceneAction）
       const act = emptySceneAction(callState());
       if (act === 'finalCall') startFinalCall('early');
-      else if (act === 'end') endFlight(true);
+      else if (act === 'end') closeOrEnd(true);
     }
   }
 
@@ -509,7 +616,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   }
 
   // ===== 玩家操作 =====
-  const timeUp = () => { if (g.t >= g.total && !g.ended) { endFlight(false); return true; } return g.ended; };
+  const timeUp = () => { if (g.t >= g.total && !g.ended && !g.gateClose) { closeOrEnd(false); return true; } return g.ended || !!g.gateClose; };
   const doScan = () => {
     if (timeUp()) return;
     const p = counterPax();
@@ -807,7 +914,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <span className="harrow">✈</span>
             <span className="hcity">{dest.city}<small>({dest.code})</small></span>
             <span className="hgate">{g.gate}</span>
-            <span className="hstate">{closing ? '停止登機' : '登機中'}</span>
+            <span className="hstate">{closing ? '停止登機' : g.gateClose ? '已關門' : '登機中'}</span>
           </div>
         </div>
         <div className={`hcard group ${finalCall() ? 'final' : allGroupsOpen() ? 'all' : ''}`}>
@@ -842,7 +949,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       </div>
 
       {/* ===== Final Call Phase 1：最後登機卡片（只在進入最後登機後出現） ===== */}
-      {g.finalCalled && !closing && (() => {
+      {g.finalCalled && !closing && !g.gateClose && (() => {
         const sum = finalCallSummary(g.pax, g.late);
         const can = canReannounce(callState());
         const left = FC.MAX_MANUAL - g.manualCalls;
@@ -864,6 +971,26 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                 <div className="fc-note">場內待處理＝排隊與櫃檯查驗 {sum.queue} 位＋候機區 {sum.waiting} 位；不含已登機、不得登機與非本航班旅客。</div>
               </div>
             )}
+            {g.clue && (() => {
+              // V6.5（紐約）：線索與派人找。同事是共用人力，忙碌中看得出來；同事忙時仍可再廣播
+              const tg = clueTarget(); const ds = dispatchState();
+              const remain = Math.round((g.total - g.t) / RPG);
+              const tight = remain < NO_SHOW.SEARCH_SEC + NO_SHOW.DISPATCH_COST + FC.ARRIVE_CUTOFF;
+              const searching = g.crew.kind === 'search';
+              if (!tg) return null;
+              if (!searching && !g.clue.used && (tg.state !== 'waiting' || tg.contacted)) return null;
+              return (
+                <div className={`fc-clue ${searching ? 'busy' : ''}`} role="group" aria-label="未到旅客線索">
+                  <div className="fc-clue-txt"><b>線索</b>{g.clue.text}（{tg.name}）</div>
+                  {searching ? <div className="fc-crew" role="status">機邊同事去找 {tg.name} 中・約 {searchEta(g.crew, g.t, RPG)} 秒後回報</div>
+                    : g.clue.result ? <div className={`fc-crew ${g.clue.result === 'found' ? 'ok' : ''}`}>{g.clue.result === 'found' ? `同事找到 ${tg.name}，正帶他回來` : `同事沒找到 ${tg.name}`}</div>
+                    : (<>
+                      <button className="fc-send" disabled={!ds.ok} onClick={dispatch}>派機邊同事去找<small>約 {NO_SHOW.SEARCH_SEC} 秒・交代 {NO_SHOW.DISPATCH_COST} 秒</small></button>
+                      {!ds.ok ? <span className="fc-why">{ds.text}</span> : tight ? <span className="fc-why">剩 {fmtGameTime(Math.max(0, remain))}，找到也可能趕不上</span> : null}
+                    </>)}
+                </div>
+              );
+            })()}
             <div className="fc-foot">
               <button className="fc-call" disabled={!can.ok} onClick={reannounce}>再次廣播<small>剩 {left} 次</small></button>
               {!can.ok && <span className="fc-why">{can.text}{can.waitSec ? `（${can.waitSec} 秒）` : ''}</span>}
@@ -872,11 +999,18 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         );
       })()}
 
+      {/* ===== V6.5 已關門：未登機名單（紐約） ===== */}
+      {g.gateClose && !g.ended && (
+        <GateClosePanel close={g.gateClose} crew={g.crew} paused={paused} msg={closeMsg} now={performance.now()}
+          onCheck={closeCheck} onAct={closeAct} />
+      )}
+
       {/* ===== V6.4 機邊托運娃娃車 ===== */}
       {g.stroller && !closing && (() => {
         const sp = g.pax.find((x) => x.id === g.stroller!.paxId);
         return sp ? <StrollerSheet st={g.stroller} pax={sp} staff={save.staff} paused={paused} slipped={slipped} wobble={wobble}
-          onTap={strTap} onHoldStart={startHold} onHoldEnd={(by) => endHold(by)}onHandover={strHandover} /> : null;
+          onTap={strTap} onHoldStart={startHold} onHoldEnd={(by) => endHold(by)} onHandover={strHandover}
+          crewAwaySec={!g.stroller.teach && !crewIdle(g.crew) ? searchEta(g.crew, g.t, RPG) : null} /> : null;
       })()}
       {toast && <div key={toast.id} className="st-toast" role="status"><b>{toast.title}</b><span>{toast.sub}</span></div>}
 

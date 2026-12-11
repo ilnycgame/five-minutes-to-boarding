@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.5.0-beta.1', date: '2026-12-11', channel: 'beta',
+    items: [
+      '紐約航班的最後登機加入「找人」：同事會提供未到旅客的線索，可以派機邊同事去找，自己繼續掃證。',
+      '機邊同事一次只能做一件事：去找人時，娃娃車要等他回來才能交接。',
+      '停止登機後先關門，查未登機旅客有沒有托運行李：沒有就拉掉，有就請機邊同事卸下來。',
+      '關門後處理太久會延誤起飛並扣分（不扣星）。',
+    ],
+  },
+  {
     version: '6.4.0', date: '2026-12-11', channel: 'stable',
     items: [
       '新增「機邊托運娃娃車」：曼谷、巴黎、紐約航班會有帶娃娃車的親子旅客。',
