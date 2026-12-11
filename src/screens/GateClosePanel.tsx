@@ -1,7 +1,7 @@
 // V6.5 已關門・未到名單（Issue #15，紐約）：查托運 → 沒有托運就拉掉、有托運就把全部行李條交給機邊同事卸載
 // 規則在 noShow.ts、流程在 Game.tsx；這裡只負責畫面與操作。視覺語言（Milu 素材包 FMB-issue15-ui-kit）：
 // 紫色＝可以按的動作、琥珀色＝等待中、綠色＝完成，每個狀態都有文字標籤。
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../focusTrap';
 import { Img } from '../art/Sprites';
 import { NO_SHOW, rowDone, delayPenalty, bagProgress, CREW_STATUS, BAG_TEXT, type CrewTask, type GateClose, type CloseRow } from '../noShow';
@@ -13,6 +13,8 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }
   onCheck: (paxId: number) => void; onAct: (paxId: number, act: 'pull' | 'offload') => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  // 一次只展開一位旅客（點開別人就收起這位）；處理完會收起，畫面上只留這位該做的下一步
+  const [openId, setOpenId] = useState<number | null>(null);
   useFocusTrap(box, 'open', '.gc-row:not(.done) .gc-who, .gc-row:not(.done) .gc-go', !paused);
   const end = close.doneAt ?? now;
   const d = delayPenalty((end - close.at) / 1000);
@@ -22,6 +24,7 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }
   const queued = close.rows.filter((r) => r.status === 'queued').length;
   const prog = bagProgress(close);
   const waiting = prog.total > 0 && prog.done < prog.total;
+  const others = close.rows.filter((r) => r.status === 'open').length; // 還沒派卸載、也還沒拉掉的旅客
   // 按下的按鈕處理完會消失（例如「通知卸載」）：焦點移到下一個還能操作的地方，鍵盤使用者不會掉到背景
   useEffect(() => {
     const el = box.current; if (!el || paused) return;
@@ -57,17 +60,19 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }
           {close.rows.map((r) => (
             <li key={r.paxId} className={`gc-row ${rowDone(r) ? 'done' : ''} ${r.status}`}>
               <div className="gc-line">
-                <button type="button" className="gc-who" aria-expanded={r.checked} disabled={rowDone(r) || r.checked} onClick={() => onCheck(r.paxId)}>
+                <button type="button" className="gc-who" aria-expanded={openId === r.paxId} disabled={rowDone(r)}
+                  onClick={() => { if (!r.checked) onCheck(r.paxId); setOpenId((o) => (o === r.paxId && r.checked ? null : r.paxId)); }}>
                   <b>{r.name}</b>
                   <span>{r.seat}・{r.where === 'missing' ? '未抵達登機門' : '在登機門未完成登機'}</span>
                   {!r.checked && !rowDone(r) && <em>點這裡查托運</em>}
                 </button>
-                {(r.checked || rowDone(r)) && <span className={`gc-pill amber`}>托運 {r.bags.length} 件</span>}
+                {(r.checked || rowDone(r)) && <span className="gc-pill amber">托運 {r.bags.length} 件</span>}
+                {openId !== r.paxId && (r.status === 'offloading' || r.status === 'queued') && <span className="gc-pill amber">{r.status === 'queued' ? '排隊中' : `已卸載 ${r.bagState.filter((b) => b === 'done').length}／${r.bags.length}`}</span>}
               </div>
-              {r.checked && r.bags.length === 0 && r.status === 'open' && (
+              {openId === r.paxId && r.checked && r.bags.length === 0 && r.status === 'open' && (
                 <div className="gc-none"><b>沒有托運行李</b><span>不必派機邊同事卸載，可直接拉客。</span></div>
               )}
-              {r.checked && r.bags.length > 0 && (
+              {openId === r.paxId && r.checked && r.bags.length > 0 && (
                 <ul className="gc-bags" aria-label={`${r.name} 的托運行李`}>
                   {r.bags.map((b, i) => {
                     const bs = r.status === 'queued' ? 'pending' : r.bagState[i];
@@ -81,7 +86,7 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }
                   })}
                 </ul>
               )}
-              {r.status === 'open' && r.checked ? (
+              {openId === r.paxId && r.status === 'open' && r.checked ? (
                 <div className="gc-acts">
                   {r.bags.length === 0
                     ? <button type="button" className="gc-go gc-pull" onClick={() => onAct(r.paxId, 'pull')}>從名單拉掉</button>
@@ -92,9 +97,9 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }
           ))}
         </ul>
         {waiting && (
-          <div className="gc-wait" role="status"><b>已關門・等待卸載</b><span>已回報 {prog.done}／{prog.total} 件</span><em>全部卸完後自動結算，不用再按一次。</em></div>
+          <div className="gc-wait" role="status"><b>已關門・等待卸載</b><span>已回報 {prog.done}／{prog.total} 件</span><em>{others ? `還有 ${others} 位待處理，全部處理完才結算` : '卸完自動結算，不用再按'}</em></div>
         )}
-        <div className={`gc-msg ${msg?.tone ?? ''}`} aria-live="polite">{msg ? msg.text : left ? `還有 ${left} 位待處理` : ''}</div>
+        <div className={`gc-msg ${msg?.tone ?? ''}`} aria-live="polite">{msg ? `${msg.text}${others && msg.tone !== 'bad' ? `還有 ${others} 位待處理。` : ''}` : others ? `還有 ${others} 位待處理，全部處理完才結算` : left ? '等待卸載回報' : ''}</div>
       </div>
     </>
   );

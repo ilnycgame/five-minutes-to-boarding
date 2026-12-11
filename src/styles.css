@@ -1206,6 +1206,23 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .fc-send small, .m960 .fc-crew-hint { display: none; }
 .m960 .fc-clue ~ .fc-foot { flex-wrap: nowrap; gap: 6px; }
 .m960 .fc-clue ~ .fc-foot .fc-call, .m960 .fc-clue ~ .fc-foot .fc-send { flex: 1 1 0; min-width: 0; justify-content: center; padding: 2px 8px; }
+/* 手機橫向（紐約最後登機）：狀態列＋一列按鈕，同一時間只留一個要處理的提示 */
+.m960 .fc-card.calm { width: 340px; gap: 4px; }
+.fc-bar { display: flex; align-items: center; gap: 4px; min-height: var(--tap, 44px); }
+.fc-chip { flex: none; font-size: max(13px, var(--fmin)); font-weight: 900; color: #fff; background: linear-gradient(#F7B955, #EE9A3A); border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
+.fc-status { flex: 1; min-width: 0; font-size: var(--fmin, 14px); font-weight: 900; color: #3C3555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-bar.s-busy .fc-status { color: #9A5B12; }
+.fc-bar.s-found .fc-status { color: #2F7255; }
+.fc-bar.s-clue .fc-status { color: #5B4385; }
+.fc-more { flex: none; min-height: var(--tap, 44px); min-width: 44px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: var(--fmin); font-weight: 800; color: #7C8798; cursor: pointer; }
+.fc-card.calm .fc-foot { flex-wrap: nowrap; gap: 6px; }
+.fc-card.calm .fc-foot > button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 2px 8px; min-height: var(--tap, 44px); }
+.fc-cluebtn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 2px #5B4385; background: #F5F1FC; font: inherit; font-size: max(15px, var(--fbody)); font-weight: 900; color: #4A3A78; cursor: pointer; white-space: nowrap; }
+.fc-card.calm .fc-send { font-size: max(14px, var(--fmin)); }
+.fc-clue.thin { position: relative; padding: 4px 40px 4px 8px; gap: 2px; }
+.fc-clue.thin .fc-clue-txt { font-size: max(15px, var(--fbody)); }
+.fc-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: #E8E4EF; color: #4A3A78; font: inherit; font-size: 18px; font-weight: 900; cursor: pointer; }
+.fc-bar button:focus-visible, .fc-cluebtn:focus-visible, .fc-x:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
 /* 托運畫面：機邊同事去找人了 */
 .st-staff.away .st-staff-img { filter: grayscale(.8) opacity(.35); }
 .st-staff.away .st-give { background: #EEF4FF; color: #3F5A8A; }

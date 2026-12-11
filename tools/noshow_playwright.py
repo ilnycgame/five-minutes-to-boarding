@@ -250,21 +250,52 @@ async def main():
         check('沒有程式錯誤（鍵盤）', not errs, errs)
         await ctx.close()
 
-        # ===== 9. 版面：1280×720、844×390、667×375 =====
+        # ===== 9. 版面：1280×720（完整卡片）、844×390／667×375（手機狀態列＋薄卡） =====
         for (w, h) in [(1280, 720), (844, 390), (667, 375)]:
             mob = h <= 430; tag = f'{w}x{h}'; pre = ('mobile_' if mob else 'desktop_') + tag
             for staff in ['idle', 'stroller']:
                 ctx, pg, errs = await fixture(b, f'staff={staff}&bags=2', {'width': w, 'height': h}, mob)
-                for sel in ['.fc-call', '.fc-send', '.fc-clue']:
-                    v = await in_view(pg, sel)
-                    check(f'{tag} {staff}：{sel} 完整在畫面內' + ('' if sel == '.fc-clue' else '、觸控 ≥ 44px'), v and v['ok'] and (sel == '.fc-clue' or v['h'] >= 44), v)
-                ov = await ev(pg, "(() => { const c = document.querySelector('.fc-card').getBoundingClientRect(); const e = document.querySelector('.act2, .act-grid'); if (!e) return true; const s = e.getBoundingClientRect(); return c.right <= s.left + 1 || c.bottom <= s.top + 1; })()")
-                check(f'{tag} {staff}：卡片不蓋住掃描／登機按鈕', ov)
-                fs = await ev(pg, MIN_FONT, '.fc-clue')
-                check(f'{tag} {staff}：線索文字 ≥ 12px', fs >= 11.9, fs)
-                await pg.screenshot(path=OUT + f'{pre}_clue_{staff}.png')
+                if mob:
+                    # 強制同時出現：櫃檯旅客對話、排隊旅客對話、最後廣播、協尋線索
+                    await ev(pg, "__fmb.pax.forEach((p) => { if (!p.boarded) p.line = p.state === 'counter' ? '這是我的登機證。' : '請問還要等多久？'; })")
+                    await pg.wait_for_timeout(400)
+                    bub = await ev(pg, "[...document.querySelectorAll('.bubble2')].filter((e) => e.offsetParent).length")
+                    check(f'{tag} {staff}：排隊旅客的對話先隱藏，只留櫃檯這位（≤ 1 個泡泡）', bub <= 1, bub)
+                    check(f'{tag} {staff}：最後廣播不另跳地勤訊息框', await pg.locator('.dlg.who-staff').count() == 0)
+                    bar = await pg.inner_text('.fc-bar')
+                    check(f'{tag} {staff}：狀態列一句話顯示現況', ('有協尋線索' in bar) if staff == 'idle' else ('交接娃娃車' in bar), bar)
+                    check(f'{tag} {staff}：協尋卡預設收起（沒有線索全文）', await pg.locator('.fc-clue').count() == 0)
+                    await pg.screenshot(path=OUT + f'{pre}_calm_{staff}.png')
+                    if staff == 'idle':
+                        await pg.click('.fc-cluebtn'); await pg.wait_for_timeout(250)
+                        thin = await pg.inner_text('.fc-clue.thin')
+                        check(f'{tag}：點開協尋線索：一句線索（林志明往 B15 走）', '林志明往 B15 走' in thin and '同事剛看到' not in thin, thin)
+                        for sel in ['.fc-call', '.fc-send', '.fc-clue.thin', '.fc-bar']:
+                            v = await in_view(pg, sel)
+                            check(f'{tag}：{sel} 完整在畫面內' + ('、觸控 ≥ 44px' if sel in ('.fc-call', '.fc-send') else ''), v and v['ok'] and (sel not in ('.fc-call', '.fc-send') or v['h'] >= 44), v)
+                        check(f'{tag}：薄卡顯示預計耗時', '約 45 秒' in await pg.inner_text('.fc-send'))
+                        await pg.screenshot(path=OUT + f'{pre}_calm_thin.png')
+                    ov = await ev(pg, "(() => { const c = document.querySelector('.fc-card').getBoundingClientRect(); const e = document.querySelector('.act2, .act-grid'); if (!e) return true; const s = e.getBoundingClientRect(); return c.right <= s.left + 1 || c.bottom <= s.top + 1; })()")
+                    check(f'{tag} {staff}：卡片不蓋住櫃檯按鈕', ov)
+                    fs = await ev(pg, MIN_FONT, '.fc-card')
+                    check(f'{tag} {staff}：最後登機卡文字 ≥ 12px', fs >= 11.9, fs)
+                    if staff == 'idle':
+                        t0 = await ev(pg, "__fmb.t"); await pg.wait_for_timeout(600)
+                        check(f'{tag}：薄卡開著時倒數繼續', await ev(pg, "__fmb.t") > t0)
+                        await pg.click('.fc-send'); await pg.wait_for_timeout(300)
+                        check(f'{tag}：選完自動收回，狀態列顯示「同事找人中」', await pg.locator('.fc-clue').count() == 0 and '同事找人中' in await pg.inner_text('.fc-bar'))
+                        ok_scan = await ev(pg, "(() => { const b = document.querySelector('.act2 .u-scan, .act2 .talk-first, .act-grid .u-board'); if (!b) return 'none'; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(e); })()")
+                        check(f'{tag}：櫃檯按鈕沒被遮住、可以按', ok_scan is True, ok_scan)
+                else:
+                    for sel in ['.fc-call', '.fc-send', '.fc-clue']:
+                        v = await in_view(pg, sel)
+                        check(f'{tag} {staff}：{sel} 完整在畫面內' + ('' if sel == '.fc-clue' else '、觸控 ≥ 44px'), v and v['ok'] and (sel == '.fc-clue' or v['h'] >= 44), v)
+                    fs = await ev(pg, MIN_FONT, '.fc-clue')
+                    check(f'{tag} {staff}：線索文字 ≥ 12px', fs >= 11.9, fs)
+                    await pg.screenshot(path=OUT + f'{pre}_clue_{staff}.png')
                 if staff == 'idle':
                     await to_close(pg)
+                    check(f'{tag}：關門後收掉對話與協尋卡，只留未到名單', await pg.locator('.dlg').count() == 0 and await pg.locator('.fc-card').count() == 0 and await pg.locator('.gc-sheet').count() == 1)
                     await pg.click('.gc-row >> nth=0 >> .gc-who'); await pg.wait_for_timeout(200)
                     for sel in ['.gc-row .gc-off', '.gc-row:nth-child(2) .gc-who']:
                         v = await in_view(pg, sel)
@@ -278,9 +309,47 @@ async def main():
                     check(f'{tag}：名單文字 ≥ 12px', fs >= 11.9, fs)
                     v = await in_view(pg, '.gc-wait')
                     check(f'{tag}：「等待卸載 已回報」在畫面內', v and v['ok'], v)
+                    check(f'{tag}：還有人沒處理：提示「還有 N 位待處理」，不是只要等', '還有 2 位待處理' in await pg.inner_text('.gc-wait'), await pg.inner_text('.gc-wait'))
                     await pg.screenshot(path=OUT + f'{pre}_close_partial.png')
                 check(f'沒有程式錯誤（{tag} {staff}）', not errs, errs)
                 await ctx.close()
+
+        # ===== 12. 關門：一位 2 件＋兩位 0 件，全部處理完才結算；一次只展開一位 =====
+        for (w, h) in [(844, 390), (1280, 720)]:
+            mob = h <= 430; tag = f'{w}x{h}'
+            ctx, pg, errs = await fixture(b, 'staff=idle&bags=2', {'width': w, 'height': h}, mob)
+            await to_close(pg)
+            n = await pg.locator('.gc-row').count()
+            await pg.click('.gc-row >> nth=0 >> .gc-who'); await pg.click('.gc-row >> nth=0 >> .gc-off')
+            await pg.click('.gc-row >> nth=1 >> .gc-who'); await pg.wait_for_timeout(200)
+            check(f'{tag}：一次只展開一位（點下一位，第一位收起）', await pg.locator('.gc-bags').count() == 0 and await pg.locator('.gc-row >> nth=1 >> .gc-none').count() == 1)
+            check(f'{tag}：收起的那位仍看得到卸載進度', '已卸載' in await pg.inner_text('.gc-row >> nth=0'), await pg.inner_text('.gc-row >> nth=0'))
+            await wait(pg, "() => __fmb.gateClose.rows[0].status === 'offloaded'", 7000); await pg.wait_for_timeout(1600)
+            check(f'{tag}：2 件都卸完、還有 {n - 1} 位 0 件沒處理：不能結算', not await ev(pg, "!!window.__fmb_result") and not await ev(pg, "!!__fmb.gateClose.doneAt"))
+            check(f'{tag}：提示還有幾位待處理', f'還有 {n - 1} 位待處理' in await pg.inner_text('.gc-msg'), await pg.inner_text('.gc-msg'))
+            await pg.click('.gc-row >> nth=1 >> .gc-pull'); await pg.wait_for_timeout(150)
+            for i in range(2, n):
+                await pg.click(f'.gc-row >> nth={i} >> .gc-who'); await pg.click(f'.gc-row >> nth={i} >> .gc-pull'); await pg.wait_for_timeout(150)
+            await wait(pg, "() => !!window.__fmb_result", 6000)
+            check(f'{tag}：全部處理完才結算', (await ev(pg, "window.__fmb_result"))['offloadedBags'] == 2)
+            check(f'沒有程式錯誤（{tag} 0＋2 件）', not errs, errs)
+            await ctx.close()
+
+        # ===== 13. 最後一件卸完、結算畫面出來前按暫停：等「繼續值勤」才結算 =====
+        ctx, pg, errs = await fixture(b, 'staff=idle&bags=1')
+        await to_close(pg)
+        n = await pg.locator('.gc-row').count()
+        for i in range(1, n):
+            await pg.click(f'.gc-row >> nth={i} >> .gc-who'); await pg.click(f'.gc-row >> nth={i} >> .gc-pull'); await pg.wait_for_timeout(120)
+        await pg.click('.gc-row >> nth=0 >> .gc-who'); await pg.click('.gc-row >> nth=0 >> .gc-off')
+        await wait(pg, "() => !!__fmb.gateClose.doneAt", 7000)
+        await ev(pg, "document.querySelector('.hpause').click()"); await pg.wait_for_timeout(3000)
+        check('全部處理完後按暫停：暫停中不會跳到結算', not await ev(pg, "!!window.__fmb_result") and await pg.locator('.pause2').count() == 1)
+        await pg.click('.pause2 .u-start')
+        await wait(pg, "() => !!window.__fmb_result", 5000)
+        check('按「繼續值勤」後才結算，且只結算一次', await ev(pg, "__fmb.log.filter((x) => x.startsWith('未登機旅客處理完成')).length") == 1)
+        check('沒有程式錯誤（暫停結算）', not errs, errs)
+        await ctx.close()
 
         # ===== 10. 正式版：沒有固定情境；其他航線不變；舊存檔 =====
         ctx, pg, errs = await ctx_with(b, REL, 'qa=noshow&staff=stroller&bags=0')

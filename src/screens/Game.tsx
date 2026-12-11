@@ -53,6 +53,8 @@ interface G {
   fx?: NoShowFixture | null;
 }
 
+/** V6.5 關門名單全部處理完後，停留多久才進結算（實際毫秒；暫停時不計） */
+const CLOSE_SETTLE_MS = 1200;
 const SPEED = (() => { try { return Number(new URLSearchParams(location.search).get('speed')) || 1; } catch { return 1; } })();
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const SCAN_DUR = [1.4, 1.0, 0.6, 0.35];
@@ -84,6 +86,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [closing, setClosing] = useState(false);
   const [fcOpen, setFcOpen] = useState(false); // 「最後登機」卡片展開／收合
+  const [clueOpen, setClueOpen] = useState(false); // V6.5 手機：協尋線索薄卡（選完自動收回）
+  const fcNote = useRef<{ text: string; until: number } | null>(null); // V6.5 手機：最近一次廣播結果（顯示在狀態列）
   const fbTimer = useRef<number>();
   const pid = useRef(1);
   // 使用最新的 onEnd（避免遊戲中切換音效等設定後，結算時寫回舊的存檔內容）
@@ -197,6 +201,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (tooLate.length) parts.push(`${tooLate.map((p) => p.name).join('、')} 已回應，但恐怕趕不上停止登機。`);
     if (!r.contacted.length) parts.push('已完成廣播，目前未收到回應。');
     const msg = { text: `${head}${parts.join('')}`, tone: (onTheWay.length ? 'good' : 'info') as 'good' | 'info' };
+    // V6.5 手機（紐約）：廣播結果只用一句話放在最後登機狀態列，不另外跳對話框
+    fcNote.current = { text: `第 ${r.callNo} 次廣播：${onTheWay.length ? onTheWay.map((p) => `${p.name} 約 ${etaSeconds(p, g.t, RPG)} 秒後到`).join('、') : tooLate.length ? '有回應，但恐怕趕不上' : '沒有回應'}`, until: performance.now() + 6000 };
+    setClueOpen(false);
     // 廣播推進時間時若觸發了航班事件視窗（對話泡泡在視窗開啟時不顯示），等視窗關閉後再顯示結果
     if (!g.ended) { if (g.modal) g.pendingFb = msg; else showFb(msg.text, msg.tone, 'staff', 3600); }
     redraw();
@@ -342,7 +349,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     step(NO_SHOW.DISPATCH_COST * RPG); // 交代同事也要時間（與廣播相同，推進同一個邏輯時鐘）
     if (g.ended || g.gateClose || !g.clue) { redraw(); return; }
     const d = dispatchSearch(g.clue, g.t, RPG);
-    g.clue = d.clue; g.crew = d.crew;
+    g.clue = d.clue; g.crew = d.crew; setClueOpen(false);
     g.log.push(`派機邊同事去找 ${who}`);
     showFb(`已請機邊同事去找 ${who}，約 ${NO_SHOW.SEARCH_SEC} 秒後回報。你可以繼續處理其他旅客。`, 'info', 'staff', 3200);
     redraw();
@@ -389,6 +396,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   function tickClose(realMs: number) {
     const c = g.gateClose; if (!c || g.ended) return;
     if (pausedRef.current) { c.at += realMs; if (c.doneAt) c.doneAt += realMs; g.crew = shiftCrew(g.crew, realMs); return; }
+    // 全部處理完：停 1.2 秒讓玩家看到結果才結算；暫停時（doneAt 跟著往後延）不會跳到結算
+    if (c.doneAt) { if (performance.now() - c.doneAt >= CLOSE_SETTLE_MS) endFlight(c.early); return; }
     const r = tickOffload(c, g.crew, performance.now());
     if (r) {
       g.gateClose = r.close; g.crew = r.crew;
@@ -406,8 +415,6 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.score = Math.max(0, g.score - d.penalty);
     g.log.push(`未登機旅客處理完成，延誤 ${d.delaySec} 秒${d.penalty ? `（−${d.penalty} 分）` : ''}`);
     setCloseMsg({ text: `全部處理完成，可以關艙門起飛了。${d.penalty ? `關門後延誤 ${Math.round(d.delaySec)} 秒，扣 ${d.penalty} 分。` : ''}`, tone: 'good' });
-    const early = c.early;
-    window.setTimeout(() => { if (mounted.current && !g.ended) endFlight(early); }, 1200);
   }
 
   // ===== 結束 =====
@@ -818,6 +825,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const tColor = gameSec > 120 ? 'blue' : gameSec > 60 ? 'yellow' : 'red';
   const mm = String(Math.floor(gameSec / 60)).padStart(2, '0'); const ss = String(gameSec % 60).padStart(2, '0');
   const cp = counterPax();
+  // V6.5 手機橫向（紐約最後登機）：同一時間只留一個要處理的提示。
+  // 地勤的一般訊息（廣播、找人結果）收進最後登機狀態列；排隊旅客的對話泡泡先隱藏，只留櫃檯這位
+  const calm = !!g.noShow && !!g.finalCalled && !!document.querySelector('.frame.m960');
   const ip = inspectId != null ? g.pax.find((x) => x.id === inspectId) : undefined;
   const vp = ip && (ip.state === 'queue' || ip.state === 'waiting') ? ip : cp;
   const boardedN = g.pax.filter((p) => p.boarded).length;
@@ -915,7 +925,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         {cp && <div className="spot" style={{ left: COUNTER_X - 30, top: FEET - 34 }} />}
         {overflowQ > 0 && <div className="q-more">還有 <b>{overflowQ}</b> 位旅客排隊中</div>}
         {g.pax.map((p) => (
-          <PaxSprite key={p.id} p={p} pos={posOf(p)} active={p.state === 'counter'} showLine={p.state !== 'queue' || p.id === bubbleId} onTap={() => { if (p.state === 'counter') { setInspectId(null); doScan(); } else if (!T && (p.state === 'queue' || p.state === 'waiting')) { audio.play('pop'); setInspectId(p.id); } }} inspected={vp === p && p.state !== 'counter'} />
+          <PaxSprite key={p.id} p={p} pos={posOf(p)} active={p.state === 'counter'} showLine={calm ? p.state === 'counter' || p.state === 'boarding' : p.state !== 'queue' || p.id === bubbleId} onTap={() => { if (p.state === 'counter') { setInspectId(null); doScan(); } else if (!T && (p.state === 'queue' || p.state === 'waiting')) { audio.play('pop'); setInspectId(p.id); } }} inspected={vp === p && p.state !== 'counter'} />
         ))}
         {!T && <div className="popups">{popups.map((pp) => <div key={pp.id} className={`popup ${pp.good ? 'pg' : 'pb'}`}>{pp.text}</div>)}</div>}
         {lastMinute && !T && <div className="lastmin" />}
@@ -972,6 +982,52 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         const can = canReannounce(callState());
         const left = FC.MAX_MANUAL - g.manualCalls;
         const miss = missingPassengers(g.late);
+        if (calm) {
+          // ===== V6.5 手機橫向（紐約）：一條狀態列＋一列按鈕；協尋線索點開才顯示，選完自動收回 =====
+          const tg = clueTarget(); const lateTg = clueLate();
+          const pending = !!g.clue && !g.clue.used && !!lateTg && !lateTg.contacted;
+          const ds = dispatchState();
+          const k = g.crew.kind;
+          const note = fcNote.current && fcNote.current.until > performance.now() ? fcNote.current.text : null;
+          const status = k === 'search' ? `同事找人中 ${crewEta(g.crew, g.t, RPG)}秒`
+            : g.clue?.result === 'found' && tg ? (tg.boarded ? `${tg.name} 已登機` : `已找到 ${tg.name}，請掃證`)
+            : g.clue?.result === 'notFound' && tg ? `沒找到 ${tg.name}`
+            : note ? note
+            : k === 'stroller' ? `同事交接娃娃車 ${crewEta(g.crew, g.t, RPG)}秒`
+            : pending ? '有協尋線索'
+            : `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
+          const showThin = pending && clueOpen;
+          return (
+            <div className={`fc-card calm ${fcOpen ? 'open' : ''}`} aria-label="最後登機">
+              <div className={`fc-bar s-${k !== 'idle' ? 'busy' : g.clue?.result ?? (pending ? 'clue' : 'none')}`}>
+                <b className="fc-chip">最後登機</b>
+                <span className="fc-status" role="status">{status}</span>
+                <button className="fc-more" aria-expanded={fcOpen} onClick={() => { audio.play('click'); setFcOpen((o) => !o); setClueOpen(false); }}>{fcOpen ? '收合' : '詳情'}</button>
+              </div>
+              {fcOpen && (
+                <div className="fc-body">
+                  {miss.length ? miss.map((p) => (
+                    <div key={p.id} className={`fc-pax ${p.contacted ? 'go' : ''}`}><b>{p.name}</b><span>{p.contacted ? (p.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG ? `已聯繫，約 ${etaSeconds(p, g.t, RPG)} 秒後抵達` : '已聯繫，恐怕趕不上') : '尚未抵達登機門'}</span></div>
+                  )) : <div className="fc-pax none">目前沒有尚未抵達登機門的旅客</div>}
+                </div>
+              )}
+              {showThin && tg && (
+                <div className="fc-clue thin" role="group" aria-label="協尋線索">
+                  <button className="fc-x" aria-label="收起協尋線索" onClick={() => setClueOpen(false)}>×</button>
+                  <div className="fc-clue-head"><Img k="fc_clue" className="fc-ic" /><span className="fc-clue-txt">{g.clue!.text.replace('同事剛看到他', tg.name).replace('他', tg.name)}</span></div>
+                  {k !== 'idle' && <div className={`fc-crew k-${k}`}><Img k="fc_staff_busy" className="fc-ic sm" /><b>同事{CREW_STATUS[k]}</b><span>約 {crewEta(g.crew, g.t, RPG)} 秒</span></div>}
+                </div>
+              )}
+              {!fcOpen && (
+                <div className="fc-foot">
+                  {pending && !showThin && <button className="fc-cluebtn" onClick={() => { audio.play('click'); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" />協尋線索</button>}
+                  {showThin && <button className="fc-send" disabled={!ds.ok} onClick={dispatch}>{ds.ok ? `派人找・約 ${NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒` : '目前無法派遣'}</button>}
+                  <button className="fc-call" disabled={!can.ok} onClick={reannounce}>再次廣播<small>剩 {left} 次</small></button>
+                </div>
+              )}
+            </div>
+          );
+        }
         return (
           <div className={`fc-card ${fcOpen ? 'open' : ''}`} aria-label="最後登機">
             <button className="fc-head" aria-expanded={fcOpen} onClick={() => { audio.play('click'); setFcOpen((o) => !o); }}>
@@ -1056,7 +1112,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           </div>
         </div>
       )}
-      {feedback && !modal && !T && !g.stroller && (
+      {feedback && !modal && !T && !g.stroller && !g.gateClose && !(calm && feedback.who === 'staff' && feedback.tone !== 'bad') && (
         <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
           <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
           <div className="dlg-body">
