@@ -1026,7 +1026,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                   {k !== 'idle' && <div className={`fc-crew k-${k}`}><Img k="fc_staff_busy" className="fc-ic sm" /><b>同事{CREW_STATUS[k]}</b><span>約 {crewEta(g.crew, g.t, RPG)} 秒</span></div>}
                 </div>
               )}
-              {!fcOpen && (
+              {/* 「詳情」只展開名單；操作鈕一直留著，不用先收合才能做下一步 */}
+              {(
                 <div className="fc-foot">
                   {pending && !showThin && <button className={`fc-cluebtn ${suggest === 'send' ? 'suggest' : ''}`} onClick={() => { audio.play('click'); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" /><span>協尋線索</span></button>}
                   {showThin && <button className={`fc-send ${suggest === 'send' ? 'suggest' : ''}`} disabled={!ds.ok} onClick={dispatch}>{ds.ok ? <><span>派人找</span><small>約 {NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒</small></> : <><span>目前無法派遣</span><small>同事{CREW_STATUS[k]}</small></>}</button>}
