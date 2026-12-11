@@ -17,7 +17,8 @@ import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
 import { GateClosePanel } from './GateClosePanel';
-import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, type CrewTask, type Clue, type GateClose } from '../noShow';
+import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
+import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
 type Modal =
@@ -48,6 +49,8 @@ interface G {
   // V6.5 未到旅客處理（Issue #15，首版只有紐約）：機邊同事（共用人力）、找人線索、關門後的未登機名單
   noShow: boolean; crew: CrewTask; clue: Clue | null; gateClose: GateClose | null;
   closeDelay?: number; delayPenalty?: number;
+  /** QA 固定情境（只在 VITE_FMB_QA 建置） */
+  fx?: NoShowFixture | null;
 }
 
 const SPEED = (() => { try { return Number(new URLSearchParams(location.search).get('speed')) || 1; } catch { return 1; } })();
@@ -111,7 +114,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const rank = rankOf(save.xp);
     const challenge = !!save.challenge && rank >= 4;
     const unlocked = eventsUnlocked(rank);
-    const { pax, late } = generateFlight(dest, save, rank, challenge);
+    // QA 固定情境（Issue #15）：只在 VITE_FMB_QA=1 的建置中存在；正式版這段會被移除
+    const FX = import.meta.env.VITE_FMB_QA === '1' ? readNoShowFixture(dest.id) : null;
+    let { pax, late } = generateFlight(dest, save, rank, challenge);
+    for (let i = 0; FX && !late.length && i < 60; i++) ({ pax, late } = generateFlight(dest, save, rank, challenge));
     const flightSec = flightGameSeconds(dest); // 依航線 3:30～5:00（見 timing.ts）
     const total = flightSec * REAL_PER_GAME_SEC;
     const order = new Map<number, number>();
@@ -128,8 +134,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       served: new Set(), manualCalls: 0, lastManualAt: null,
       talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
-      noShow: isNoShowRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null,
+      noShow: isNoShowRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, fx: FX,
     };
+    if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
   const g = gRef.current;
   if (SPEED !== 1) (window as any).__fmb = g; // 僅在測試加速模式下開放檢查用
@@ -292,7 +299,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const strHandover = () => {
     const st = g.stroller; if (!st || !canHandover(st) || g.ended || pausedRef.current) return;
     // V6.5：機邊同事是共用人力，去找人時要等他回來才能交接（首次教學不受影響，避免倒數暫停時卡住）
-    if (!st.teach && !crewIdle(g.crew)) { showFb(`機邊同事去找人了，約 ${searchEta(g.crew, g.t, RPG)} 秒後回來。`, 'info'); redraw(); return; }
+    if (!st.teach && !crewIdle(g.crew)) { showFb(`機邊同事${CREW_STATUS[g.crew.kind]}，約 ${crewEta(g.crew, g.t, RPG)} 秒後回來。`, 'info'); redraw(); return; }
     const p = g.pax.find((x) => x.id === st.paxId); if (!p || p.boarded) return;
     g.stroller = handover(st);
     p.strollerDone = true;
@@ -302,6 +309,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     p.sat += 14; g.strollerDone++;
     boardPax(p, true); p.line = '謝謝！'; p.note = '娃娃車已交機邊托運・完成登機';
     g.log.push(`${p.name}：娃娃車交給機邊同事，完成登機`);
+    // V6.5（紐約）：同事把娃娃車推到機邊，這段時間不能派去找人或卸行李（共用人力）
+    if (g.noShow) g.crew = carryStroller(p.id, g.t, RPG);
     const first = !g.strollerAch && !(save.achievements || []).includes(STROLLER_ACH.id);
     if (first) g.strollerAch = true;
     g.strollerTeach = false;
@@ -319,9 +328,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
 
   // ===== V6.5 未到旅客處理（Issue #15，紐約）=====
   const [closeMsg, setCloseMsg] = useState<{ text: string; tone: 'info' | 'bad' | 'good' } | null>(null);
-  const clueTarget = () => (g.clue ? g.late.find((l) => l.id === g.clue!.paxId) ?? null : null);
+  // 線索的旅客：還沒到（g.late），或找到後已回到登機門（g.pax）
+  const clueLate = () => (g.clue ? g.late.find((l) => l.id === g.clue!.paxId && l.state === 'waiting') ?? null : null);
+  const clueTarget = () => (g.clue ? clueLate() ?? g.pax.find((p) => p.id === g.clue!.paxId) ?? null : null);
   const dispatchState = () => canDispatch({ clue: g.clue, crew: g.crew, finalCalled: !!g.finalCalled, ended: g.ended || !!g.gateClose,
-    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller, target: clueTarget() });
+    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller, target: clueLate() });
   /** 派機邊同事去找人：交代同事花一點時間（DISPATCH_COST），之後同事約 SEARCH_SEC 遊戲秒後回報 */
   function dispatch() {
     const ok = dispatchState();
@@ -369,19 +380,21 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     } else {
       const s = requestOffload(c, g.crew, paxId, performance.now());
       g.gateClose = s.close; g.crew = s.crew;
-      g.log.push(`${r.name}：派機邊同事卸下托運行李 ${r.bags.length} 件（${r.bags.join('、')}）${s.queued ? '，排隊中' : ''}`); audio.play('pa');
-      setCloseMsg({ text: s.queued ? `${r.name} 的行李條已交給機邊同事，他卸完目前這位就接著處理。` : `已把 ${r.name} 的行李條 ${r.bags.join('、')} 交給機邊同事，卸下後會回報。`, tone: 'info' });
+      g.log.push(`${r.name}：通知機邊同事卸載 ${r.bags.length} 件（${r.bags.join('、')}）${s.queued ? '，排隊中' : ''}`); audio.play('pa');
+      setCloseMsg({ text: s.queued ? `${r.name} 的 ${r.bags.length} 件行李條已交給機邊同事，他卸完目前這位就接著處理。` : `已把 ${r.name} 的 ${r.bags.length} 件行李條交給機邊同事，每件卸下都會回報。`, tone: 'info' });
     }
     finishCloseIfDone(); redraw();
   }
   /** 關門後每一幀：卸載回報、全部完成後結算（暫停時延誤與卸載時間一起暫停） */
   function tickClose(realMs: number) {
     const c = g.gateClose; if (!c || g.ended) return;
-    if (pausedRef.current) { c.at += realMs; if (c.doneAt) c.doneAt += realMs; if (g.crew.kind === 'offload') g.crew = { ...g.crew, until: g.crew.until + realMs }; return; }
+    if (pausedRef.current) { c.at += realMs; if (c.doneAt) c.doneAt += realMs; g.crew = shiftCrew(g.crew, realMs); return; }
     const r = tickOffload(c, g.crew, performance.now());
     if (r) {
       g.gateClose = r.close; g.crew = r.crew;
-      if (r.reported) { g.log.push(`${r.reported.name}：行李已卸下（${r.reported.bags.length} 件），完成拉客`); audio.play('ok'); setCloseMsg({ text: `機邊同事回報：${r.reported.name} 的行李 ${r.reported.bags.length} 件已卸下，完成拉客。`, tone: 'good' }); }
+      for (const a of r.acked) g.log.push(`${a.row.name}：行李條 ${a.row.bags[a.idx]} 已卸載`);
+      if (r.reported) { audio.play('ok'); g.log.push(`${r.reported.name}：托運行李 ${r.reported.bags.length} 件全部卸下，完成拉客`); setCloseMsg({ text: `機邊同事回報：${r.reported.name} 的行李 ${r.reported.bags.length} 件全部卸下，完成拉客。`, tone: 'good' }); }
+      else if (r.acked.length) { audio.play('click'); const a = r.acked[r.acked.length - 1]; setCloseMsg({ text: `機邊同事回報：行李條 ${a.row.bags[a.idx]} 已卸下。`, tone: 'info' }); }
       finishCloseIfDone();
     }
   }
@@ -441,7 +454,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge,
       strollers: g.strollerDone, strollerCoins: strollerCoins(g.strollerDone), midAch: g.strollerAch ? [STROLLER_ACH.id] : [],
       search: g.clue?.used ? (g.clue.result ?? null) : null, closeDelay: g.closeDelay, delayPenalty: g.delayPenalty,
-      offloadedBags: g.gateClose ? g.gateClose.rows.filter((r) => r.status === 'offloaded').reduce((a, r) => a + r.bags.length, 0) : 0,
+      offloadedBags: g.gateClose ? g.gateClose.rows.reduce((a, r) => a + r.bagState.filter((b) => b === 'done').length, 0) : 0,
       pulledPax: g.gateClose ? g.gateClose.rows.length : 0 };
     const { stars } = computeStars(base0);
     const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
@@ -491,7 +504,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     showFb(`${lead}${dest.flightNo} 飛往${dest.city}的旅客，請盡速前往 ${g.gate} 登機門。${back ? `已請候機區 ${back} 位旅客回到櫃檯。` : ''}${miss ? `尚未抵達登機門 ${miss} 位，可以再次廣播聯繫。` : ''}`, 'info', 'staff', 3400);
     g.log.push(reason === 'early' ? '最後登機廣播（場內已清空）' : '最後登機廣播');
     // V6.5（紐約）：第一次廣播後仍有旅客沒到 → 同事提供線索，玩家可以派機邊同事去找（每班最多一位）
-    if (g.noShow && !g.clue) { g.clue = makeClue(missingPassengers(g.late)); if (g.clue) g.log.push(`線索：${g.clue.text}`); }
+    if (g.noShow && !g.clue) {
+      g.clue = makeClue(missingPassengers(g.late));
+      if (g.clue && g.fx) g.clue = fixtureClue(g.clue, g.fx);
+      if (g.clue) g.log.push(`線索：${g.clue.text}`);
+    }
     // 提早進入時在桌面展開卡片，讓玩家看到尚未抵達的旅客；手機畫面空間小，維持收合（收合時仍顯示人數與「再次廣播」）
     if (reason === 'early' && !document.querySelector('.frame.m960')) setFcOpen(true);
   }
@@ -509,6 +526,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         showFb(res.arrivedSoon ? (late ? `同事找到 ${who} 了，但已經來不及趕到登機門。` : `同事找到 ${who} 了，正帶他回到登機門，記得照常掃描登機證。`) : `同事回報：沒找到 ${who}，他可能還在路上，也可以再廣播一次。`, res.arrivedSoon && !late ? 'good' : 'info', 'staff', 3400);
       }
     }
+    { const c = resolveCarry(g.crew, g.t + dt); if (c) { g.crew = c; g.log.push('機邊同事推完娃娃車，回到登機門'); } }
     g.t += dt;
     const decay = 1.05 * [1, 0.7, 0.45][up.seats || 0];
     for (const p of g.pax) {
@@ -972,27 +990,41 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               </div>
             )}
             {g.clue && (() => {
-              // V6.5（紐約）：線索與派人找。同事是共用人力，忙碌中看得出來；同事忙時仍可再廣播
-              const tg = clueTarget(); const ds = dispatchState();
+              // V6.5（紐約）：協尋線索與機邊同事狀態。卡片不是視窗，派人後可以繼續掃證；同事忙時仍可再次廣播
+              const tg = clueTarget();
+              if (!tg) return null;
+              const searching = g.crew.kind === 'search';
+              if (!searching && !g.clue.used && (!clueLate() || tg.contacted)) return null;
+              const ds = dispatchState();
               const remain = Math.round((g.total - g.t) / RPG);
               const tight = remain < NO_SHOW.SEARCH_SEC + NO_SHOW.DISPATCH_COST + FC.ARRIVE_CUTOFF;
-              const searching = g.crew.kind === 'search';
-              if (!tg) return null;
-              if (!searching && !g.clue.used && (tg.state !== 'waiting' || tg.contacted)) return null;
+              const kind = g.crew.kind;
+              const crewLine = g.clue.result
+                ? (g.clue.result === 'found' ? `找到 ${tg.name}，正帶他回登機門` : `沒找到 ${tg.name}，他可能還在路上`)
+                : searching ? `約 ${crewEta(g.crew, g.t, RPG)} 秒後回報`
+                : kind !== 'idle' ? `約 ${crewEta(g.crew, g.t, RPG)} 秒後回來`
+                : g.clue.used ? '' : <>預計耗時：約 {NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒<span className="fc-long">（交代 {NO_SHOW.DISPATCH_COST}＋找人 {NO_SHOW.SEARCH_SEC}）</span></>;
               return (
-                <div className={`fc-clue ${searching ? 'busy' : ''}`} role="group" aria-label="未到旅客線索">
-                  <div className="fc-clue-txt"><b>線索</b>{g.clue.text}（{tg.name}）</div>
-                  {searching ? <div className="fc-crew" role="status">機邊同事去找 {tg.name} 中・約 {searchEta(g.crew, g.t, RPG)} 秒後回報</div>
-                    : g.clue.result ? <div className={`fc-crew ${g.clue.result === 'found' ? 'ok' : ''}`}>{g.clue.result === 'found' ? `同事找到 ${tg.name}，正帶他回來` : `同事沒找到 ${tg.name}`}</div>
-                    : (<>
-                      <button className="fc-send" disabled={!ds.ok} onClick={dispatch}>派機邊同事去找<small>約 {NO_SHOW.SEARCH_SEC} 秒・交代 {NO_SHOW.DISPATCH_COST} 秒</small></button>
-                      {!ds.ok ? <span className="fc-why">{ds.text}</span> : tight ? <span className="fc-why">剩 {fmtGameTime(Math.max(0, remain))}，找到也可能趕不上</span> : null}
-                    </>)}
+                <div className={`fc-clue ${kind !== 'idle' ? 'busy' : ''} ${g.clue.result ?? ''}`} role="group" aria-label="協尋線索">
+                  <div className="fc-clue-head"><Img k="fc_clue" className="fc-ic" /><b>協尋線索</b><span className="fc-clue-txt">{g.clue.text.replace('他', tg.name)}</span></div>
+                  <div className="fc-clue-sub">{g.clue.result === 'found' ? '回到登機門後仍要掃證才算登機。' : '旅客回來後仍要掃證才算登機；倒數繼續，不延長登機時間。'}</div>
+                  <div className={`fc-crew k-${g.clue.result ? g.clue.result : kind}`} role="status">
+                    <Img k="fc_staff_busy" className="fc-ic sm" />
+                    <b>機邊同事：{g.clue.result ? '已回報' : CREW_STATUS[kind]}</b>
+                    {crewLine && <span>{crewLine}</span>}
+                    {!g.clue.used && kind !== 'idle' && <span className="fc-crew-hint">忙碌時仍可再次廣播</span>}
+                  </div>
+                  {!g.clue.used && !ds.ok && ds.reason !== 'busy' && <div className="fc-why">{ds.text}</div>}
+                  {!g.clue.used && ds.ok && tight && <div className="fc-why warn">剩 {fmtGameTime(Math.max(0, remain))}，派人找到也可能趕不上</div>}
                 </div>
               );
             })()}
             <div className="fc-foot">
               <button className="fc-call" disabled={!can.ok} onClick={reannounce}>再次廣播<small>剩 {left} 次</small></button>
+              {g.clue && !g.clue.used && clueLate() && !clueLate()!.contacted && (() => {
+                const ds = dispatchState();
+                return <button className="fc-send" disabled={!ds.ok} onClick={dispatch} aria-describedby="fc-send-why">{ds.ok ? '請同事協尋' : '目前無法派遣'}<small id="fc-send-why">{ds.ok ? `約 ${NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒` : ds.reason === 'busy' ? `同事${CREW_STATUS[g.crew.kind]}` : ds.text}</small></button>;
+              })()}
               {!can.ok && <span className="fc-why">{can.text}{can.waitSec ? `（${can.waitSec} 秒）` : ''}</span>}
             </div>
           </div>
@@ -1010,7 +1042,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         const sp = g.pax.find((x) => x.id === g.stroller!.paxId);
         return sp ? <StrollerSheet st={g.stroller} pax={sp} staff={save.staff} paused={paused} slipped={slipped} wobble={wobble}
           onTap={strTap} onHoldStart={startHold} onHoldEnd={(by) => endHold(by)} onHandover={strHandover}
-          crewAwaySec={!g.stroller.teach && !crewIdle(g.crew) ? searchEta(g.crew, g.t, RPG) : null} /> : null;
+          crewAwaySec={!g.stroller.teach && !crewIdle(g.crew) ? crewEta(g.crew, g.t, RPG) : null} crewAwayLabel={CREW_STATUS[g.crew.kind]} /> : null;
       })()}
       {toast && <div key={toast.id} className="st-toast" role="status"><b>{toast.title}</b><span>{toast.sub}</span></div>}
 

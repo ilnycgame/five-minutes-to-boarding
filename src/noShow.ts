@@ -54,19 +54,39 @@ export function makeCheckedBags(rand: () => number = Math.random): string[] {
 }
 
 // ---- 機邊同事（共用人力）----
-/** 機邊同事目前在做什麼：待命、找人（到遊戲時間 until）、卸行李（到實際時間 until） */
+/**
+ * 機邊同事目前在做什麼：待命、找人（到遊戲時間 until）、把娃娃車推到機邊（到遊戲時間 until）、卸行李（實際時間）。
+ * 卸行李一件一件回報：ackAt[i] 是第 i 件行李回報卸下的實際時間（performance.now()），until＝最後一件。
+ */
 export type CrewTask =
   | { kind: 'idle' }
   | { kind: 'search'; paxId: number; until: number; found: boolean }
-  | { kind: 'offload'; paxId: number; until: number; bags: number };
+  | { kind: 'stroller'; paxId: number; until: number }
+  | { kind: 'offload'; paxId: number; until: number; bags: number; ackAt: number[] };
 export const crewIdle = (c: CrewTask) => c.kind === 'idle';
 export function crewLabel(c: CrewTask, name?: string): string {
   switch (c.kind) {
     case 'idle': return '待命';
     case 'search': return `去找${name ?? '旅客'}`;
+    case 'stroller': return '把娃娃車推到機邊';
     case 'offload': return `卸${name ?? '旅客'}的行李（${c.bags} 件）`;
   }
 }
+/** 同事狀態的短標籤（畫面上搭配 fc_staff_busy 圖示；忙碌原因要分開寫，不只寫「忙碌」） */
+export const CREW_STATUS: Record<CrewTask['kind'], string> = { idle: '可派遣', search: '找人中', stroller: '交接娃娃車中', offload: '卸載中' };
+
+/**
+ * ★ 交接娃娃車後，機邊同事把車推到機邊、交給裝載組要多久（遊戲秒）。
+ * Issue #15：同事同一時間只能做一件事（找人／卸行李／娃娃車交接）。V6.4 的交接只是點一下，
+ * 若不占用時間就不會和找人互相排擠，所以首版在紐約讓同事交接後離開登機門這段時間（其他航線不變）。
+ */
+export const STROLLER_CARRY_SEC = 20;
+/** 娃娃車交接後，同事推車離開（只在紐約）。t＝交接當下的邏輯時鐘 */
+export const carryStroller = (paxId: number, t: number, rpg: number): CrewTask => ({ kind: 'stroller', paxId, until: t + STROLLER_CARRY_SEC * rpg });
+/** 同事推完娃娃車回到登機門（遊戲時間到）：回到待命 */
+export const resolveCarry = (c: CrewTask, t: number): CrewTask | null => (c.kind === 'stroller' && t >= c.until ? { kind: 'idle' } : null);
+/** 同事還要多久才回來（遊戲秒，顯示用；找人、推娃娃車用遊戲時鐘） */
+export const crewEta = (c: CrewTask, t: number, rpg: number) => (c.kind === 'search' || c.kind === 'stroller' ? Math.max(0, Math.ceil((c.until - t) / rpg - 1e-6)) : 0);
 
 // ---- 找人 ----
 export interface Clue {
@@ -90,7 +110,7 @@ export function makeClue<T extends { id: number; contacted?: boolean }>(missing:
 export type DispatchBlock = 'used' | 'busy' | 'contacted' | 'arrived' | 'ended' | 'notFinal' | 'paused';
 export const DISPATCH_TEXT: Record<DispatchBlock, string> = {
   used: '這班已經派過人了',
-  busy: '機邊同事正在忙',
+  busy: '機邊同事正在忙，可以先再廣播',
   contacted: '旅客已經聯繫上，正在趕來',
   arrived: '旅客已經到登機門了',
   ended: '已停止登機',
@@ -117,7 +137,7 @@ export function dispatchSearch(clue: Clue, t: number, rpg: number): { clue: Clue
 }
 
 /** 派人後預計還要幾遊戲秒才有結果（顯示用） */
-export const searchEta = (crew: CrewTask, t: number, rpg: number) => (crew.kind === 'search' ? Math.max(0, Math.ceil((crew.until - t) / rpg - 1e-6)) : 0);
+export const searchEta = (crew: CrewTask, t: number, rpg: number) => (crew.kind === 'search' ? crewEta(crew, t, rpg) : 0);
 
 /**
  * 找人回報：到時間就讓同事回來。找到 → 旅客改在「現在」抵達登機門（不會比原本自然抵達更晚），仍要照常掃證；
@@ -138,6 +158,9 @@ export function resolveSearch<T extends { id: number; spawnAt: number; contacted
 
 // ---- 關門後：查托運、拉客或卸行李 ----
 export type RowStatus = 'open' | 'queued' | 'offloading' | 'offloaded' | 'pulled';
+/** 每件行李的狀態：待卸載（還沒交給同事，或排隊中）→ 卸載中 → 已卸載（同事回報） */
+export type BagState = 'pending' | 'unloading' | 'done';
+export const BAG_TEXT: Record<BagState, string> = { pending: '待卸載', unloading: '卸載中', done: '已卸載' };
 export interface CloseRow {
   paxId: number;
   name: string;
@@ -145,6 +168,8 @@ export interface CloseRow {
   /** 未抵達登機門，或已在門口但沒有完成登機 */
   where: 'missing' | 'atGate';
   bags: string[];
+  /** 每件行李的卸載狀態（與 bags 一一對應）；每件都要有回報才算完成 */
+  bagState: BagState[];
   /** 玩家點開過這位旅客（才看得到件數與行李條） */
   checked: boolean;
   status: RowStatus;
@@ -160,20 +185,27 @@ export interface GateClose {
 
 /** 關門時要處理的名單：本航班、尚未登機、沒有被正確拒絕或引導（未抵達＋在門口沒登機） */
 export function closeRows(scene: (Pick<Pax, 'id' | 'name' | 'seat' | 'checkedBags'> & { outcome: string })[], missing: Pick<Pax, 'id' | 'name' | 'seat' | 'checkedBags'>[]): CloseRow[] {
-  const row = (p: Pick<Pax, 'id' | 'name' | 'seat' | 'checkedBags'>, where: CloseRow['where']): CloseRow =>
-    ({ paxId: p.id, name: p.name, seat: p.seat, where, bags: p.checkedBags ?? [], checked: false, status: 'open' });
+  const row = (p: Pick<Pax, 'id' | 'name' | 'seat' | 'checkedBags'>, where: CloseRow['where']): CloseRow => {
+    const bags = p.checkedBags ?? [];
+    return { paxId: p.id, name: p.name, seat: p.seat, where, bags, bagState: bags.map(() => 'pending'), checked: false, status: 'open' };
+  };
   return [...missing.map((p) => row(p, 'missing')), ...scene.filter((p) => p.outcome === 'notBoarded').map((p) => row(p, 'atGate'))];
 }
 
-export const rowDone = (r: CloseRow) => r.status === 'pulled' || r.status === 'offloaded';
-export const allDone = (c: GateClose) => c.rows.every(rowDone);
+export const rowDone = (r: CloseRow) => r.status === 'pulled' || (r.status === 'offloaded' && r.bagState.every((b) => b === 'done'));
+export const allDone = (c: GateClose) => c.rows.length > 0 && c.rows.every(rowDone);
+/** 已回報卸下的行李件數／需要卸的總件數（已派卸載或排隊中的旅客） */
+export function bagProgress(c: GateClose): { done: number; total: number } {
+  const rows = c.rows.filter((r) => r.status === 'queued' || r.status === 'offloading' || r.status === 'offloaded');
+  return { done: rows.reduce((a, r) => a + r.bagState.filter((b) => b === 'done').length, 0), total: rows.reduce((a, r) => a + r.bags.length, 0) };
+}
 
 export type RowAct = 'pull' | 'offload';
 export type ActBlock = 'unchecked' | 'hasBags' | 'noBags' | 'done';
 export const ACT_TEXT: Record<ActBlock, string> = {
   unchecked: '先點旅客，查有沒有托運行李',
   hasBags: '這位旅客有托運行李，要先請機邊同事卸下來才能拉掉',
-  noBags: '這位旅客沒有托運行李，直接從名單拉掉就好',
+  noBags: '這位旅客沒有托運行李，不必派機邊同事，直接從名單拉掉',
   done: '這位旅客已經處理完了',
 };
 
@@ -186,30 +218,71 @@ export function canAct(r: CloseRow, act: RowAct, _crew?: CrewTask): { ok: true }
   return { ok: true };
 }
 
+/** 同事開始卸這位旅客的行李：每件行李依序在 OFFLOAD_MS 內回報（1 件＝5 秒；2 件＝2.5 秒、5 秒） */
+function startOffload(r: CloseRow, start: number): { row: CloseRow; crew: CrewTask } {
+  const n = Math.max(1, r.bags.length);
+  const ackAt = r.bags.map((_, i) => start + (NO_SHOW.OFFLOAD_MS * (i + 1)) / n);
+  return { row: { ...r, status: 'offloading', bagState: r.bags.map(() => 'unloading') }, crew: { kind: 'offload', paxId: r.paxId, until: start + NO_SHOW.OFFLOAD_MS, bags: r.bags.length, ackAt } };
+}
+
 /**
- * 派卸載：同事有空就馬上去行李艙找這幾件行李（OFFLOAD_MS 後回報）；
- * 同事正在卸別人的行李時先排隊，前一位回報後自動接著卸（一次只做一件事，但玩家不必等著再按）。
+ * 派卸載：一次把這位旅客全部的行李條交給機邊同事。同事有空就馬上去行李艙卸；
+ * 同事正在卸別人的行李時先排隊，前一位全部回報後自動接著卸（一次只做一件事，但玩家不必等著再按）。
  */
 export function requestOffload(c: GateClose, crew: CrewTask, paxId: number, now: number): { close: GateClose; crew: CrewTask; queued: boolean } {
   const r = c.rows.find((x) => x.paxId === paxId);
-  if (!r || r.status !== 'open') return { close: c, crew, queued: false };
+  if (!r || r.status !== 'open' || r.bags.length === 0) return { close: c, crew, queued: false };
   if (crewIdle(crew)) {
-    return { close: { ...c, rows: c.rows.map((x) => (x.paxId === paxId ? { ...x, status: 'offloading' } : x)) }, crew: { kind: 'offload', paxId, until: now + NO_SHOW.OFFLOAD_MS, bags: r.bags.length }, queued: false };
+    const s = startOffload(r, now);
+    return { close: { ...c, rows: c.rows.map((x) => (x.paxId === paxId ? s.row : x)) }, crew: s.crew, queued: false };
   }
   return { close: { ...c, rows: c.rows.map((x) => (x.paxId === paxId ? { ...x, status: 'queued' } : x)) }, crew, queued: true };
 }
 
-/** 卸載回報：時間到就完成（行李已卸下＝這位旅客拉客完成）；有人排隊就接著卸，否則同事回到待命 */
-export function tickOffload(c: GateClose, crew: CrewTask, now: number): { close: GateClose; crew: CrewTask; reported?: CloseRow; next?: CloseRow } | null {
-  if (crew.kind !== 'offload' || now < crew.until) return null;
-  let reported: CloseRow | undefined;
-  let rows = c.rows.map((r) => (r.paxId === crew.paxId && r.status === 'offloading' ? (reported = { ...r, status: 'offloaded' as RowStatus }) : r));
-  const next = rows.find((r) => r.status === 'queued');
-  if (next) {
-    rows = rows.map((r) => (r.paxId === next.paxId ? { ...r, status: 'offloading' as RowStatus } : r));
-    return { close: { ...c, rows }, crew: { kind: 'offload', paxId: next.paxId, until: crew.until + NO_SHOW.OFFLOAD_MS, bags: next.bags.length }, reported, next };
+/**
+ * 單件行李回報「已卸下」。重複回報同一件（重複的回呼）不會有任何變化；
+ * 最後一件回報時這位旅客才算完成拉客（status＝offloaded）。
+ */
+export function ackBag(c: GateClose, paxId: number, idx: number): { close: GateClose; changed: boolean; rowComplete: boolean } {
+  const r = c.rows.find((x) => x.paxId === paxId);
+  if (!r || r.status !== 'offloading' || idx < 0 || idx >= r.bags.length || r.bagState[idx] === 'done') return { close: c, changed: false, rowComplete: false };
+  const bagState = r.bagState.map((b, i) => (i === idx ? 'done' : b)) as BagState[];
+  const complete = bagState.every((b) => b === 'done');
+  const row: CloseRow = { ...r, bagState, status: complete ? 'offloaded' : 'offloading' };
+  return { close: { ...c, rows: c.rows.map((x) => (x.paxId === paxId ? row : x)) }, changed: true, rowComplete: complete };
+}
+
+/**
+ * 每一幀：到時間的行李逐件回報；這位旅客全部回報後，有人排隊就接著卸，否則同事回到待命。
+ * 沒有任何變化時回傳 null。
+ */
+export function tickOffload(c: GateClose, crew: CrewTask, now: number):
+  { close: GateClose; crew: CrewTask; acked: { row: CloseRow; idx: number }[]; reported?: CloseRow; next?: CloseRow } | null {
+  if (crew.kind !== 'offload') return null;
+  let close = c; const acked: { row: CloseRow; idx: number }[] = []; let reported: CloseRow | undefined;
+  crew.ackAt.forEach((at, i) => {
+    if (now < at) return;
+    const a = ackBag(close, crew.paxId, i);
+    if (!a.changed) return;
+    close = a.close;
+    const row = close.rows.find((x) => x.paxId === crew.paxId)!;
+    acked.push({ row, idx: i });
+    if (a.rowComplete) reported = row;
+  });
+  const cur = close.rows.find((x) => x.paxId === crew.paxId);
+  if (cur && cur.status === 'offloading') return acked.length ? { close, crew, acked } : null; // 還有行李沒回報：同事繼續卸
+  const nextRow = close.rows.find((r) => r.status === 'queued');
+  if (nextRow) {
+    const s = startOffload(nextRow, crew.until); // 前一位最後一件回報的時間接著卸
+    close = { ...close, rows: close.rows.map((r) => (r.paxId === nextRow.paxId ? s.row : r)) };
+    return { close, crew: s.crew, acked, reported, next: s.row };
   }
-  return { close: { ...c, rows }, crew: { kind: 'idle' }, reported };
+  return { close, crew: { kind: 'idle' }, acked, reported };
+}
+
+/** 暫停（含切走頁面）時：卸載回報與關門時間一起往後延 */
+export function shiftCrew(c: CrewTask, ms: number): CrewTask {
+  return c.kind === 'offload' ? { ...c, until: c.until + ms, ackAt: c.ackAt.map((a) => a + ms) } : c;
 }
 
 /** 關門後的延誤（實際秒）與扣分：寬限秒數內不扣 */

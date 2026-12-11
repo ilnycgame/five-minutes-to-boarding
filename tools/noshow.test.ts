@@ -2,8 +2,10 @@
 // npx esbuild tools/noshow.test.ts --bundle --platform=node --loader:.png=empty | node
 import {
   NO_SHOW, NO_SHOW_ROUTES, CLUES, isNoShowRoute, makeCheckedBags, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta,
-  closeRows, canAct, requestOffload, tickOffload, allDone, rowDone, delayPenalty, crewIdle, crewLabel, type CrewTask, type GateClose,
+  closeRows, canAct, requestOffload, tickOffload, allDone, rowDone, delayPenalty, crewIdle, crewLabel, ackBag, bagProgress, shiftCrew,
+  carryStroller, resolveCarry, crewEta, CREW_STATUS, STROLLER_CARRY_SEC, type CrewTask, type GateClose,
 } from '../src/noShow';
+import { readNoShowFixture, applyNoShowFixture, fixtureClue, FIXTURE_CLUE, FIXTURE_TAGS } from '../src/noShowFixture';
 import { planLateArrival } from '../src/finalCall';
 import { generateFlight } from '../src/engine';
 import { DESTS } from '../src/data';
@@ -48,7 +50,7 @@ const clue = makeClue([L()], seq(0, 0.1))!;
 const base = { clue, crew: { kind: 'idle' } as CrewTask, finalCalled: true, ended: false, busy: false, target: L() };
 ok('可以派人：最後登機中、同事待命、旅客還沒聯繫上', canDispatch(base).ok);
 ok('不能派：還沒最後登機', !canDispatch({ ...base, finalCalled: false }).ok);
-ok('不能派：同事正在忙', (canDispatch({ ...base, crew: { kind: 'offload', paxId: 1, until: 9, bags: 1 } }) as any).reason === 'busy');
+ok('不能派：同事正在忙', (canDispatch({ ...base, crew: { kind: 'offload', paxId: 1, until: 9, bags: 1, ackAt: [9] } }) as any).reason === 'busy');
 ok('不能派：旅客已聯繫上', (canDispatch({ ...base, target: L({ contacted: true }) }) as any).reason === 'contacted');
 ok('不能派：旅客已到登機門', (canDispatch({ ...base, target: L({ state: 'queue' }) }) as any).reason === 'arrived');
 ok('不能派：已停止登機', (canDispatch({ ...base, ended: true }) as any).reason === 'ended');
@@ -83,18 +85,68 @@ ok('沒有托運：可以直接拉掉；派卸載會被擋下並說明', canAct(
 ok('有托運：不能直接拉掉（要先卸行李）；可以派卸載', (canAct(c9, 'pull') as any).reason === 'hasBags' && canAct(c9, 'offload').ok);
 let gc: GateClose = { at: 0, rows: [c9, c1, c2], early: false };
 let crew: CrewTask = { kind: 'idle' };
+ok('名單：每件行李一開始都是「待卸載」', c9.bagState.join() === 'pending,pending' && c1.bagState.length === 0);
 let s = requestOffload(gc, crew, 9, 1000); gc = s.close; crew = s.crew;
-ok('派卸載：同事待命就馬上去卸，5 秒後回報', !s.queued && gc.rows[0].status === 'offloading' && crew.kind === 'offload' && (crew as any).until === 6000 && (crew as any).bags === 2);
+ok('通知卸載：一次交出全部行李條，同事待命就馬上卸；每件都變「卸載中」', !s.queued && gc.rows[0].status === 'offloading' && gc.rows[0].bagState.join() === 'unloading,unloading' && crew.kind === 'offload' && (crew as any).until === 6000 && (crew as any).bags === 2);
+ok('每件在 5 秒內各自回報（2 件＝2.5 秒、5 秒）', JSON.stringify((crew as any).ackAt) === '[3500,6000]');
+ok('沒有托運的旅客不能派卸載（requestOffload 不動作）', requestOffload(gc, crew, 1, 1000).close === gc);
 s = requestOffload(gc, crew, 2, 1500); gc = s.close; crew = s.crew;
 ok('同事正在卸別人的行李：排隊，不必等著再按', s.queued && gc.rows[2].status === 'queued' && (crew as any).paxId === 9);
 ok('已處理過的旅客不能再派', (canAct(gc.rows[0], 'offload') as any).reason === 'done');
-ok('卸載回報前：不能算完成（不能結算）', tickOffload(gc, crew, 5999) === null && !allDone(gc));
-let t = tickOffload(gc, crew, 6000)!; gc = t.close; crew = t.crew;
-ok('回報：行李已卸下＝完成拉客；排隊的下一位自動接著卸', t.reported?.paxId === 9 && gc.rows[0].status === 'offloaded' && rowDone(gc.rows[0]) && gc.rows[2].status === 'offloading' && (crew as any).paxId === 2 && (crew as any).until === 11000);
+ok('還沒到回報時間：沒有變化、不能結算', tickOffload(gc, crew, 3499) === null && !allDone(gc));
+let t = tickOffload(gc, crew, 3500)!; gc = t.close; crew = t.crew;
+ok('第 1 件回報：已卸載 1／2 件，旅客還沒完成（混合狀態）', t.acked.length === 1 && t.acked[0].idx === 0 && !t.reported && gc.rows[0].bagState.join() === 'done,unloading' && gc.rows[0].status === 'offloading' && !rowDone(gc.rows[0]) && (crew as any).paxId === 9);
+ok('進度：已回報 1／3 件（含排隊中的旅客）', JSON.stringify(bagProgress(gc)) === '{"done":1,"total":3}');
+ok('少一件回報就不能結算', !allDone({ ...gc, rows: gc.rows.map((r) => (r.paxId === 9 ? r : { ...r, status: 'pulled' })) }));
+{
+  const dup = ackBag(gc, 9, 0);
+  ok('重複回報同一件（重複回呼）：沒有任何變化', !dup.changed && dup.close === gc);
+  const bad = ackBag(gc, 9, 5);
+  ok('不存在的行李編號：沒有變化', !bad.changed);
+}
+ok('同一時間再跑一次：不會重複回報', tickOffload(gc, crew, 3500) === null);
+t = tickOffload(gc, crew, 6000)!; gc = t.close; crew = t.crew;
+ok('最後一件回報：旅客完成拉客；排隊的下一位自動接著卸', t.reported?.paxId === 9 && gc.rows[0].status === 'offloaded' && rowDone(gc.rows[0]) && gc.rows[2].status === 'offloading' && gc.rows[2].bagState.join() === 'unloading' && (crew as any).paxId === 2 && (crew as any).until === 11000);
+ok('已完成的旅客再收到回報：不會改變', !ackBag(gc, 9, 1).changed);
 gc = { ...gc, rows: gc.rows.map((r) => (r.paxId === 1 ? { ...r, status: 'pulled' } : r)) };
 ok('還有人在卸載：仍不能結算', !allDone(gc));
+{
+  const paused = shiftCrew(crew, 2000);
+  ok('暫停：卸載回報時間一起往後延', (paused as any).until === 13000 && (paused as any).ackAt[0] === 13000 && shiftCrew({ kind: 'idle' }, 5).kind === 'idle');
+}
 t = tickOffload(gc, crew, 11000)!; gc = t.close; crew = t.crew;
 ok('全部處理完：可以結算，同事回到待命', allDone(gc) && crewIdle(crew) && !t.next);
+ok('全部完成後再跑：沒有變化（不會結算兩次）', tickOffload(gc, crew, 99999) === null);
+ok('空名單不算完成（不會誤結算）', !allDone({ at: 0, rows: [], early: false }));
+
+// ---- 機邊同事：忙碌原因分開寫；娃娃車交接後同事離開一段時間（紐約）----
+ok('忙碌原因各自有文字', CREW_STATUS.idle === '可派遣' && CREW_STATUS.search === '找人中' && CREW_STATUS.stroller === '交接娃娃車中' && CREW_STATUS.offload === '卸載中');
+{
+  const c = carryStroller(3, 100, RPG);
+  ok('交接娃娃車：同事離開 STROLLER_CARRY_SEC 遊戲秒', c.kind === 'stroller' && Math.abs((c as any).until - (100 + STROLLER_CARRY_SEC * RPG)) < 1e-9 && crewEta(c, 100, RPG) === STROLLER_CARRY_SEC);
+  ok('推娃娃車中：不能派人找', (canDispatch({ ...base, crew: c }) as any).reason === 'busy');
+  ok('推完回來：回到待命', resolveCarry(c, 100 + STROLLER_CARRY_SEC * RPG - 0.01) === null && resolveCarry(c, 100 + STROLLER_CARRY_SEC * RPG)?.kind === 'idle' && resolveCarry({ kind: 'idle' }, 999) === null);
+}
+
+// ---- QA 固定情境（Issue #15 交接：同一時間、同一位旅客）----
+ok('固定情境只在 ?qa=noshow 且紐約時開啟', readNoShowFixture('nyc', '?qa=noshow') !== null && readNoShowFixture('par', '?qa=noshow') === null && readNoShowFixture('nyc', '?speed=3') === null);
+ok('固定情境預設：同事閒置、2 件、找得到、再廣播不回應', JSON.stringify(readNoShowFixture('nyc', '?qa=noshow')) === '{"staff":"idle","bags":2,"find":true,"resp":0}');
+ok('固定情境參數：staff=stroller bags=0 find=0 resp=2；不合法的值用預設', JSON.stringify(readNoShowFixture('nyc', '?qa=noshow&staff=stroller&bags=0&find=0&resp=2')) === '{"staff":"stroller","bags":0,"find":false,"resp":2}' && readNoShowFixture('nyc', '?qa=noshow&bags=9')!.bags === 2);
+{
+  const mk = () => {
+    const { pax, late } = (() => { for (;;) { const f = generateFlight(DESTS.find((d) => d.id === 'nyc')!, { ...defaultSave(), xp: 99999 } as any, 4); if (f.late.length) return f; } })();
+    return { t: 0, baseTotal: 100, rpg: RPG, pax, late: late.map((l) => ({ ...l, spawnAt: 80 })), globals: [{}], crew: { kind: 'idle' } as CrewTask, strollerTeach: true, served: new Set<number>(), log: [] as string[] };
+  };
+  const g1 = mk(), g2 = mk();
+  applyNoShowFixture(g1 as any, readNoShowFixture('nyc', '?qa=noshow&bags=2')!);
+  applyNoShowFixture(g2 as any, readNoShowFixture('nyc', '?qa=noshow&staff=stroller&bags=0&resp=1')!);
+  ok('固定情境：同一個時間點（最後登機前 2 遊戲秒）', Math.abs(g1.t - (60 - 2 * RPG)) < 1e-9 && g1.t === g2.t);
+  ok('固定情境：同一位未到旅客、不會自己走回來', g1.late.length === 1 && g1.late[0].name === g2.late[0].name && g1.late[0].spawnAt === 1e9 && g1.late[0].respondOnCall === 0 && g2.late[0].respondOnCall === 1);
+  ok('固定情境：托運 2 件／0 件、行李條固定', g1.late[0].checkedBags!.join() === FIXTURE_TAGS.join() && g2.late[0].checkedBags!.length === 0);
+  ok('固定情境：場內只留 2 位、沒有航班事件與娃娃車教學', g1.pax.filter((p) => !p.boarded && p.state !== 'done').length === 2 && g1.globals.length === 0 && !g1.strollerTeach);
+  ok('固定情境：同事閒置／推娃娃車中', g1.crew.kind === 'idle' && g2.crew.kind === 'stroller' && crewEta(g2.crew, g2.t, RPG) === 32);
+  ok('固定情境：線索文字與找不找得到固定', (() => { const c = fixtureClue(makeClue(g1.late as any, seq(0.9, 0.99))!, readNoShowFixture('nyc', '?qa=noshow&find=1')!); return c.text === FIXTURE_CLUE && c.found; })());
+}
 
 // ---- 延誤扣分 ----
 ok('寬限 5 秒內不扣分', delayPenalty(0).penalty === 0 && delayPenalty(5).penalty === 0);

@@ -1,0 +1,64 @@
+{
+  "issue": 15,
+  "assets": [
+    {
+      "key": "fc_clue",
+      "png": "assets/fc_clue.png",
+      "svg": "assets/fc_clue.svg",
+      "dimensions": [
+        96,
+        96
+      ],
+      "alpha": true,
+      "usage": "協尋線索",
+      "display": "24–28 CSS px",
+      "sha256": "281fdb9dbd60b5e1e1b4b732d3ea0f9a7863a38e4122d206da826570e1b1bdb3"
+    },
+    {
+      "key": "fc_staff_busy",
+      "png": "assets/fc_staff_busy.png",
+      "svg": "assets/fc_staff_busy.svg",
+      "dimensions": [
+        96,
+        96
+      ],
+      "alpha": true,
+      "usage": "同事狀態，必搭文字（閒置／找人／卸載／娃娃車）",
+      "display": "20–24 CSS px",
+      "sha256": "baf54b54b6ec3d558e5ad82638cb5a981ab574aa9fc508a44fe18f9771cc8522"
+    },
+    {
+      "key": "fc_bag_tag",
+      "png": "assets/fc_bag_tag.png",
+      "svg": "assets/fc_bag_tag.svg",
+      "dimensions": [
+        96,
+        96
+      ],
+      "alpha": true,
+      "usage": "托運行李條／件數，沿用既有娃娃車米色行李條語彙",
+      "display": "20–24 CSS px",
+      "sha256": "bc091abb6caf8d9a179d04227680a7ef7e190dc78a59d85e1a8f98c59430cd9c"
+    },
+    {
+      "key": "fc_offload_done",
+      "png": "assets/fc_offload_done.png",
+      "svg": "assets/fc_offload_done.svg",
+      "dimensions": [
+        96,
+        96
+      ],
+      "alpha": true,
+      "usage": "單件卸載已回報；搭配「已卸載」文字",
+      "display": "20–24 CSS px",
+      "sha256": "93f9f12967b9d49cb39802f7b8beab096ed3dd3e4484489946dac5ae0e5df0d9"
+    }
+  ],
+  "previews": [
+    "preview/clue-844x390.png",
+    "preview/busy-844x390.png",
+    "preview/zero-844x390.png",
+    "preview/offload-844x390.png",
+    "preview/ready-844x390.png"
+  ]
+}

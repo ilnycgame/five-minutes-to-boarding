@@ -1,0 +1,570 @@
+{
+ "summary": {
+  "flights": 16,
+  "withClue": 12,
+  "crewBusyAtClue": 0,
+  "strollerBlockedBySearch": 0,
+  "strollerDone": 16,
+  "clueMinusCarryEnd": {
+   "min": 99.38533333333486,
+   "median": 131.83133333333342,
+   "max": 141.60833333333298
+  },
+  "pageErrors": 0,
+  "runErrors": []
+ },
+ "flights": [
+  {
+   "fcGame": 184.28633333333454,
+   "clueAt": 184.28633333333454,
+   "crewAtClue": "idle",
+   "dispatchAt": 188.39733333333484,
+   "strollerAt": 34.06633333333322,
+   "carryUntil": 54.066333333333226,
+   "strollerBlocked": false,
+   "search": "found",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     34.1,
+     "stroller"
+    ],
+    [
+     56.1,
+     "idle"
+    ],
+    [
+     193.4,
+     "search"
+    ],
+    [
+     233.7,
+     "idle"
+    ],
+    [
+     270.2,
+     "offload"
+    ],
+    [
+     270.2,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.2236666666677,
+   "clueAt": 180.2236666666677,
+   "crewAtClue": "idle",
+   "dispatchAt": 188.72333333333432,
+   "strollerAt": 60.83833333333284,
+   "carryUntil": 80.83833333333284,
+   "strollerBlocked": false,
+   "search": "found",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     60.9,
+     "stroller"
+    ],
+    [
+     90.9,
+     "idle"
+    ],
+    [
+     194.1,
+     "search"
+    ],
+    [
+     233.9,
+     "idle"
+    ],
+    [
+     270.1,
+     "offload"
+    ],
+    [
+     270.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.01066666666824,
+   "clueAt": null,
+   "crewAtClue": null,
+   "dispatchAt": null,
+   "strollerAt": 42.57000000000005,
+   "carryUntil": 62.57000000000005,
+   "strollerBlocked": false,
+   "search": null,
+   "hadLate": false,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     42.7,
+     "stroller"
+    ],
+    [
+     62.6,
+     "idle"
+    ],
+    [
+     270,
+     "offload"
+    ],
+    [
+     270,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.03700000000035,
+   "clueAt": 180.03700000000035,
+   "crewAtClue": "idle",
+   "dispatchAt": 184.64800000000022,
+   "strollerAt": 30.31766666666657,
+   "carryUntil": 50.317666666666575,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     30.4,
+     "stroller"
+    ],
+    [
+     50.4,
+     "idle"
+    ],
+    [
+     189.6,
+     "search"
+    ],
+    [
+     229.7,
+     "idle"
+    ],
+    [
+     270.1,
+     "offload"
+    ],
+    [
+     270.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.1616666666662,
+   "clueAt": 180.1616666666662,
+   "crewAtClue": "idle",
+   "dispatchAt": 182.93933333333285,
+   "strollerAt": 58.276333333333206,
+   "carryUntil": 78.27633333333321,
+   "strollerBlocked": false,
+   "search": "found",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     58.3,
+     "stroller"
+    ],
+    [
+     83.9,
+     "idle"
+    ],
+    [
+     188.1,
+     "search"
+    ],
+    [
+     237.9,
+     "idle"
+    ],
+    [
+     270.1,
+     "offload"
+    ],
+    [
+     270.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 190.28433333333328,
+   "clueAt": 190.28433333333328,
+   "crewAtClue": "idle",
+   "dispatchAt": 195.39533333333318,
+   "strollerAt": 30.843000000000192,
+   "carryUntil": 50.843000000000195,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     30.8,
+     "stroller"
+    ],
+    [
+     50.9,
+     "idle"
+    ],
+    [
+     200.6,
+     "search"
+    ],
+    [
+     240.5,
+     "idle"
+    ],
+    [
+     272.1,
+     "offload"
+    ],
+    [
+     272.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 186.69566666666637,
+   "clueAt": 186.69566666666637,
+   "crewAtClue": "idle",
+   "dispatchAt": 191.58433333333303,
+   "strollerAt": 25.087333333333387,
+   "carryUntil": 45.08733333333339,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     25.1,
+     "stroller"
+    ],
+    [
+     45.1,
+     "idle"
+    ],
+    [
+     196.7,
+     "search"
+    ],
+    [
+     236.7,
+     "idle"
+    ],
+    [
+     270.1,
+     "offload"
+    ],
+    [
+     270.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.37466666666703,
+   "clueAt": 180.37466666666703,
+   "crewAtClue": "idle",
+   "dispatchAt": 185.09633333333363,
+   "strollerAt": 28.54333333333361,
+   "carryUntil": 48.54333333333361,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     28.7,
+     "stroller"
+    ],
+    [
+     50.9,
+     "idle"
+    ],
+    [
+     190.4,
+     "search"
+    ],
+    [
+     236.8,
+     "idle"
+    ],
+    [
+     270,
+     "offload"
+    ],
+    [
+     270,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.02633333333375,
+   "clueAt": 180.02633333333375,
+   "crewAtClue": "idle",
+   "dispatchAt": 183.13700000000054,
+   "strollerAt": 40.58399999999956,
+   "carryUntil": 60.58399999999956,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     40.6,
+     "stroller"
+    ],
+    [
+     60.6,
+     "idle"
+    ],
+    [
+     188.2,
+     "search"
+    ],
+    [
+     228.2,
+     "idle"
+    ],
+    [
+     270.1,
+     "offload"
+    ],
+    [
+     270.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 185.42266666666714,
+   "clueAt": 185.42266666666714,
+   "crewAtClue": "idle",
+   "dispatchAt": 191.20033333333416,
+   "strollerAt": 26.091333333333143,
+   "carryUntil": 46.09133333333314,
+   "strollerBlocked": false,
+   "search": "found",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     26.1,
+     "stroller"
+    ],
+    [
+     46.1,
+     "idle"
+    ],
+    [
+     196.3,
+     "search"
+    ],
+    [
+     236.7,
+     "idle"
+    ],
+    [
+     270.1,
+     "offload"
+    ],
+    [
+     270.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.03166666666755,
+   "clueAt": 180.03166666666755,
+   "crewAtClue": "idle",
+   "dispatchAt": 184.69800000000092,
+   "strollerAt": 25.59066666666647,
+   "carryUntil": 45.59066666666647,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     25.6,
+     "stroller"
+    ],
+    [
+     47.5,
+     "idle"
+    ],
+    [
+     189.7,
+     "search"
+    ],
+    [
+     229.8,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 184.2289999999998,
+   "clueAt": 184.2289999999998,
+   "crewAtClue": "idle",
+   "dispatchAt": 190.00666666666658,
+   "strollerAt": 25.175999999999945,
+   "carryUntil": 45.175999999999945,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     25.2,
+     "stroller"
+    ],
+    [
+     51.7,
+     "idle"
+    ],
+    [
+     195.1,
+     "search"
+    ],
+    [
+     235.1,
+     "idle"
+    ],
+    [
+     270.1,
+     "offload"
+    ],
+    [
+     270.1,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.07033333333382,
+   "clueAt": null,
+   "crewAtClue": null,
+   "dispatchAt": null,
+   "strollerAt": 48.46300000000028,
+   "carryUntil": 68.46300000000028,
+   "strollerBlocked": false,
+   "search": null,
+   "hadLate": false,
+   "endReason": "early",
+   "crewTrace": [
+    [
+     48.5,
+     "stroller"
+    ],
+    [
+     70.8,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.8406666666669,
+   "clueAt": null,
+   "crewAtClue": null,
+   "dispatchAt": null,
+   "strollerAt": 61.56500000000025,
+   "carryUntil": 81.56500000000025,
+   "strollerBlocked": false,
+   "search": null,
+   "hadLate": false,
+   "endReason": "early",
+   "crewTrace": [
+    [
+     61.6,
+     "stroller"
+    ],
+    [
+     81.8,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 182.2076666666668,
+   "clueAt": null,
+   "crewAtClue": null,
+   "dispatchAt": null,
+   "strollerAt": 61.70966666666675,
+   "carryUntil": 81.70966666666675,
+   "strollerBlocked": false,
+   "search": null,
+   "hadLate": false,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     61.7,
+     "stroller"
+    ],
+    [
+     81.7,
+     "idle"
+    ],
+    [
+     270,
+     "offload"
+    ],
+    [
+     270,
+     "idle"
+    ]
+   ]
+  },
+  {
+   "fcGame": 180.01200000000017,
+   "clueAt": 180.01200000000017,
+   "crewAtClue": "idle",
+   "dispatchAt": 184.1230000000002,
+   "strollerAt": 29.904333333333405,
+   "carryUntil": 49.904333333333405,
+   "strollerBlocked": false,
+   "search": "notFound",
+   "hadLate": true,
+   "endReason": "timeout",
+   "crewTrace": [
+    [
+     30,
+     "stroller"
+    ],
+    [
+     50.1,
+     "idle"
+    ],
+    [
+     189.3,
+     "search"
+    ],
+    [
+     229.3,
+     "idle"
+    ],
+    [
+     281,
+     "offload"
+    ],
+    [
+     281,
+     "idle"
+    ]
+   ]
+  }
+ ]
+}
