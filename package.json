@@ -8,7 +8,8 @@
     "build": "vite build",
     "dev": "vite",
     "typecheck": "tsc",
-    "build:release": "vite build && node tools/publish_docs.mjs"
+    "build:release": "vite build && node tools/publish_docs.mjs",
+    "build:qa": "VITE_FMB_QA=1 vite build --outDir dist-qa"
   },
   "keywords": [],
   "author": "",

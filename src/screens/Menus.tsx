@@ -416,6 +416,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
             <span className={r.playerDenied ? 'bad' : ''} title="處理不當而未能登機">處理失誤未登機 <b>{r.playerDenied}</b></span>
             <span title="走錯登機門，已引導前往正確登機門">非本航班旅客 <b>{r.redirected}</b></span>
             <span className={r.violations ? 'bad' : ''}>規範遵循 <b>{r.violations ? `${r.violations} 次缺失` : '零缺失'}</b></span>
+            {r.closeDelay !== undefined && <span className={r.delayPenalty ? 'bad' : ''} title="關門後查托運、拉掉未到旅客或卸行李所花的時間">關門後延誤 <b>{Math.round(r.closeDelay)} 秒</b>{r.delayPenalty ? <small>（−{r.delayPenalty} 分）</small> : null}{r.offloadedBags ? <small>・卸下行李 {r.offloadedBags} 件</small> : null}</span>}
             <span>總分 <b>{r.score}</b></span>
           </section>
           {/* 下：遊戲幣、經驗值、成就 */}

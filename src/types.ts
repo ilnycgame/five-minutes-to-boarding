@@ -83,6 +83,8 @@ export interface Pax {
   stroller?: boolean;
   /** 娃娃車已交給機邊同事（交接當下同時完成登機，只會發生一次） */
   strollerDone?: boolean;
+  /** V6.5（Issue #15）：托運行李的行李條號碼（件數＝長度）；只在紐約航班生成，只在關門後的未登機名單顯示 */
+  checkedBags?: string[];
 }
 
 export interface EventOption {
@@ -198,4 +200,10 @@ export interface FlightResult {
   strollerCoins?: number;
   /** 航班中途已解鎖並寫入存檔的成就（例：第一次交接娃娃車），結算畫面一起顯示 */
   midAch?: string[];
+  /** V6.5 未到旅客處理（紐約）：派人找人的結果、關門後的延誤（實際秒）與扣分、卸下的行李件數、拉掉的旅客數 */
+  search?: 'found' | 'notFound' | null;
+  closeDelay?: number;
+  delayPenalty?: number;
+  offloadedBags?: number;
+  pulledPax?: number;
 }

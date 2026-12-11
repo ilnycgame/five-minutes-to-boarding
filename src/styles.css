@@ -998,7 +998,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .fc-note { font-size: 12.5px; color: #7C8798; line-height: 1.45; }
 .fc-foot { display: flex; align-items: center; gap: 10px; }
 .fc-short { display: none; }
-.fc-call { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 2px #E9C67A, 0 3px 0 #E0B860; background: linear-gradient(#FFE7A8, #FFD27A); font: inherit; font-size: 16px; font-weight: 900; color: #6B4510; cursor: pointer; }
+.fc-call { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 2px #E9C67A, 0 3px 0 #E0B860; background: linear-gradient(#FFE7A8, #FFD27A); font: inherit; font-size: 16px; font-weight: 900; color: #6B4510; cursor: pointer; }
 .fc-call small { font-size: 12.5px; font-weight: 800; opacity: .8; }
 .fc-call:disabled { filter: grayscale(.7) opacity(.6); cursor: default; }
 .fc-why { font-size: 13px; font-weight: 700; color: #7C8798; }
@@ -1172,3 +1172,139 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   .st-toast { opacity: 1; }
   .st-cartbox, .st-staff-img, .st-cartbox img.st-tag { transition: none; }
 }
+
+/* ===== V6.5 未到旅客處理（Issue #15，紐約）===== */
+/* 最後登機卡片：線索與派人找（同事是共用人力，忙碌中看得出來） */
+.fc-ic { width: 26px; height: 26px; flex: none; object-fit: contain; }
+.fc-ic.sm { width: 22px; height: 22px; }
+.fc-clue { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 14px; background: #F5F1FC; border: 2px solid #DCD2F0; }
+.fc-clue-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fc-clue-head b { padding: 1px 8px; border-radius: 8px; background: #5B4385; color: #fff; font-size: 13px; }
+.fc-clue-txt { font-size: 16px; font-weight: 900; color: #3C3555; line-height: 1.35; }
+.fc-clue-sub { font-size: 13.5px; font-weight: 700; color: #6F6385; }
+/* 機邊同事狀態：紫＝可派遣、琥珀＝忙碌（原因分開寫）、綠＝找到 */
+.fc-crew { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 4px 8px; border-radius: 10px; background: #fff; border: 1.5px solid #DCD2F0; font-size: 14px; font-weight: 700; color: #6F6385; }
+.fc-crew b { color: #4A3A78; font-weight: 900; }
+.fc-crew-hint { color: #9A5B12; }
+.fc-crew.k-search, .fc-crew.k-stroller, .fc-crew.k-offload { background: #FFF4DF; border-color: #F2CF8C; }
+.fc-crew.k-search b, .fc-crew.k-stroller b, .fc-crew.k-offload b { color: #9A5B12; }
+.fc-crew.k-found { background: #E6F5EC; border-color: #A9D9BC; }
+.fc-crew.k-found b { color: #2F7255; }
+.fc-why.warn { color: #9A5B12; }
+.fc-send { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 2px #5B4385, 0 3px 0 #3E2C63; background: linear-gradient(#6B53A0, #5B4385); font: inherit; font-size: 16px; font-weight: 900; color: #fff; cursor: pointer; }
+.fc-send small { font-size: 12.5px; font-weight: 800; opacity: .85; }
+.fc-send:disabled { background: #E8E4EF; color: #6F6385; box-shadow: 0 0 0 2px #D5CFE0; cursor: default; }
+.fc-send:focus-visible, .fc-call:focus-visible { outline: 4px solid #7E66C2; outline-offset: 3px; }
+.m960 .fc-clue { padding: 4px 8px; gap: 2px; }
+.m960 .fc-clue-txt { font-size: var(--fbody); }
+.m960 .fc-clue-sub { display: none; }
+.m960 .fc-clue-head b { font-size: var(--fmin); }
+.m960 .fc-crew { font-size: var(--fmin); padding: 2px 6px; }
+.m960 .fc-ic { width: 22px; height: 22px; }
+.m960 .fc-ic.sm { width: 20px; height: 20px; }
+.m960 .fc-send { min-height: var(--tap); font-size: max(15px, var(--fbody)); padding: 2px 12px; }
+.m960 .fc-send small, .m960 .fc-crew-hint { display: none; }
+.m960 .fc-clue ~ .fc-foot { flex-wrap: nowrap; gap: 6px; }
+.m960 .fc-clue ~ .fc-foot .fc-call, .m960 .fc-clue ~ .fc-foot .fc-send { flex: 1 1 0; min-width: 0; justify-content: center; padding: 2px 8px; }
+/* 手機橫向（紐約最後登機）：狀態列＋一列按鈕，同一時間只留一個要處理的提示 */
+.m960 .fc-card.calm { width: 340px; gap: 4px; }
+.fc-bar { display: flex; align-items: center; gap: 4px; min-height: var(--tap, 44px); }
+.fc-chip { flex: none; font-size: max(13px, var(--fmin)); font-weight: 900; color: #fff; background: linear-gradient(#F7B955, #EE9A3A); border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
+.fc-status { flex: 1; min-width: 0; font-size: var(--fmin, 14px); font-weight: 900; color: #3C3555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-bar.s-busy .fc-status { color: #9A5B12; }
+.fc-bar.s-found .fc-status { color: #2F7255; }
+.fc-bar.s-clue .fc-status { color: #5B4385; }
+.fc-more { flex: none; min-height: var(--tap, 44px); min-width: 44px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: var(--fmin); font-weight: 800; color: #7C8798; cursor: pointer; }
+.fc-card.calm .fc-foot { flex-wrap: nowrap; gap: 6px; }
+.fc-card.calm .fc-foot > button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 2px 8px; min-height: var(--tap, 44px); }
+.fc-cluebtn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 2px #5B4385; background: #F5F1FC; font: inherit; font-size: max(15px, var(--fbody)); font-weight: 900; color: #4A3A78; cursor: pointer; white-space: nowrap; }
+.fc-card.calm .fc-send { font-size: max(14px, var(--fmin)); }
+.fc-clue.thin { position: relative; padding: 4px 40px 4px 8px; gap: 2px; }
+.fc-clue.thin .fc-clue-txt { font-size: max(15px, var(--fbody)); }
+.fc-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: #E8E4EF; color: #4A3A78; font: inherit; font-size: 18px; font-weight: 900; cursor: pointer; }
+.fc-bar button:focus-visible, .fc-cluebtn:focus-visible, .fc-x:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
+/* 手機按鈕：兩行（上面動作、下面次數／時間），不縮字，文字留在按鈕內 */
+.fc-card.calm .fc-foot > button { flex-direction: column; gap: 0; line-height: 1.15; white-space: normal; text-align: center; overflow: hidden; padding: 2px 6px; }
+.fc-card.calm .fc-foot > button small { display: block; font-size: var(--fmin, 12.5px); }
+.fc-card.calm .fc-foot > .fc-cluebtn { flex-direction: row; gap: 4px; }
+/* 下一步：櫃檯有人時，這張卡是次要操作；櫃檯空了，建議的那顆按鈕變主色 */
+.fc-card.calm.secondary { border-color: #E6E2EE; background: rgba(253,251,255,.94); }
+.fc-card.calm.secondary .fc-call, .fc-card.calm.secondary .fc-cluebtn, .fc-card.calm.secondary .fc-send:not(:disabled) { background: #fff; color: #6F6385; box-shadow: 0 0 0 1.5px #DCD2F0; }
+.fc-card.calm.secondary .fc-chip { background: #B9B2C6; }
+.fc-card.calm .suggest { box-shadow: 0 0 0 3px #5B4385, 0 3px 0 #3E2C63 !important; }
+.fc-card.calm .fc-cluebtn.suggest { background: #5B4385; color: #fff; }
+.fc-bar.s-suggest .fc-status { color: #5B4385; }
+.next-tag { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); z-index: 2; padding: 2px 12px; border-radius: 999px; background: #5B4385; color: #fff; font-size: var(--fmin, 13px); font-weight: 900; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(60,40,80,.25); }
+.act2 { position: relative; }
+/* 托運畫面：機邊同事去找人了 */
+.st-staff.away .st-staff-img { filter: grayscale(.8) opacity(.35); }
+.st-staff.away .st-give { background: #EEF4FF; color: #3F5A8A; }
+
+/* 已關門・未登機名單（沿用托運畫面的遮罩與層級：HUD 之下，倒數停在 0:00 仍可見） */
+.gc-sheet { position: absolute; left: 196px; right: 150px; top: 104px; bottom: 18px; z-index: 59; display: flex; flex-direction: column; gap: 8px;
+  background: rgba(253,251,255,.97); border-radius: 30px; padding: 16px 24px 14px; box-shadow: 0 0 0 4px #fff, 0 16px 40px rgba(60,40,80,.28); animation: cardin .3s cubic-bezier(.2,1.4,.4,1); }
+.gc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.gc-title-wrap { display: flex; align-items: center; gap: 10px; }
+.gc-ic { width: 24px; height: 24px; flex: none; object-fit: contain; }
+.gc-ic.lg { width: 30px; height: 30px; }
+.gc-delay { flex: none; display: flex; flex-direction: column; align-items: center; padding: 6px 14px; border-radius: 16px; background: #EFEDF4; color: #4A4262; min-width: 118px; }
+.gc-delay b { font-size: 26px; line-height: 1.1; }
+.gc-delay small { font-size: 13px; font-weight: 800; color: #6F6385; }
+.gc-delay.bad { background: #FFE8E3; color: #B4524A; }
+.gc-delay.bad small { color: #B4524A; }
+.gc-rule { margin: 0; font-size: 16px; font-weight: 700; color: #4A4262; line-height: 1.45; }
+.gc-crew { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 12px; background: #fff; border: 1.5px solid #DCD2F0; font-size: 15px; font-weight: 700; color: #6F6385; }
+.gc-crew b { color: #4A3A78; font-weight: 900; }
+.gc-crew.k-offload { background: #FFF4DF; border-color: #F2CF8C; }
+.gc-crew.k-offload b { color: #9A5B12; }
+.gc-list { list-style: none; margin: 0; padding: 2px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.gc-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 2px #E6E2EE; }
+.gc-row.done { background: #F2FAF6; box-shadow: 0 0 0 2px #CFE9DC; }
+.gc-row.offloading, .gc-row.queued { box-shadow: 0 0 0 2px #F2CF8C; }
+.gc-line { display: flex; align-items: center; gap: 10px; }
+.gc-who { flex: 1 1 auto; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; text-align: left; border: 0; background: transparent; padding: 2px 4px; border-radius: 12px; font: inherit; color: #3C3555; cursor: pointer; }
+.gc-who:disabled { cursor: default; }
+.gc-who b { font-size: 18px; }
+.gc-who span { font-size: 14px; font-weight: 700; color: #6F6385; }
+.gc-who em { font-style: normal; font-size: 15px; font-weight: 900; color: #fff; padding: 3px 12px; border-radius: 10px; background: #5B4385; margin-left: auto; }
+.gc-who:focus-visible, .gc-go:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
+.gc-pill { flex: none; padding: 3px 10px; border-radius: 9px; font-size: 14px; font-weight: 900; white-space: nowrap; }
+.gc-pill.amber { background: #FFF0D6; color: #9A5B12; }
+.gc-pill.green { background: #E3F4EA; color: #2F7255; }
+.gc-none { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 6px 10px; border-radius: 12px; border: 1.5px solid #E6E2EE; }
+.gc-none b { font-size: 15px; color: #3C3555; }
+.gc-none span { font-size: 14px; font-weight: 700; color: #6F6385; }
+.gc-bags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gc-bag { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 12px; border: 1.5px solid #E6E2EE; background: #fff; }
+.gc-tagno { flex: 1; font-size: 15px; font-weight: 900; color: #3C3555; letter-spacing: .02em; }
+.gc-bag.done { border-color: #CFE9DC; }
+.gc-acts { display: flex; justify-content: flex-end; }
+.gc-go { min-height: 44px; padding: 4px 22px; border-radius: 14px; border: 0; background: #5B4385; color: #fff; font: inherit; font-size: 16px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 0 #3E2C63; }
+.gc-status { align-self: flex-end; font-size: 15px; font-weight: 900; color: #2F7255; }
+.gc-wait { display: flex; align-items: baseline; gap: 14px; padding: 6px 14px; border-radius: 12px; background: #FFF0D6; }
+.gc-wait b { font-size: 16px; color: #9A5B12; }
+.gc-wait span { font-size: 14px; font-weight: 800; color: #9A5B12; }
+.gc-wait em { margin-left: auto; font-style: normal; font-size: 14px; font-weight: 700; color: #6F6385; }
+.gc-sheet:focus { outline: none; }
+.gc-msg { min-height: 24px; font-size: 15px; font-weight: 800; color: #4A4262; text-align: center; }
+.gc-msg.bad { color: #B4524A; }
+.gc-msg.good { color: #2F7255; }
+.gc-rule-short { display: none; }
+.m960 .gc-rule-long, .m960 .gc-head .st-kicker { display: none; }
+.m960 .gc-rule-short { display: inline; }
+.m960 .gc-head .st-title { font-size: var(--fbody); }
+.m960 .gc-crew { padding: 2px 10px; }
+.m960 .gc-row { padding: 4px 8px; gap: 3px; }
+.m960 .gc-sheet { left: 128px; right: 8px; top: 84px; bottom: 8px; padding: 10px 14px; gap: 5px; border-radius: 24px; }
+.m960 .gc-rule, .m960 .gc-crew, .m960 .gc-who span, .m960 .gc-who em, .m960 .gc-tagno, .m960 .gc-pill, .m960 .gc-status, .m960 .gc-msg, .m960 .gc-delay small, .m960 .gc-none b, .m960 .gc-none span, .m960 .gc-wait b, .m960 .gc-wait span, .m960 .gc-wait em { font-size: var(--fmin); }
+.m960 .gc-who b { font-size: var(--fbody); }
+.m960 .gc-head { align-items: center; }
+.m960 .gc-delay { min-width: 0; padding: 3px 10px; flex-direction: row; align-items: baseline; gap: 6px; }
+.m960 .gc-delay b { font-size: var(--fbody); }
+.m960 .gc-who { min-height: var(--tap); }
+.m960 .gc-bag { padding: 1px 8px; }
+.m960 .gc-ic { width: 20px; height: 20px; }
+.m960 .gc-ic.lg { width: 24px; height: 24px; }
+.m960 .gc-go { min-height: var(--tap); font-size: max(15px, var(--fbody)); padding: 2px 16px; }
+.m960 .gc-wait { padding: 3px 12px; }
+.m960 .gc-msg { min-height: 0; }

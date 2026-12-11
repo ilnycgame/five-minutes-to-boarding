@@ -3,6 +3,7 @@ import { DESTS } from './data';
 import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory } from './personas';
 import { eventsUnlocked } from './progress';
 import { isStrollerRoute, strollerSlot, STROLLER_PER_FLIGHT, STROLLER_SLOT_MAX } from './stroller';
+import { isNoShowRoute, makeCheckedBags } from './noShow';
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const ri = (a: number, b: number) => Math.floor(rnd(a, b + 1));
@@ -155,7 +156,17 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
     const lp = makePax(dest, pz, 'late', dest.groups, lateStory);
     for (let k = 0; k < 8 && !lateStory && used.has(lp.name); k++) lp.name = pick(pz.names);
     lp.state = 'waiting'; late.push(lp);
+    // 遲到旅客（今日故事的名字固定）不能與排隊中的旅客同名；同名時改排隊那位的名字（V6.5 未登機名單會同時列出兩位）
+    pax.forEach((p) => {
+      if (p.name !== lp.name) return;
+      const names = Object.values(PERSONAS).find((x) => x.sprite === p.sprite)?.names ?? [];
+      const taken = new Set([...pax.map((x) => x.name), lp.name]);
+      const free = names.filter((n) => !taken.has(n));
+      p.name = free.length ? pick(free) : `${p.name}（同行）`;
+    });
   }
+  // V6.5（Issue #15）：紐約航班每位旅客都有托運資料（0～2 件），關門後查未登機名單時使用
+  if (isNoShowRoute(dest.id)) [...pax, ...late].forEach((p) => { p.checkedBags = makeCheckedBags(); });
   return { pax, late };
 }
 
