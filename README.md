@@ -4,7 +4,7 @@ A browser-based airport ground staff simulation game.
 
 機場登機門地勤模擬網頁小遊戲。韓系可愛插畫風，16:9 橫向畫面，可在電腦與手機瀏覽器遊玩。
 
-**目前正式版：v6.4.0**（2026-12-11 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
+**目前正式版：v6.5.0**（2026-12-11 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
 版本號、更新紀錄與發布紀錄見第 13、14 節；各階段修改內容見第 6～12 節。
 
 ---
@@ -788,7 +788,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 原圖、預覽、清單與交接提示詞放在 `original_assets/v6_4_stroller/`，不進執行包。
 - **存檔：** 新增 `strollerTutorial?: 'done'`。舊存檔沒有這個欄位也能讀取，會在第一次遇到時教學。
 
-## 20. 未到旅客處理：協尋 → 關門 → 查托運 → 逐件卸載或拉客（Issue #15，v6.5.0-beta.1，審查中）
+## 20. 未到旅客處理：協尋 → 關門 → 查托運 → 逐件卸載或拉客（Issue #15，v6.5.0）
 
 - **範圍：** 首版只在紐約（`src/noShow.ts` 的 `NO_SHOW_ROUTES`），其他航線流程不變。
   - 規則與數值集中在 `src/noShow.ts`；關門後的名單畫面在 `src/screens/GateClosePanel.tsx`。
