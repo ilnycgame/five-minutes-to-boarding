@@ -1359,3 +1359,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .pc-chips .pc-story { margin: 0; }
 /* 標籤改到標題下方後，特殊需求固定顯示一整行（行尾省略號），不會出現半行被切掉 */
 .m960 .pc-need { -webkit-line-clamp: 1 !important; flex-shrink: 0; }
+/* Issue #28：電腦版航班選擇也讓詳情區捲動（原本只有手機版 .m960 有），開始按鈕固定在卡片底部，
+   最高職級選巴黎、紐約時不會被事件清單與主管挑戰開關擠出畫面。不縮字、不裁切。 */
+.sd { min-height: 0; }
+.sd-scroll { flex: 1; overflow-y: auto; min-height: 0; }
