@@ -19,9 +19,9 @@ GEOM = """(safe) => { const R = (e) => { const r = e.getBoundingClientRect(); re
   const ui = [...document.querySelectorAll('.hud2 > *, .panel2 button, .pcard2, .panel2 .bp2, .stepper')].filter((e) => e.offsetParent).map(R);
   const [l, r, b] = safe || [0, 0, 0];
   const els = [...document.querySelectorAll('.hud2 > *, .panel2 button, .pcard2, .panel2 .bp2, .stepper')].filter((e) => e.offsetParent);
-  const bad = els.filter((e) => { const q = R(e); return q[0] < l - 1 || q[2] > innerWidth - r + 1 || q[3] > innerHeight - b + 1; });
+  const bad = els.filter((e) => { const q = R(e); return q[0] < l - 1 || q[2] > document.documentElement.clientWidth - r + 1 || q[3] > document.documentElement.clientHeight - b + 1; });
   const outSafe = bad.length; const which = bad.map((e) => e.className.split(' ')[0] + ':' + R(e).map(Math.round).join(','));
-  return { gaps: [fr[0], innerWidth - fr[2], fr[1], innerHeight - fr[3]].map((x) => Math.round(x)), outSafe, which }; }"""
+  return { gaps: [fr[0], document.documentElement.clientWidth - fr[2], fr[1], document.documentElement.clientHeight - fr[3]].map((x) => Math.round(x)), outSafe, which }; }"""
 TALK = """() => { const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const ov = (a, b) => !(a[2] <= b[0] + 1 || b[2] <= a[0] + 1 || a[3] <= b[1] + 1 || b[3] <= a[1] + 1);
   const hud = [...document.querySelectorAll('.hud2 > *')].filter((e) => e.offsetParent).map(R);
@@ -78,6 +78,31 @@ async def main():
             check(f'{tag} 櫃檯旅客對話泡泡不疊到資訊列', not bub)
             check(f'{tag} 對話框都在畫面內', not out, sorted(out))
             check(f'{tag} 沒有程式錯誤', not errs, errs)
+            await ctx.close()
+        # 冷啟動（Issue #24 補充：第一次從主畫面開啟版面算錯、關掉重開才正常）：
+        # 畫面第一次畫出來之前，innerHeight／visualViewport 回報錯的高度；畫完後恢復正確、但不觸發任何 resize 事件，
+        # 版面要能自己重算回滿版。
+        STALE = """() => { const bad = () => !window.__fmbViewportOk;
+          const ih = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+          Object.defineProperty(window, 'innerHeight', { configurable: true, get() { const v = ih.get.call(window); return bad() ? Math.round(v * 0.8) : v; } });
+          if (window.VisualViewport) { const vh = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height');
+            Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get() { const v = vh.get.call(this); return bad() ? Math.round(v * 0.8) : v; } }); } }"""
+        for w, h in [(844, 390), (932, 430)]:
+            ctx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=True, has_touch=True); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.add_init_script('(' + STALE + ')()')
+            await pg.goto('file://' + SRC); await pg.wait_for_selector('.frame'); await pg.wait_for_timeout(300)
+            g0 = await pg.evaluate(GEOM, None)
+            check(f'{w}x{h} 冷啟動：測試確實先用錯的尺寸畫出畫面', max(g0['gaps']) > 1, g0['gaps'])
+            await pg.evaluate('window.__fmbViewportOk = true'); await pg.wait_for_timeout(2500)
+            g = await pg.evaluate(GEOM, None)
+            check(f'{w}x{h} 冷啟動：開頭尺寸算錯、沒有 resize 事件，2.5 秒內自動重算成滿版', max(g['gaps']) <= 1, g['gaps'])
+            await pg.screenshot(path=OUT + f'{w}x{h}_coldstart.png')
+            # 旋轉到另一個橫向／直向再回來
+            await pg.set_viewport_size({'width': h, 'height': w}); await pg.wait_for_timeout(600)
+            await pg.set_viewport_size({'width': w, 'height': h}); await pg.wait_for_timeout(1800)
+            g = await pg.evaluate(GEOM, None)
+            check(f'{w}x{h} 轉直向再轉回橫向：仍然滿版', max(g['gaps']) <= 1, g['gaps'])
+            check(f'{w}x{h} 冷啟動沒有程式錯誤', not errs, errs)
             await ctx.close()
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')

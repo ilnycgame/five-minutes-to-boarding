@@ -52,11 +52,27 @@ function useScale() {
   };
   const [v, setV] = useState(calc);
   useEffect(() => {
-    const f = () => setV(calc());
-    const o = () => window.setTimeout(f, 200);
-    window.addEventListener('resize', f); window.addEventListener('orientationchange', o);
+    // Issue #24：iPhone 從主畫面第一次開啟（或剛旋轉）時，viewport 還沒穩定就先算了版面，之後若沒有再觸發 resize
+    // 就一直停在錯的尺寸（關掉重開才正常）。所以除了監聽事件，啟動、旋轉、回到前景後都再分幾次重算；
+    // 尺寸沒變就不更新，不會多重繪。
+    let timers: number[] = [];
+    const f = () => setV((old) => { const n = calc(); return JSON.stringify(n) === JSON.stringify(old) ? old : n; });
+    const settle = () => { timers.forEach(clearTimeout); timers = [0, 120, 300, 600, 1000, 1600].map((ms) => window.setTimeout(f, ms)); };
+    const vis = () => { if (document.visibilityState === 'visible') settle(); };
+    settle();
+    window.addEventListener('resize', f); window.addEventListener('orientationchange', settle);
+    window.addEventListener('pageshow', settle); window.addEventListener('load', settle);
+    document.addEventListener('visibilitychange', vis);
     window.visualViewport?.addEventListener('resize', f);
-    return () => { window.removeEventListener('resize', f); window.removeEventListener('orientationchange', o); window.visualViewport?.removeEventListener('resize', f); };
+    screen.orientation?.addEventListener?.('change', settle);
+    return () => {
+      timers.forEach(clearTimeout);
+      window.removeEventListener('resize', f); window.removeEventListener('orientationchange', settle);
+      window.removeEventListener('pageshow', settle); window.removeEventListener('load', settle);
+      document.removeEventListener('visibilitychange', vis);
+      window.visualViewport?.removeEventListener('resize', f);
+      screen.orientation?.removeEventListener?.('change', settle);
+    };
   }, []);
   return v;
 }
