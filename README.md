@@ -4,7 +4,7 @@ A browser-based airport ground staff simulation game.
 
 機場登機門地勤模擬網頁小遊戲。韓系可愛插畫風，16:9 橫向畫面，可在電腦與手機瀏覽器遊玩。
 
-**目前正式版：v6.5.0**（2026-12-11 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
+**目前正式版：v6.6.0**（2026-12-14 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
 版本號、更新紀錄與發布紀錄見第 13、14 節；各階段修改內容見第 6～12 節。
 
 ---
@@ -832,7 +832,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 派人 40 遊戲秒、卸載 5 秒實際時間、只做紐約、70% 只套用派人那位，是開工前使用者同意的預設；試玩後再調。
 
 
-## 21. 輪椅機邊交接（Issue #16，v6.6.0-beta.1，功能分支）
+## 21. 輪椅機邊交接（Issue #16，v6.6.0）
 
 - **範圍：** 先做一位旅客走通。只有網址帶 `?wc=1`（或 QA 固定情境 `&wc=1`）才出現；5 條既有航線的舊輪椅事件（掃描後選項）不變。
   - 規則與數值集中在 `src/wheelchair.ts`；畫面在 `src/screens/WheelchairSheet.tsx`。

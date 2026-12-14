@@ -12,7 +12,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '6.6.0-beta.1', date: '2026-12-14', channel: 'beta',
+    version: '6.6.0', date: '2026-12-14', channel: 'stable',
     items: [
       '新增「輪椅機邊交接」測試流程（網址加 ?wc=1 才會出現）：替自有輪椅貼行李條，再讓旅客換乘航空公司輪椅。',
       '協助人員把旅客推往空橋就算登機；自有輪椅交給機邊同事時另外判定「輪椅交接完成」。',
