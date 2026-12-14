@@ -4,6 +4,7 @@ import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory 
 import { eventsUnlocked } from './progress';
 import { isStrollerRoute, strollerSlot, STROLLER_PER_FLIGHT, STROLLER_SLOT_MAX } from './stroller';
 import { isNoShowRoute, makeCheckedBags } from './noShow';
+import { wheelchairSlot } from './wheelchair';
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const ri = (a: number, b: number) => Math.floor(rnd(a, b + 1));
@@ -201,3 +202,34 @@ export function computeStars(r: Omit<FlightResult, 'stars' | 'coins' | 'xp'>) {
 }
 
 export const destById = (id: string) => DESTS.find((d) => d.id === id) || DESTS[0];
+
+/**
+ * V6.6（Issue #16，?wc=1 測試參數）：這班的輪椅旅客改走機邊交接流程，並排到隊伍後段（晚段排程）。
+ * 已有輪椅旅客就沿用（每班最多 1 位）；沒有就取代一位一般旅客，總人數不變。其他旅客不受影響。
+ */
+export function applyWheelchairFlow(dest: Destination, pax: Pax[], rand: () => number = Math.random): Pax | null {
+  // 素材（阿公與協助人員、推往空橋）只有 v5 輪椅阿公一組：原本的輪椅旅客若是別的造型就換成他（總人數不變）
+  let i = pax.findIndex((p) => p.issue === 'wheelchair' && !p.featured);
+  if (i >= 0 && pax[i].sprite !== 'v5_pax_accessibility') {
+    const wp = makePax(dest, PERSONAS.v5_pax_accessibility, 'wheelchair', dest.groups);
+    wp.checkedBags = pax[i].checkedBags; pax[i] = wp;
+  }
+  if (i < 0) {
+    const plain = pax.map((p, k) => (k >= 1 && !p.issue && !p.featured && !p.stroller ? k : -1)).filter((k) => k >= 0);
+    if (!plain.length) return null;
+    i = plain[plain.length - 1];
+    const used = new Set(pax.map((p) => p.name));
+    const wp = makePax(dest, PERSONAS.v5_pax_accessibility, 'wheelchair', dest.groups);
+    for (let t = 0; t < 8 && used.has(wp.name); t++) wp.name = pick(PERSONAS.v5_pax_accessibility.names);
+    if (isNoShowRoute(dest.id)) wp.checkedBags = pax[i].checkedBags;
+    pax[i] = wp;
+  }
+  const wp = pax[i];
+  wp.wcFlow = true;
+  // 排到後段：不排第一位、不和娃娃車同位
+  const taken = pax.map((p, k) => (p.stroller ? k : -1)).filter((k) => k >= 0);
+  const to = wheelchairSlot(pax.length, taken, rand);
+  pax.splice(i, 1); pax.splice(Math.min(to, pax.length), 0, wp);
+  return wp;
+}
+

@@ -83,6 +83,12 @@ export interface Pax {
   stroller?: boolean;
   /** 娃娃車已交給機邊同事（交接當下同時完成登機，只會發生一次） */
   strollerDone?: boolean;
+  /** V6.6（Issue #16）：輪椅旅客改走機邊交接流程（?wc=1 測試參數才會開啟）：貼條 → 換乘航空公司輪椅 → 交接自有輪椅 */
+  wcFlow?: boolean;
+  /** 已換乘航空公司輪椅、由協助人員推往空橋（＝已登機，只會發生一次） */
+  wcBoarded?: boolean;
+  /** 自有輪椅已交給機邊同事托運（與登機分開判定，只會發生一次） */
+  wcChairDone?: boolean;
   /** V6.5（Issue #15）：托運行李的行李條號碼（件數＝長度）；只在紐約航班生成，只在關門後的未登機名單顯示 */
   checkedBags?: string[];
 }
@@ -142,6 +148,8 @@ export interface Save {
   tutorial?: 'done' | 'skipped';
   /** V6.4 娃娃車機邊托運首次教學：完成交接才記為 done；舊存檔沒有這個欄位 */
   strollerTutorial?: 'done';
+  /** V6.6 輪椅機邊交接首次教學：完成輪椅交接才記為 done；舊存檔沒有這個欄位 */
+  wheelchairTutorial?: 'done';
   staff: 'f' | 'm';
   achievements: string[];
   stats: { assisted: number; stories: number; routes: string[] };
@@ -198,6 +206,10 @@ export interface FlightResult {
   /** V6.4：本班完成機邊托運的娃娃車數、因此加入的遊戲幣（已含在 coins） */
   strollers?: number;
   strollerCoins?: number;
+  /** V6.6：本班完成輪椅交接的人數、因此加入的遊戲幣（已含在 coins）；已推往空橋但自有輪椅還沒交接的人數 */
+  wheelchairs?: number;
+  wheelchairCoins?: number;
+  wheelchairPending?: number;
   /** 航班中途已解鎖並寫入存檔的成就（例：第一次交接娃娃車），結算畫面一起顯示 */
   midAch?: string[];
   /** V6.5 未到旅客處理（紐約）：派人找人的結果、關門後的延誤（實際秒）與扣分、卸下的行李件數、拉掉的旅客數 */

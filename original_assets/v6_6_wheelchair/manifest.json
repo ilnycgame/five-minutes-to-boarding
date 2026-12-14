@@ -1,0 +1,67 @@
+{
+  "issue": 16,
+  "sprites": [
+    {
+      "file": "sprites/airline_chair_empty.png",
+      "width": 384,
+      "height": 384,
+      "alpha_bbox": [
+        74,
+        95,
+        327,
+        337
+      ],
+      "sha256": "63c84ad928b86ab38968b9132acf9adede63a8af2b0d5ce870efc55438e689d2"
+    },
+    {
+      "file": "sprites/airline_chair_to_bridge.png",
+      "width": 512,
+      "height": 512,
+      "alpha_bbox": [
+        61,
+        25,
+        450,
+        489
+      ],
+      "sha256": "b5d9c70e1c5fe9f79cb743c44c45b97a87dd01081c8ec081b2e5d2d1806c6e6a"
+    },
+    {
+      "file": "sprites/personal_chair_empty.png",
+      "width": 384,
+      "height": 384,
+      "alpha_bbox": [
+        65,
+        95,
+        327,
+        339
+      ],
+      "sha256": "e78fa5f24a90a31b6bdba1bf1c164ca54ad79d6020e1b8df3bc91eff206bdc13"
+    },
+    {
+      "file": "sprites/personal_chair_tagged.png",
+      "width": 384,
+      "height": 384,
+      "alpha_bbox": [
+        65,
+        95,
+        327,
+        339
+      ],
+      "sha256": "1966d250648e05369ef7f8edc2efeace53bd8f0284c3eb164289c31cb3d49218"
+    },
+    {
+      "file": "sprites/ramp_staff_chair_handoff.png",
+      "width": 512,
+      "height": 512,
+      "alpha_bbox": [
+        22,
+        29,
+        489,
+        489
+      ],
+      "sha256": "174f8e2f63eb79ff0f6b4dd0853172531e7c9710d0dd2d527a839321913774ef"
+    }
+  ],
+  "preview_only": "preview/*.png",
+  "existing_in_repo": "src/assets/v5/pax_accessibility.png"
+}

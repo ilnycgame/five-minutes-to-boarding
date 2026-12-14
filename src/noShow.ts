@@ -62,6 +62,7 @@ export type CrewTask =
   | { kind: 'idle' }
   | { kind: 'search'; paxId: number; until: number; found: boolean }
   | { kind: 'stroller'; paxId: number; until: number }
+  | { kind: 'wheelchair'; paxId: number; until: number }
   | { kind: 'offload'; paxId: number; until: number; bags: number; ackAt: number[] };
 export const crewIdle = (c: CrewTask) => c.kind === 'idle';
 export function crewLabel(c: CrewTask, name?: string): string {
@@ -69,11 +70,12 @@ export function crewLabel(c: CrewTask, name?: string): string {
     case 'idle': return '待命';
     case 'search': return `去找${name ?? '旅客'}`;
     case 'stroller': return '把娃娃車推到機邊';
+    case 'wheelchair': return '把旅客的輪椅推到機邊';
     case 'offload': return `卸${name ?? '旅客'}的行李（${c.bags} 件）`;
   }
 }
 /** 同事狀態的短標籤（畫面上搭配 fc_staff_busy 圖示；忙碌原因要分開寫，不只寫「忙碌」） */
-export const CREW_STATUS: Record<CrewTask['kind'], string> = { idle: '可派遣', search: '找人中', stroller: '交接娃娃車中', offload: '卸載中' };
+export const CREW_STATUS: Record<CrewTask['kind'], string> = { idle: '可派遣', search: '找人中', stroller: '交接娃娃車中', wheelchair: '交接輪椅中', offload: '卸載中' };
 
 /**
  * ★ 交接娃娃車後，機邊同事把車推到機邊、交給裝載組要多久（遊戲秒）。
@@ -84,9 +86,11 @@ export const STROLLER_CARRY_SEC = 20;
 /** 娃娃車交接後，同事推車離開（只在紐約）。t＝交接當下的邏輯時鐘 */
 export const carryStroller = (paxId: number, t: number, rpg: number): CrewTask => ({ kind: 'stroller', paxId, until: t + STROLLER_CARRY_SEC * rpg });
 /** 同事推完娃娃車回到登機門（遊戲時間到）：回到待命 */
-export const resolveCarry = (c: CrewTask, t: number): CrewTask | null => (c.kind === 'stroller' && t >= c.until ? { kind: 'idle' } : null);
+export const resolveCarry = (c: CrewTask, t: number): CrewTask | null => ((c.kind === 'stroller' || c.kind === 'wheelchair') && t >= c.until ? { kind: 'idle' } : null);
+/** V6.6（Issue #16）：交接自有輪椅後，同事把輪椅推到機邊（遊戲時鐘） */
+export const carryWheelchair = (paxId: number, t: number, rpg: number, sec: number): CrewTask => ({ kind: 'wheelchair', paxId, until: t + sec * rpg });
 /** 同事還要多久才回來（遊戲秒，顯示用；找人、推娃娃車用遊戲時鐘） */
-export const crewEta = (c: CrewTask, t: number, rpg: number) => (c.kind === 'search' || c.kind === 'stroller' ? Math.max(0, Math.ceil((c.until - t) / rpg - 1e-6)) : 0);
+export const crewEta = (c: CrewTask, t: number, rpg: number) => (c.kind === 'search' || c.kind === 'stroller' || c.kind === 'wheelchair' ? Math.max(0, Math.ceil((c.until - t) / rpg - 1e-6)) : 0);
 
 // ---- 找人 ----
 export interface Clue {
