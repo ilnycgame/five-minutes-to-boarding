@@ -17,7 +17,7 @@ import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
-import { readWheelchairFlag, rollWheelchairFlow, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, type WheelchairState } from '../wheelchair';
+import { readWheelchairFlag, rollWheelchairFlow, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, WC_EXIT_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
 import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
@@ -278,6 +278,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const [slipped, setSlipped] = useState(false);   // 手滑放開（顯示「行李條還在，再按住一次」）
   const [wobble, setWobble] = useState(0);         // 套到一半微微晃一下
   const [toast, setToast] = useState<{ id: number; title: string; sub: string } | null>(null);
+  // Issue #23：計時版輪椅交接完成時，「同事推走輪椅」在場景左下角短暫滑過（教學版在交接畫面裡已經看得到）
+  const [wcExit, setWcExit] = useState<number | null>(null);
+  const wcExitTimer = useRef(0);
   const toastTimer = useRef<number>();
   useEffect(() => () => { window.clearTimeout(toastTimer.current); if (holdRef.current) cancelAnimationFrame(holdRef.current.raf); }, []);
   const startStroller = (p: Pax) => {
@@ -392,6 +395,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const first = !g.wcAch && !(save.achievements || []).includes(WHEELCHAIR_ACH.id);
     if (first) g.wcAch = true;
     g.wcTeach = false;
+    if (!teach) { window.clearTimeout(wcExitTimer.current); setWcExit(Date.now()); wcExitTimer.current = window.setTimeout(() => setWcExit(null), WC_EXIT_MS); }
     onWheelchairRef.current?.();
     window.clearTimeout(toastTimer.current);
     setToast({ id: Date.now(), ...wheelchairToast(g.wcDone + g.strollerDone, first) });
@@ -1022,6 +1026,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         {lastMinute && !T && <div className="lastmin" />}
         {closing && <div className="closing"><div><Img k="p_plane" style={{ height: 40 }} /> 停止登機 · Boarding Closed</div></div>}
       </div>
+
+      {/* key 加前綴：成就提示也用 Date.now() 當 key，同一毫秒會撞 key，導致圖淡出後沒被移除 */}
+      {wcExit && <Img key={`wc-exit-${wcExit}`} k="wc_ramp_handoff" className="wc-exit" alt="" />}
 
       {/* ===== HUD ===== */}
       <div className="hud2">

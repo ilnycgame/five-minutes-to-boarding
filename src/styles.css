@@ -1363,3 +1363,17 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    最高職級選巴黎、紐約時不會被事件清單與主管挑戰開關擠出畫面。不縮字、不裁切。 */
 .sd { min-height: 0; }
 .sd-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+/* Issue #23：計時版輪椅交接完成 →「同事推走輪椅」從場景左下角（待交接輪椅的位置）滑進來、停一下、往右淡出。
+   排在操作區、資訊列、對話框之下，不接收點擊，不擋旅客卡與主按鈕 */
+.wc-exit { position: absolute; left: 24px; bottom: 214px; height: 150px; z-index: 45; pointer-events: none; animation: wcExit 2.4s ease-in-out forwards; }
+.m960 .wc-exit { left: calc(10px + var(--safe-l, 0px)); bottom: calc(166px + var(--safe-b, 0px)); height: 104px; }
+@keyframes wcExit {
+  0% { transform: translateX(-120%); opacity: 1; }
+  25% { transform: translateX(0); opacity: 1; }
+  62% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(80%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wc-exit { animation: wcExitFade 2.4s ease forwards; }
+  @keyframes wcExitFade { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
+}
