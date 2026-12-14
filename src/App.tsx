@@ -18,20 +18,45 @@ import { saveAfterWheelchair } from './wheelchair';
 
 type Screen = 'home' | 'select' | 'staff' | 'records' | 'settings' | 'game' | 'result' | 'tutorial';
 
+/** 手機長螢幕（約 19.5:9）最多把畫布加寬到這個寬度；遊戲場景的背景圖兩側延伸到這裡為止（Issue #24） */
+export const MOBILE_MAX_FW = 1170;
+/** 讀取 iOS 安全區（瀏海、Home 指示條）：env() 只能在 CSS 用，所以量一個探針元素 */
+function safeInsets() {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.appendChild(el);
+  const cs = getComputedStyle(el);
+  const v = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  el.remove();
+  return v;
+}
+
 function useScale() {
-  // 手機橫向（1280×720 縮放後低於 80%）改用獨立的 960×540 版面，字級與按鈕相對放大約 1.33 倍
+  // 手機橫向（1280×720 縮放後低於 80%）改用獨立的 960×540 版面，字級與按鈕相對放大約 1.33 倍。
+  // Issue #24：比 16:9 長的手機螢幕（iPhone 約 19.5:9）不再鎖在 16:9 框裡左右留白：
+  // 高度填滿 540，畫布寬度依螢幕比例加寬（最多 MOBILE_MAX_FW），遊戲場景往兩側延伸；
+  // viewport-fit=cover 後畫面會畫到瀏海下面，所以把安全區換算成畫布座標（--safe-*），只讓 UI 避開。
   const calc = () => {
-    const w = window.innerWidth; const h = window.innerHeight;
+    const vv = window.visualViewport;
+    const w = Math.round(vv?.width || window.innerWidth); const h = Math.round(vv?.height || window.innerHeight);
     const mobile = Math.min(w / 1280, h / 720) < 0.8;
-    const FW = mobile ? 960 : 1280, FH = mobile ? 540 : 720;
-    return { s: Math.min(w / FW, h / FH), mobile, FW, FH, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
+    const FH = mobile ? 540 : 720;
+    let FW = mobile ? 960 : 1280;
+    let s = Math.min(w / FW, h / FH);
+    if (mobile && w / h > 960 / 540) { s = h / FH; FW = Math.min(MOBILE_MAX_FW, Math.floor(w / s)); s = Math.min(s, w / FW); }
+    const ins = mobile ? safeInsets() : { t: 0, r: 0, b: 0, l: 0 };
+    // 畫布比螢幕窄時，左右已經有留白，安全區只需要扣掉超出留白的部分
+    const sideGap = Math.max(0, (w - FW * s) / 2);
+    const safe = { l: Math.max(0, ins.l - sideGap) / s, r: Math.max(0, ins.r - sideGap) / s, b: Math.max(0, ins.b - Math.max(0, (h - FH * s) / 2)) / s };
+    return { s, mobile, FW, FH, safe, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
   };
   const [v, setV] = useState(calc);
   useEffect(() => {
     const f = () => setV(calc());
     const o = () => window.setTimeout(f, 200);
     window.addEventListener('resize', f); window.addEventListener('orientationchange', o);
-    return () => { window.removeEventListener('resize', f); window.removeEventListener('orientationchange', o); };
+    window.visualViewport?.addEventListener('resize', f);
+    return () => { window.removeEventListener('resize', f); window.removeEventListener('orientationchange', o); window.visualViewport?.removeEventListener('resize', f); };
   }, []);
   return v;
 }
@@ -44,7 +69,10 @@ export default function App() {
   const [rankUp, setRankUp] = useState<string | null>(null);
   const [gameKey, setGameKey] = useState(0);
   const [intro, setIntro] = useState(false); // 「第一天上班」入口
-  const { s, portrait, mobile, FW, FH } = useScale();
+  const { s, portrait, mobile, FW, FH, safe } = useScale();
+  // 加寬的部分：右側最多延伸到背景圖右緣（約 46 場景 px），其餘往左延伸（場景座標 = 畫布 px ÷ 0.75）
+  const extra = Math.max(0, FW - 960);
+  const extR = mobile ? Math.min(extra / 2, 34) : 0, extL = mobile ? extra - extR : 0;
   // 更新公告：只在啟動時判斷一次（見 notice.ts 的策略說明）
   const [notice, setNotice] = useState<ChangelogEntry | null>(() => {
     const entry = currentEntry();
@@ -121,8 +149,10 @@ export default function App() {
 
   return (
     <div className="viewport">
-      <div className={`frame ${mobile ? 'm960' : ''} ${mobile && s < 0.66 ? 'tiny' : ''}`}
+      <div className={`frame ${mobile ? 'm960' : ''} ${mobile && s < 0.66 ? 'tiny' : ''} ${mobile && extra > 0 ? 'wide' : ''}`}
         style={{ width: FW, height: FH, transform: `translate(-50%, -50%) scale(${s})`,
+          ['--fw' as any]: `${FW}px`, ['--wxl' as any]: `${(extL / 0.75).toFixed(1)}px`, ['--wxr' as any]: `${(extR / 0.75).toFixed(1)}px`,
+          ['--safe-l' as any]: `${safe.l.toFixed(1)}px`, ['--safe-r' as any]: `${safe.r.toFixed(1)}px`, ['--safe-b' as any]: `${safe.b.toFixed(1)}px`,
           // 手機：依實際縮放換算，讓觸控範圍 ≥ 44 CSS px、最小文字 ≥ 12 CSS px
           ['--tap' as any]: `${Math.ceil(46 / s)}px`, ['--fmin' as any]: `${Math.ceil(12.5 / s)}px`, ['--fbody' as any]: `${Math.ceil(14 / s)}px` }}>
         {body}

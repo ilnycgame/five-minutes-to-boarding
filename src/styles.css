@@ -1359,3 +1359,40 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .pc-chips .pc-story { margin: 0; }
 /* 標籤改到標題下方後，特殊需求固定顯示一整行（行尾省略號），不會出現半行被切掉 */
 .m960 .pc-need { -webkit-line-clamp: 1 !important; flex-shrink: 0; }
+
+/* =====================================================================
+   Issue #24：手機長螢幕滿版（App.tsx 依螢幕比例加寬畫布，.frame.wide）
+   - 遊戲：場景背景往兩側延伸（.world-in 平移 --wxl），HUD 與操作區跟著拉寬
+   - 選單：內容維持 960 寬置中，兩側用同色背景延伸，不再看起來像被鎖在框裡
+   - viewport-fit=cover：UI 避開瀏海與 Home 指示條（--safe-l／--safe-r／--safe-b 已換算成畫布 px）
+   ===================================================================== */
+.world-in { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+.m960 { --safe-l: 0px; --safe-r: 0px; --safe-b: 0px; }
+.frame.m960 { border-radius: 0; box-shadow: none; background: #F7EDEA; }
+.m960.wide .game2 { width: var(--fw); }
+.m960.wide .world { width: calc(var(--fw) / .75); background: linear-gradient(90deg, #E7EEF0, #F4EFEC 18%); }
+.m960.wide .world-in { left: var(--wxl); }
+.m960.wide .world-in > .scene-grade, .m960.wide .world-in > .top-veil, .m960.wide .world-in > .lastmin, .m960.wide .world-in > .closing { left: calc(-1 * var(--wxl)); right: calc(-1 * var(--wxr)); }
+.m960.wide .screen { left: calc(50% - 480px); }
+.m960.wide .screen.home2, .m960.wide .screen.result2 { overflow: visible; }
+.m960 .hud2 { left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); }
+.m960 .panel2 { padding-left: calc(8px + var(--safe-l)); padding-right: calc(8px + var(--safe-r)); padding-bottom: calc(8px + var(--safe-b)); height: calc(160px + var(--safe-b)); }
+.m960.tiny .panel2 { height: calc(196px + var(--safe-b)); }
+.m960 .stepper { bottom: calc(166px + var(--safe-b)); }
+.m960.tiny .stepper { bottom: calc(202px + var(--safe-b)); }
+.m960 .fc-card, .m960 .wc-row-wrap { margin-left: var(--safe-l); }
+/* 選單頁兩側：沿用該頁底色，看不出 960 寬的邊界 */
+.frame.m960.wide:has(> .screen.paper) { background: linear-gradient(#FFF6F3, #FCEFEC); }
+.frame.m960.wide:has(> .screen.result2) { background: #FCEFEC; }
+.frame.m960.wide:has(> .screen.home2) { background: #FDF3F1; }
+/* Issue #25：手機橫向時，對話框（含上緣的名牌，約 12px）排在右上資訊列下方，不再疊到資訊列。
+   資訊列底部在 844×390 約 72、740×360 約 77、極小螢幕約 86（畫布 px） */
+.m960 .dlg.who-staff { top: 94px; }
+.m960 .dlg.who-pax { top: 98px; }
+.m960.tiny .dlg.who-staff, .m960.tiny .dlg.who-pax { top: 104px; }
+.m960 .stepper { margin-right: var(--safe-r); }
+/* 加寬時場景往右平移，托運畫面左緣跟著讓出等候中的旅客（娃娃車、輪椅） */
+.m960.wide .st-sheet { left: calc(128px + var(--wxl) * .75); right: calc(8px + var(--safe-r)); }
+/* Issue #26：「候機區 N 位」標籤往上移到候機旅客頭頂上方，並排在旅客之上，不再被小頭像擋住 */
+.wait-zone { z-index: 7; }
+.wait-zone span { top: -118px; }
