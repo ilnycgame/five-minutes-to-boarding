@@ -14,6 +14,19 @@ import type { Pax, Save } from './types';
 export const readWheelchairFlag = (search: string = typeof location !== 'undefined' ? location.search : '') =>
   new URLSearchParams(search).get('wc') === '1';
 
+/**
+ * V6.7（Issue #22）：一般遊玩自然出現，不需網址參數。2026-12-14 Iris 決定：
+ * 只在巴黎、紐約；每班 50% 有一位輪椅交接旅客；和舊輪椅事件同時解鎖（第 3 級「資深地勤服務員」）。
+ * 沒抽中的班次照原本產生旅客（舊輪椅事件照常會出現）；?wc=1 保留給 QA 強制觸發。
+ */
+export const WHEELCHAIR_ROUTES: readonly string[] = ['par', 'nyc'];
+export const WHEELCHAIR_CHANCE = 0.5;
+/** 這班要不要自然出現輪椅交接旅客：航線符合、職級已解鎖舊輪椅事件，再抽機率 */
+export function rollWheelchairFlow(destId: string, unlocked: { has(id: string): boolean }, rand: () => number = Math.random): boolean {
+  if (!WHEELCHAIR_ROUTES.includes(destId) || !unlocked.has('wheelchair')) return false;
+  return rand() < WHEELCHAIR_CHANCE;
+}
+
 /** 成功交接的額外報酬：比照娃娃車（Issue #16）。+15 分在交接當下加，+10 遊戲幣在航班結算加，每位只發一次 */
 export const WHEELCHAIR_BONUS = { coins: 10, score: 15 } as const;
 /** 第一次成功交接解鎖的成就（名稱由 tzugumi 提案，Issue #16） */

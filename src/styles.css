@@ -1360,8 +1360,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 /* 標籤改到標題下方後，特殊需求固定顯示一整行（行尾省略號），不會出現半行被切掉 */
 .m960 .pc-need { -webkit-line-clamp: 1 !important; flex-shrink: 0; }
 
-/* =====================================================================
-   Issue #24：手機長螢幕滿版（App.tsx 依螢幕比例加寬畫布，.frame.wide）
+/* ==============================================================   Issue #24：手機長螢幕滿版（App.tsx 依螢幕比例加寬畫布，.frame.wide）
    - 遊戲：場景背景往兩側延伸（.world-in 平移 --wxl），HUD 與操作區跟著拉寬
    - 選單：內容維持 960 寬置中，兩側用同色背景延伸，不再看起來像被鎖在框裡
    - viewport-fit=cover：UI 避開瀏海與 Home 指示條（--safe-l／--safe-r／--safe-b 已換算成畫布 px）
@@ -1396,3 +1395,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 /* Issue #26：「候機區 N 位」標籤往上移到候機旅客頭頂上方，並排在旅客之上，不再被小頭像擋住 */
 .wait-zone { z-index: 7; }
 .wait-zone span { top: -118px; }
+/* Issue #28：電腦版航班選擇也讓詳情區捲動（原本只有手機版 .m960 有），開始按鈕固定在卡片底部，
+   最高職級選巴黎、紐約時不會被事件清單與主管挑戰開關擠出畫面。不縮字、不裁切。 */
+.sd { min-height: 0; }
+.sd-scroll { flex: 1; overflow-y: auto; min-height: 0; }
