@@ -1346,3 +1346,16 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .gc-go { min-height: var(--tap); font-size: max(15px, var(--fbody)); padding: 2px 16px; }
 .m960 .gc-wait { padding: 3px 12px; }
 .m960 .gc-msg { min-height: 0; }
+
+/* Issue #18：手機橫向旅客卡的類型標籤。
+   1) 窄版改用短標籤（「需協助」），完整名稱用視覺隱藏文字保留給讀屏；2) 標籤不在框內折行；
+   3) 內容從黃色「目前服務旅客」標題下方開始排，不再置中往上擠到標題底下。 */
+.pk-short { display: none; }
+.pc-kind, .pc-story { white-space: nowrap; }
+.m960 .has-short .pk-short { display: inline; }
+.m960 .has-short .pk-full { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.m960 .pc-info { justify-content: flex-start; padding-top: 15px; }
+.m960 .pc-chips { flex-wrap: nowrap; }
+.m960 .pc-chips .pc-story { margin: 0; }
+/* 標籤改到標題下方後，特殊需求固定顯示一整行（行尾省略號），不會出現半行被切掉 */
+.m960 .pc-need { -webkit-line-clamp: 1 !important; flex-shrink: 0; }

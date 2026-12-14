@@ -1242,7 +1242,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <span className="pc-serving">{vp === cp ? '目前服務旅客' : vp.state === 'waiting' ? '候機區旅客' : '排隊中旅客'}</span>
             <div className="pc-ava"><Img k={paxArt(vp)} /></div>
             <div className="pc-info">
-              <div className="pc-chips"><span className="pc-kind">{PERSONAS[vp.sprite]?.label || '旅客'}</span>{vp.featuredTitle && <span className="pc-story">★ 今日故事</span>}</div>
+              <div className="pc-chips"><KindChip label={PERSONAS[vp.sprite]?.label || '旅客'} short={PERSONAS[vp.sprite]?.short} />{vp.featuredTitle && <span className="pc-story has-short" title="今日故事"><span className="pk-full">★ 今日故事</span><span className="pk-short" aria-hidden="true">★ 故事</span></span>}</div>
               <div className="pc-name">{vp.name}</div>
               <div className={`pc-need ${vp.need || vp.issue === 'wheelchair' ? 'on' : ''}`}>特殊需求：{vp.issue === 'wheelchair' ? '輪椅協助' : hasNeedText(vp!)}</div>
               <div className="pc-pat"><Img k="p_heart" style={{ height: 20 }} /><div className="pc-bar"><div style={{ width: `${vp.patience}%`, background: vp.patience < 30 ? '#F08A8A' : vp.patience < 58 ? '#F5C451' : '#8CCFB8' }} /></div></div>
@@ -1449,4 +1449,15 @@ function TutDoneBox({ children }: { children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box);
   return <div className="tut2 tut-done" role="dialog" aria-modal="true" aria-label="第一天上班完成" ref={box}>{children}</div>;
+}
+
+/** 旅客類型標籤：手機橫向窄版改顯示短標籤（例如「需協助」「外籍」；「今日故事」同理改「★ 故事」），讓類型與故事標籤排成一列，完整名稱留給讀屏與滑鼠提示，不縮字也不裁切 */
+function KindChip({ label, short }: { label: string; short?: string }) {
+  if (!short) return <span className="pc-kind">{label}</span>;
+  return (
+    <span className="pc-kind has-short" title={label}>
+      <span className="pk-full">{label}</span>
+      <span className="pk-short" aria-hidden="true">{short}</span>
+    </span>
+  );
 }
