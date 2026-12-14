@@ -8,6 +8,8 @@ export interface Persona {
   sprite: ArtKey;
   kind: PaxKind;
   label: string;
+  /** 窄版（手機橫向）放不下完整標籤時顯示的短標籤；完整標籤仍保留給讀屏與提示文字 */
+  short?: string;
   names: string[];
   issues: IssueId[]; // 這類旅客可能遇到的異常
   need?: 'language' | 'elderly'; // 固定的特殊需求
@@ -32,87 +34,87 @@ const N = {
 export const PERSONAS: Record<string, Persona> = {
   // ===== 素材包角色 =====
   pax_business: {
-    sprite: 'pax_business', kind: 'business', label: '商務旅客', weight: 3,
+    sprite: 'pax_business', kind: 'business', label: '商務旅客', short: '商務', weight: 3,
     names: [...N.zhM, ...N.krM, 'Noah Wilson', 'Lucas Martin'],
     issues: ['scanFail', 'seatChange', 'passport', 'bigBag', 'late'],
     stories: ['下飛機後兩小時就要簡報，講稿還塞在西裝口袋。', '這是這個月第六趟出差，空服員都快認得我了。', '希望在飛機上補個眠，昨晚改簡報到凌晨。'],
   },
   pax_vacation: {
-    sprite: 'pax_vacation', kind: 'vacation', label: '度假旅客', weight: 3,
+    sprite: 'pax_vacation', kind: 'vacation', label: '度假旅客', short: '度假', weight: 3,
     names: [...N.zhF, ...N.jpF],
     issues: ['bigBag', 'seatChange', 'scanFail', 'passport', 'dupSeat'],
     stories: ['存了一整年的旅費，終於可以出國玩了！', '我準備了三套拍照的衣服，連帽子都配好了。', '朋友說當地的甜點必吃，我已經排好十家店。'],
   },
   pax_family: {
-    sprite: 'pax_family', kind: 'family', label: '親子旅客', weight: 2, priority: true,
+    sprite: 'pax_family', kind: 'family', label: '親子旅客', short: '親子', weight: 2, priority: true,
     names: N.zhF,
     issues: ['dupSeat', 'seatChange', 'bigBag', 'scanFail'],
     stories: ['兒子第一次搭飛機，一直問雲是不是棉花糖。', '我們要去看外婆，兒子畫了一張卡片要送她。', '兒子說長大要當機長，今天特別興奮。'],
   },
   pax_rush: {
-    sprite: 'pax_rush', kind: 'rush', label: '趕時間旅客', weight: 2, extraBag: true,
+    sprite: 'pax_rush', kind: 'rush', label: '趕時間旅客', short: '趕時間', weight: 2, extraBag: true,
     names: [...N.zhM, ...N.krM],
     issues: ['late', 'scanFail', 'passport', 'bigBag'],
     stories: ['剛剛轉機差點來不及，一路從另一個航廈跑過來。', '鬧鐘沒響，計程車司機簡直是賽車手。', '還好趕上了，下次一定提早出門……大概吧。'],
   },
   pax_special: {
-    sprite: 'pax_special', kind: 'elder', label: '需要協助的旅客', weight: 1, priority: true, need: 'elderly',
+    sprite: 'pax_special', kind: 'elder', label: '需要協助的旅客', short: '需協助', weight: 1, priority: true, need: 'elderly',
     names: N.elderF,
     issues: ['wheelchair'],
     stories: ['孫子陪阿嬤去參加表姊的婚禮，阿嬤特地穿了新衣服。', '奶奶說年輕時坐過一次船，坐飛機還是第一次。'],
   },
   pax_foreign: {
-    sprite: 'pax_foreign', kind: 'foreign', label: '外籍旅客', weight: 1, need: 'language', extraBag: true,
+    sprite: 'pax_foreign', kind: 'foreign', label: '外籍旅客', short: '外籍', weight: 1, need: 'language', extraBag: true,
     names: N.enM,
     issues: ['wrongGate', 'passport', 'scanFail'],
     stories: ['I love Taiwan! 珍珠奶茶已經喝了第五杯。', 'This is my first trip to Asia. 謝謝你們這麼親切！', '我只會說「謝謝」和「好吃」，但很夠用！'],
   },
   pax_lost: {
-    sprite: 'pax_lost', kind: 'vacation', label: '自由行旅客', weight: 0, extraBag: true,
+    sprite: 'pax_lost', kind: 'vacation', label: '自由行旅客', short: '自由行', weight: 0, extraBag: true,
     names: [...N.zhM, ...N.jpM],
     issues: ['wrongGate'],
     stories: ['機場地圖拿反了，難怪一直繞圈圈。', '導航說是這個方向，可是……這裡好像不對？'],
   },
   // ===== V5 增補角色 =====
   v5_pax_businesswoman: {
-    sprite: 'v5_pax_businesswoman', scale: 1.12, kind: 'business', label: '商務旅客', weight: 3,
+    sprite: 'v5_pax_businesswoman', scale: 1.12, kind: 'business', label: '商務旅客', short: '商務', weight: 3,
     names: [...N.zhF, ...N.jpF, ...N.krF, 'Sophie Laurent'],
     issues: ['scanFail', 'seatChange', 'passport', 'dupSeat', 'late'],
     stories: ['這趟要去談一筆合作案，簡報已經在腦中排練三遍了。', '飛機上是我唯一不用回訊息的時間，好珍惜。', '行李箱裡放了兩套正式服裝，以防萬一。'],
   },
   v5_pax_tourist: {
-    sprite: 'v5_pax_tourist', scale: 1.12, kind: 'vacation', label: '觀光客', weight: 3,
+    sprite: 'v5_pax_tourist', scale: 1.12, kind: 'vacation', label: '觀光客', short: '觀光', weight: 3,
     names: [...N.zhM, ...N.jpM, ...N.krM],
     issues: ['bigBag', 'seatChange', 'scanFail', 'wrongGate'],
     stories: ['相機記憶卡帶了四張，這次一定要拍到滿。', '我的行程表排到每十五分鐘一格，朋友說我是行程魔人。', '第一次自助旅行，背包比我還重。'],
   },
   v5_pax_parent_child: {
-    sprite: 'v5_pax_parent_child', scale: 1.06, kind: 'family', label: '親子旅客', weight: 2, priority: true,
+    sprite: 'v5_pax_parent_child', scale: 1.06, kind: 'family', label: '親子旅客', short: '親子', weight: 2, priority: true,
     names: N.zhF,
     issues: ['dupSeat', 'seatChange', 'bigBag', 'scanFail'],
     stories: ['女兒說要去看會下雪的地方，還帶了小兔子一起出國。', '女兒把護照套換成兔子圖案，說這樣比較可愛。', '這是我們母女第一次兩個人一起旅行。'],
   },
   // V6.4（Issue #13）：帶娃娃車的親子旅客。只由 engine.ts 依航線插入（weight 0、沒有異常），不會出現在一般抽選
   stroller_family: {
-    sprite: 'stroller_family', scale: 1.06, kind: 'family', label: '親子・娃娃車', weight: 0, priority: true,
+    sprite: 'stroller_family', scale: 1.06, kind: 'family', label: '親子・娃娃車', short: '娃娃車', weight: 0, priority: true,
     names: N.zhF,
     issues: [],
     stories: ['寶寶第一次出國，娃娃車是我們的移動小城堡。', '推著娃娃車逛完免稅店，寶寶總算睡著了。', '要帶寶寶回去給外公外婆看，娃娃車是外公送的。'],
   },
   v5_pax_late: {
-    sprite: 'v5_pax_late', scale: 1.12, kind: 'rush', label: '趕時間旅客', weight: 2,
+    sprite: 'v5_pax_late', scale: 1.12, kind: 'rush', label: '趕時間旅客', short: '趕時間', weight: 2,
     names: [...N.zhM, ...N.jpM],
     issues: ['late', 'scanFail', 'passport'],
     stories: ['前一班延誤，我一路看著手錶跑過來。', '安檢排了好久，還好登機門還沒關。', '下次真的要提早兩小時出門了……'],
   },
   v5_pax_senior: {
-    sprite: 'v5_pax_senior', scale: 1.08, kind: 'elder', label: '年長旅客', weight: 1, priority: true, need: 'elderly',
+    sprite: 'v5_pax_senior', scale: 1.08, kind: 'elder', label: '年長旅客', short: '年長', weight: 1, priority: true, need: 'elderly',
     names: N.elderF,
     issues: [],
     stories: ['阿嬤說要去看剛出生的曾孫，包包裡塞滿了紅包。', '奶奶第一次自己搭飛機，手上緊緊握著登機證。'],
   },
   v5_pax_accessibility: {
-    sprite: 'v5_pax_accessibility', scale: 1.06, kind: 'elder', label: '需要協助的旅客', weight: 1, priority: true, need: 'elderly',
+    sprite: 'v5_pax_accessibility', scale: 1.06, kind: 'elder', label: '需要協助的旅客', short: '需協助', weight: 1, priority: true, need: 'elderly',
     names: N.elderM,
     issues: ['wheelchair'],
     stories: ['阿公要去參加孫子的畢業典禮，西裝前一天就燙好了。', '爺爺說年輕時當過船員，這是第一次坐飛機出國。'],
