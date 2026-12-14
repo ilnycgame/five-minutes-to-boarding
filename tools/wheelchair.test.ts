@@ -4,7 +4,9 @@ import {
   readWheelchairFlag, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, wheelchairTeachPending, wheelchairSlot,
   canOpenWheelchair, chairPending, openWheelchair, tagChair, canTransfer, transfer, keepSheetAfterPush, canReceive, receive,
   wheelchairSteps, wheelchairHint, wheelchairCoach, wheelchairToast, saveAfterWheelchair, wheelchairCoins, pendingLine,
+  rollWheelchairFlow, WHEELCHAIR_ROUTES, WHEELCHAIR_CHANCE,
 } from '../src/wheelchair';
+import { eventsUnlocked } from '../src/progress';
 import { generateFlight, applyWheelchairFlow } from '../src/engine';
 import { DESTS } from '../src/data';
 import { defaultSave, migrateSave } from '../src/save';
@@ -24,7 +26,7 @@ ok('?wc=1 才開啟；沒有參數或其他值不開', readWheelchairFlag('?wc=1
 {
   let noFlow = 0;
   for (const d of DESTS) for (let i = 0; i < 200; i++) { const { pax } = generateFlight(d, S({ xp: 99999 }), 4); if (pax.some((p) => p.wcFlow)) noFlow++; }
-  ok('沒有參數：5 條航線都不會出現輪椅交接流程（舊輪椅事件維持選項即完成）', noFlow === 0, noFlow);
+  ok('generateFlight 本身不產生輪椅交接流程（自然出現改在開場另外抽，見下方 Issue #22）', noFlow === 0, noFlow);
 }
 
 // ---- 生成：一位輪椅旅客、排在後段、總人數不變 ----
@@ -116,6 +118,34 @@ ok('提示：首次解鎖成就／之後只顯示已協助人數', wheelchairToa
   ok('場內留輪椅旅客＋1 位一般旅客，輪椅旅客排第一', left.length === 2 && !!wp && g.pax.indexOf(wp) < g.pax.indexOf(left.find((p: Pax) => !p.wcFlow)), left.map((p: Pax) => p.name));
   ok('輪椅旅客保留輪椅協助（要對話、掃描後交接），名字固定', wp.issue === 'wheelchair' && wp.name === FIXTURE_WC_NAME && needsTalk(wp));
   ok('同事起始空閒、不教學、線索幾乎一開始就出現', g.crew.kind === 'idle' && g.wcTeach === false && Math.abs(g.t - (60 - 0.2 * RPG)) < 1e-9);
+}
+
+// ---- Issue #22：一般遊玩自然出現（Iris 2026-12-14：巴黎、紐約；每班 50%；第 3 級起） ----
+ok('自然出現航線＝巴黎、紐約；機率 50%', WHEELCHAIR_ROUTES.join() === 'par,nyc' && WHEELCHAIR_CHANCE === 0.5);
+{
+  const N = 20000; const hit: Record<string, number[]> = {};
+  for (const d of DESTS) { hit[d.id] = []; for (let r = 0; r <= 4; r++) { let h = 0; for (let i = 0; i < N; i++) if (rollWheelchairFlow(d.id, eventsUnlocked(r))) h++; hit[d.id].push(h / N); } }
+  ok('東京、首爾、曼谷不會自然出現', ['tyo', 'sel', 'bkk'].every((id) => hit[id].every((x) => x === 0)), { tyo: hit.tyo, sel: hit.sel, bkk: hit.bkk });
+  ok('第 1～2 級（尚未解鎖輪椅事件）不會出現', ['par', 'nyc'].every((id) => hit[id][0] === 0 && hit[id][1] === 0));
+  ok('第 3 級起巴黎、紐約約 50%（±2%）', ['par', 'nyc'].every((id) => hit[id].slice(2).every((x) => Math.abs(x - 0.5) < 0.02)), { par: hit.par, nyc: hit.nyc });
+  ok('抽籤用傳入的亂數：< 0.5 出現、≥ 0.5 不出現', rollWheelchairFlow('par', eventsUnlocked(4), () => 0.49) && !rollWheelchairFlow('par', eventsUnlocked(4), () => 0.5));
+}
+{
+  // 模擬 Game.tsx 的組合：沒抽中時照原本產生（舊輪椅事件照常）；抽中時改成交接流程，每班最多 1 位輪椅旅客、不和娃娃車同位
+  for (const id of ['par', 'nyc']) {
+    const d = DESTS.find((x) => x.id === id)!;
+    let flows = 0, oldEv = 0, twoWheel = 0, clash = 0, lenBad = 0; const N = 2000;
+    for (let i = 0; i < N; i++) {
+      const { pax } = generateFlight(d, S({ xp: 99999 }), 4); const n0 = pax.length;
+      if (rollWheelchairFlow(id, eventsUnlocked(4))) applyWheelchairFlow(d, pax);
+      if (pax.length !== n0) lenBad++;
+      if (pax.some((p) => p.wcFlow)) flows++;
+      if (pax.some((p) => p.issue === 'wheelchair' && !p.wcFlow)) oldEv++;
+      if (pax.filter((p) => p.issue === 'wheelchair').length > 1) twoWheel++;
+      if (pax.some((p) => p.wcFlow && p.stroller)) clash++;
+    }
+    ok(`${id}：約一半班次有輪椅交接、仍有舊輪椅事件班次、每班最多 1 位、人數不變、不和娃娃車同一位`, Math.abs(flows / N - 0.5) < 0.04 && oldEv > 0 && twoWheel === 0 && lenBad === 0 && clash === 0, { flows: flows / N, oldEv: oldEv / N, twoWheel, lenBad, clash });
+  }
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');

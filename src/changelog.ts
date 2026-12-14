@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.7.0-beta.1', date: '2026-12-14', channel: 'beta',
+    items: [
+      '輪椅機邊交接不用測試網址了：巴黎、紐約航班大約每兩班會遇到一位（升到「資深地勤服務員」後開始）。',
+      '沒遇到交接的班次，原本的輪椅協助事件照常出現；第一次遇到交接時一樣先暫停倒數、帶你做一次。',
+    ],
+  },
+  {
     version: '6.6.0', date: '2026-12-14', channel: 'stable',
     items: [
       '新增「輪椅機邊交接」測試流程（網址加 ?wc=1 才會出現）：替自有輪椅貼行李條，再讓旅客換乘航空公司輪椅。',

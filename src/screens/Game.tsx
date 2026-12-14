@@ -17,7 +17,7 @@ import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
-import { readWheelchairFlag, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, type WheelchairState } from '../wheelchair';
+import { readWheelchairFlag, rollWheelchairFlow, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
 import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
@@ -131,7 +131,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     let { pax, late } = generateFlight(dest, save, rank, challenge);
     for (let i = 0; FX && !late.length && i < 60; i++) ({ pax, late } = generateFlight(dest, save, rank, challenge));
     // V6.6（Issue #16）：?wc=1 測試參數 → 這班的輪椅旅客改走機邊交接流程，排在隊伍後段
-    const WC = readWheelchairFlag() || !!FX?.wc;
+    // V6.7（Issue #22）：巴黎、紐約每班 50% 自然出現（QA 固定情境不抽，保持可重現）
+    const WC = readWheelchairFlag() || !!FX?.wc || (!FX && rollWheelchairFlow(dest.id, unlocked));
     if (WC) applyWheelchairFlow(dest, pax);
     const flightSec = flightGameSeconds(dest); // 依航線 3:30～5:00（見 timing.ts）
     const total = flightSec * REAL_PER_GAME_SEC;

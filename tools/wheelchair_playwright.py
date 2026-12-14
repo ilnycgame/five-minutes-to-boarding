@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# V6.6 輪椅機邊交接（Issue #16）瀏覽器情境測試
+# V6.6 輪椅機邊交接（Issue #16）瀏覽器情境測試；V6.7 起含一般遊玩自然出現（Issue #22）
 # 用法：
 #   npm run build:qa && npx vite build
 #   python3 tools/wheelchair_playwright.py dist-qa/index.html dist/index.html <截圖資料夾>
@@ -241,23 +241,52 @@ async def main():
         check('沒有程式錯誤（紐約關門）', not errs, errs)
         await ctx.close()
 
-        # ===== 6. 回歸：沒有 ?wc=1 時舊輪椅事件不變；娃娃車不受影響 =====
+        # ===== 6. 一般遊玩（沒有 ?wc=1）：Issue #22 巴黎、紐約自然出現；東京不出現；舊輪椅事件照常 =====
+        async def restart(pg, city):
+            await pg.reload(); await pg.wait_for_timeout(250)
+            if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
+            await start(pg, city)
         ctx, pg, errs = await ctx_with(b, REL, '', SV_DONE)
-        await start(pg, '巴黎')
-        check('沒有 ?wc=1：沒有輪椅交接旅客', await ev(pg, "__fmb.pax.every((p) => !p.wcFlow)"))
-        has = await ev(pg, "__fmb.pax.some((p) => p.issue === 'wheelchair')")
-        if has:
-            await ev(pg, "(() => { const w = __fmb.pax.find((p) => p.issue === 'wheelchair'); for (const p of __fmb.pax) { if (p === w) break; if (p.state !== 'counter' && p.state !== 'queue') continue; p.state = 'done'; p.boarded = true; p.status = 'boarded'; __fmb.served.add(p.id); } })()")
-            await wait(pg, "() => __fmb.pax.find((p) => p.issue === 'wheelchair').state === 'counter'", 8000)
-            for _ in range(6):
-                if await handle_modal(pg): continue
-                if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
-                break
-            await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.modal || !!__fmb.wc", 5000)
-            check('舊輪椅事件：掃描後仍跳「需要特殊登機協助」選項（不是交接畫面）', await ev(pg, "!!__fmb.modal && __fmb.modal.ev === 'wheelchair'") and await ev(pg, "__fmb.wc") is None)
+        tyo = 0
+        for _ in range(6):
+            await restart(pg, '東京'); tyo += await ev(pg, "__fmb.pax.some((p) => p.wcFlow) ? 1 : 0")
+        check('沒有 ?wc=1：東京 6 班都沒有輪椅交接旅客', tyo == 0, tyo)
+        seen = {'par': 0, 'nyc': 0}; runs = {'par': 0, 'nyc': 0}; old_done = False
+        for city, cid in [('巴黎', 'par'), ('紐約', 'nyc')]:
+            for k in range(40):
+                await restart(pg, city); runs[cid] += 1
+                f = await ev(pg, "({ flow: __fmb.pax.filter((p) => p.wcFlow).length, wheel: __fmb.pax.filter((p) => p.issue === 'wheelchair').length, oldEv: __fmb.pax.some((p) => p.issue === 'wheelchair' && !p.wcFlow) })")
+                check(f'{city}第 {k + 1} 班：每班最多 1 位輪椅旅客', f['wheel'] <= 1 and f['flow'] <= 1, f) if f['wheel'] > 1 or f['flow'] > 1 else None
+                seen[cid] += f['flow']
+                if cid == 'par' and f['oldEv'] and not old_done:
+                    old_done = True
+                    await ev(pg, "(() => { const w = __fmb.pax.find((p) => p.issue === 'wheelchair'); for (const p of __fmb.pax) { if (p === w) break; if (p.state !== 'counter' && p.state !== 'queue') continue; p.state = 'done'; p.boarded = true; p.status = 'boarded'; __fmb.served.add(p.id); } })()")
+                    await wait(pg, "() => __fmb.pax.find((p) => p.issue === 'wheelchair').state === 'counter'", 8000)
+                    for _ in range(6):
+                        if await handle_modal(pg): continue
+                        if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
+                        break
+                    await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.modal || !!__fmb.wc", 5000)
+                    check('舊輪椅事件（巴黎、沒抽中交接的班次）：掃描後仍跳「需要特殊登機協助」選項', await ev(pg, "!!__fmb.modal && __fmb.modal.ev === 'wheelchair'") and await ev(pg, "__fmb.wc") is None)
+                if seen[cid] >= 3 and (cid != 'par' or old_done): break
+        check('沒有 ?wc=1：巴黎、紐約都會自然出現輪椅交接', seen['par'] >= 1 and seen['nyc'] >= 1, {'seen': seen, 'runs': runs})
+        check('舊輪椅事件在巴黎照常出現', old_done)
+        check('沒有程式錯誤（自然出現）', not errs, errs)
+        await ctx.close()
+        # 自然出現時第一次也會教學（不計時），流程與 ?wc=1 相同
+        ctx, pg, errs = await ctx_with(b, REL, '', SV)
+        for _ in range(30):
+            await restart(pg, '巴黎')
+            if await ev(pg, "__fmb.pax.some((p) => p.wcFlow)"): break
+        if await ev(pg, "__fmb.pax.some((p) => p.wcFlow)"):
+            check('自然出現、還沒教學的存檔：這班會教學', await ev(pg, "__fmb.wcTeach") is True)
+            await to_wc_counter(pg); await talk_and_scan(pg)
+            check('自然出現：掃描後開啟輪椅交接（教學、倒數暫停）', await ev(pg, "__fmb.wc && __fmb.wc.teach && __fmb.wc.stage === 'tag'") and '倒數暫停' in await pg.inner_text('.hcard.timer'))
+            await pg.click('.wc-chair'); await pg.wait_for_timeout(150); await pg.click('.wc-pax'); await pg.wait_for_timeout(1300); await pg.click('.wc-crew'); await pg.wait_for_timeout(300)
+            check('自然出現：走完三步、交接完成、存檔記錄教學完成', await ev(pg, "__fmb.wcDone") == 1 and await ev(pg, "JSON.parse(localStorage.getItem('fmb_save_v1')).wheelchairTutorial") == 'done')
         else:
-            check('舊輪椅事件（本班沒有輪椅旅客，略過畫面檢查）', True)
-        check('沒有程式錯誤（舊輪椅事件）', not errs, errs)
+            check('自然出現教學（30 班都沒抽中，機率約 1e-9，視為失敗）', False)
+        check('沒有程式錯誤（自然出現教學）', not errs, errs)
         await ctx.close()
         old = {'xp': 2000, 'flights': 12, 'coins': 40, 'tutorialSeen': True}
         ctx, pg, errs = await ctx_with(b, REL, 'wc=1', old)
