@@ -36,6 +36,7 @@ export function migrateSave(d: any): Save {
     challenge: bool(d.challenge, false),
     ...(d.tutorial === 'done' || d.tutorial === 'skipped' ? { tutorial: d.tutorial as 'done' | 'skipped' } : {}),
     ...(d.strollerTutorial === 'done' ? { strollerTutorial: 'done' as const } : {}),
+    ...(d.wheelchairTutorial === 'done' ? { wheelchairTutorial: 'done' as const } : {}),
   };
 }
 

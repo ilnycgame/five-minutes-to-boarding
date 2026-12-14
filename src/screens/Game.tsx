@@ -4,7 +4,7 @@ import { EVENTS, ISSUE_LINE, hasNeedText, paxSay, rankOf } from '../data';
 import { getDialog, type TalkOption } from '../dialogs';
 import { eventsUnlocked, pickMissions, MISSIONS } from '../progress';
 import { FEATURED, PERSONAS } from '../personas';
-import { generateFlight, computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
+import { generateFlight, applyWheelchairFlow, computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
 import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
 import { paxArt } from '../art/expressions';
 import type { ArtKey } from '../art';
@@ -16,8 +16,10 @@ import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
+import { WheelchairSheet } from './WheelchairSheet';
+import { readWheelchairFlag, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
-import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
+import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
@@ -46,6 +48,8 @@ interface G {
   tut?: { idx: number; open: number; spawnAt: number | null; done: boolean };
   // V6.4 機邊托運娃娃車（Issue #13）：目前開著的托運畫面、這班是否要首次教學、完成交接數、本班是否解鎖成就
   stroller: StrollerState | null; strollerTeach: boolean; strollerDone: number; strollerAch: boolean;
+  // V6.6 輪椅機邊交接（Issue #16，?wc=1）：目前開著的交接畫面、這班是否要首次教學、完成交接數、本班是否解鎖成就
+  wc: WheelchairState | null; wcTeach: boolean; wcDone: number; wcAch: boolean;
   // V6.5 未到旅客處理（Issue #15，首版只有紐約）：機邊同事（共用人力）、找人線索、關門後的未登機名單
   noShow: boolean; crew: CrewTask; clue: Clue | null; gateClose: GateClose | null;
   closeDelay?: number; delayPenalty?: number;
@@ -64,7 +68,7 @@ const SPRITE_H = SPRITE_W * 170 / 130;
 const FLOOR_Y = 386 - SPRITE_H;
 
 
-export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, onToggleSfx, onTutorialDone, onTutorialComplete, onStrollerHandover }: {
+export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, onToggleSfx, onTutorialDone, onTutorialComplete, onStrollerHandover, onWheelchairHandover }: {
   dest: Destination; save: Save; tutorialMode?: boolean;
   onEnd: (r: FlightResult) => void; onQuit: () => void; onToggleSfx: () => void;
   /** 教學完成（只在 tutorialMode）：start＝接著開始正式東京航班、home＝回首頁 */
@@ -73,6 +77,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   onTutorialComplete?: () => void;
   /** 娃娃車交接成功的當下呼叫：記錄首次教學完成與成就「小車也登機」（只寫這兩項，遊戲幣在結算才加） */
   onStrollerHandover?: () => void;
+  /** V6.6：輪椅交接完成（寫入教學完成與成就） */
+  onWheelchairHandover?: () => void;
 }) {
   const up = save.upgrades;
   const hintsOn = save.settings.hints;
@@ -94,6 +100,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const onEndRef = useRef(onEnd); onEndRef.current = onEnd;
   const onTutCompleteRef = useRef(onTutorialComplete); onTutCompleteRef.current = onTutorialComplete;
   const onStrollerRef = useRef(onStrollerHandover); onStrollerRef.current = onStrollerHandover;
+  const onWheelchairRef = useRef(onWheelchairHandover); onWheelchairRef.current = onWheelchairHandover;
   const mounted = useRef(true);
   const lastAct = useRef(0);
   const endTimer = useRef<number>();
@@ -111,6 +118,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       talkGood: 0, talkTotal: 0, recap: [], missions: [], rank: 0, challenge: false,
       tut: { idx: 0, open: 1, spawnAt: null, done: false },
       stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
+      wc: null, wcTeach: false, wcDone: 0, wcAch: false,
       noShow: false, crew: { kind: 'idle' }, clue: null, gateClose: null,
     };
   }
@@ -122,6 +130,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const FX = import.meta.env.VITE_FMB_QA === '1' ? readNoShowFixture(dest.id) : null;
     let { pax, late } = generateFlight(dest, save, rank, challenge);
     for (let i = 0; FX && !late.length && i < 60; i++) ({ pax, late } = generateFlight(dest, save, rank, challenge));
+    // V6.6（Issue #16）：?wc=1 測試參數 → 這班的輪椅旅客改走機邊交接流程，排在隊伍後段
+    const WC = readWheelchairFlag() || !!FX?.wc;
+    if (WC) applyWheelchairFlow(dest, pax);
     const flightSec = flightGameSeconds(dest); // 依航線 3:30～5:00（見 timing.ts）
     const total = flightSec * REAL_PER_GAME_SEC;
     const order = new Map<number, number>();
@@ -138,6 +149,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       served: new Set(), manualCalls: 0, lastManualAt: null,
       talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
+      wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
       noShow: isNoShowRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, fx: FX,
     };
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
@@ -180,7 +192,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // ===== Final Call Phase 1：再次廣播 =====
   const callState = (): CallState => ({
     t: g.t, total: g.total, rpg: RPG, finalCalled: !!g.finalCalled, ended: g.ended,
-    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller || !!g.gateClose,
+    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller || !!g.wc || !!g.gateClose,
     manualCalls: g.manualCalls, lastManualAt: g.lastManualAt, late: g.late,
   });
   const reannounce = () => {
@@ -268,7 +280,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const toastTimer = useRef<number>();
   useEffect(() => () => { window.clearTimeout(toastTimer.current); if (holdRef.current) cancelAnimationFrame(holdRef.current.raf); }, []);
   const startStroller = (p: Pax) => {
-    if (g.stroller || g.ended || !canOpenStroller(p)) return;
+    if (g.stroller || g.wc || g.ended || !canOpenStroller(p)) return;
     g.stroller = openStroller(p.id, g.strollerTeach); setSlipped(false);
     p.line = undefined; // 旅客退到左側等候，對話泡泡改由托運畫面說明
     g.log.push(`${p.name}：開始機邊托運娃娃車${g.strollerTeach ? '（首次教學，倒數暫停）' : ''}`);
@@ -329,6 +341,64 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     window.setTimeout(() => { if (g.stroller && g.stroller.paxId === p.id) { g.stroller = null; if (!g.ended) promote(); redraw(); } }, HANDOVER_ANIM_MS);
     redraw();
   };
+  // ===== V6.6 輪椅機邊交接（Issue #16，?wc=1）=====
+  // 規則在 wheelchair.ts：貼行李條 → 點旅客換乘航空公司輪椅（協助人員推往空橋＝登機 +1）→ 機邊同事接收自有輪椅（另外判定）。
+  // 計時中推往空橋後收合畫面、叫下一位，輪椅交接留在左上狀態列；首次教學畫面留著帶到交接完成。
+  const wcPaxOf = (id: number) => g.pax.find((x) => x.id === id);
+  const startWheelchair = (p: Pax) => {
+    if (g.wc || g.stroller || g.ended || !canOpenWheelchair(p)) return;
+    g.wc = openWheelchair(p.id, g.wcTeach);
+    p.line = undefined;
+    g.log.push(`${p.name}：開始輪椅機邊交接${g.wcTeach ? '（首次教學，倒數暫停）' : ''}`);
+  };
+  /** 1. 點自有輪椅：貼行李條 */
+  const wcTag = () => {
+    const st = g.wc; if (!st || st.stage !== 'tag' || g.ended || pausedRef.current) return;
+    g.wc = tagChair(st); audio.play('pop'); g.log.push(`${wcPaxOf(st.paxId)?.name}：自有輪椅貼上行李條`); redraw();
+  };
+  /** 2. 點旅客：換乘航空公司輪椅，協助人員推往空橋＝登機 +1（只會成功一次；連點不重複） */
+  const wcTransfer = () => {
+    const st = g.wc; if (!st || !canTransfer(st) || g.ended || pausedRef.current) return;
+    const p = wcPaxOf(st.paxId); if (!p || p.boarded || p.wcBoarded) return;
+    g.wc = transfer(st);
+    p.wcBoarded = true;
+    g.decisions++; g.correct++; audio.play('ok');
+    addScore(100 + Math.round(p.patience / 100 * 30));   // 與一般「確認登機」相同的得分（交接獎勵另計）
+    p.sat += 14;
+    boardPax(p, true, true); p.line = '謝謝你們！'; p.note = '已換乘航空公司輪椅・協助人員陪同前往空橋';
+    g.log.push(`${p.name}：換乘航空公司輪椅，由協助人員推往空橋（完成登機）；自有輪椅待交接`);
+    g.eventsTotal++; g.eventsGood++; g.recap.push({ ev: 'wheelchair', title: EVENTS.wheelchair.title, name: p.name, good: 'best', text: '貼條托運自有輪椅、換乘航空公司輪椅，由協助人員陪同登機' });
+    // 計時中：推走動畫結束就收合畫面、叫下一位（輪椅交接改在狀態列）；教學中留著帶到交接
+    if (!keepSheetAfterPush(st)) window.setTimeout(() => { if (g.wc && g.wc.paxId === p.id) { g.wc = null; if (!g.ended && !g.gateClose) promote(); redraw(); } }, PUSH_ANIM_MS);
+    else window.setTimeout(() => { if (g.wc && g.wc.paxId === p.id) { g.wc = { ...g.wc, anim: undefined }; redraw(); } }, PUSH_ANIM_MS);
+    redraw();
+  };
+  /** 3. 機邊同事接收自有輪椅：同事要有空（教學除外）；加分、成就、提示只發一次 */
+  const wcReceive = (paxId: number) => {
+    if (g.ended || g.gateClose || pausedRef.current) return;
+    const p = wcPaxOf(paxId); if (!p) return;
+    const teach = !!(g.wc && g.wc.paxId === paxId && g.wc.teach);
+    if (!canReceive(p, crewIdle(g.crew), teach)) {
+      if (chairPending(p) && !crewIdle(g.crew)) showFb(`機邊同事${CREW_STATUS[g.crew.kind]}，約 ${crewEta(g.crew, g.t, RPG)} 秒後回來。`, 'info');
+      redraw(); return;
+    }
+    p.wcChairDone = true; g.wcDone++;
+    if (g.wc && g.wc.paxId === paxId) g.wc = receive(g.wc);
+    audio.play('ok');
+    g.score += WHEELCHAIR_BONUS.score; window.setTimeout(() => popup(`+${WHEELCHAIR_BONUS.score} 輪椅交接`, true), 260);
+    g.crew = carryWheelchair(p.id, g.t, RPG, WHEELCHAIR_CARRY_SEC); // 同事把輪椅推到機邊：這段時間不能派去找人
+    g.log.push(`${p.name}：自有輪椅交給機邊同事托運（輪椅交接完成）`);
+    const first = !g.wcAch && !(save.achievements || []).includes(WHEELCHAIR_ACH.id);
+    if (first) g.wcAch = true;
+    g.wcTeach = false;
+    onWheelchairRef.current?.();
+    window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), ...wheelchairToast(g.wcDone + g.strollerDone, first) });
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+    if (g.wc && g.wc.paxId === paxId) window.setTimeout(() => { if (g.wc && g.wc.paxId === paxId) { g.wc = null; if (!g.ended && !g.gateClose) promote(); redraw(); } }, RECEIVE_ANIM_MS);
+    redraw();
+  };
+
   // 暫停（含切走頁面）時：長按中斷、進度歸零
   useEffect(() => { if (paused) endHold(); }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const b = () => endHold(); window.addEventListener('blur', b); return () => window.removeEventListener('blur', b); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -339,7 +409,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const clueLate = () => (g.clue ? g.late.find((l) => l.id === g.clue!.paxId && l.state === 'waiting') ?? null : null);
   const clueTarget = () => (g.clue ? clueLate() ?? g.pax.find((p) => p.id === g.clue!.paxId) ?? null : null);
   const dispatchState = () => canDispatch({ clue: g.clue, crew: g.crew, finalCalled: !!g.finalCalled, ended: g.ended || !!g.gateClose,
-    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller, target: clueLate() });
+    busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller || !!g.wc, target: clueLate() });
   /** 派機邊同事去找人：交代同事花一點時間（DISPATCH_COST），之後同事約 SEARCH_SEC 遊戲秒後回報 */
   function dispatch() {
     const ok = dispatchState();
@@ -365,7 +435,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const rows = closeRows(g.pax.map((p) => ({ ...p, outcome: classifyPax(p) })), missingPassengers(g.late));
     if (!rows.length) { endFlight(early); return; }
     if (g.crew.kind === 'search') g.log.push('關門：取消找人，機邊同事回到登機門');
-    g.crew = { kind: 'idle' }; g.scanning = null; g.modal = null; g.stroller = null; endHold(); setInspectId(null);
+    g.crew = { kind: 'idle' }; g.scanning = null; g.modal = null; g.stroller = null; g.wc = null; endHold(); setInspectId(null);
     g.gateClose = { at: performance.now(), rows, early };
     g.log.push(`關門：未登機 ${rows.length} 位，查托運行李`);
     audio.play('warn'); setCloseMsg(null);
@@ -421,7 +491,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const endFlight = useCallback((earlyReq: boolean) => {
     if (g.ended) return;
     g.ended = true; g.scanning = null; g.modal = null;
-    g.stroller = null; endHold(); // 停止登機時托運畫面一起關閉；尚未交接的娃娃車旅客列為未登機
+    g.stroller = null; g.wc = null; endHold(); // 停止登機時托運畫面一起關閉；尚未交接的娃娃車旅客列為未登機（輪椅旅客：已推往空橋的保留登機）
     const appeared = g.pax;
     // Final Call Phase 1：停止登機時仍未抵達登機門的本班旅客（只在 g.late，不會與 g.pax 重複）
     // 列入本班應登機人數與「未完成登機」，避免不處理 Final Call 反而得分較高；另外單列人數
@@ -459,7 +529,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     });
     const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
       validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge,
-      strollers: g.strollerDone, strollerCoins: strollerCoins(g.strollerDone), midAch: g.strollerAch ? [STROLLER_ACH.id] : [],
+      strollers: g.strollerDone, strollerCoins: strollerCoins(g.strollerDone), midAch: [...(g.strollerAch ? [STROLLER_ACH.id] : []), ...(g.wcAch ? [WHEELCHAIR_ACH.id] : [])],
+      wheelchairs: g.wcDone, wheelchairCoins: wheelchairCoins(g.wcDone), wheelchairPending: g.pax.filter(chairPending).length,
       search: g.clue?.used ? (g.clue.result ?? null) : null, closeDelay: g.closeDelay, delayPenalty: g.delayPenalty,
       offloadedBags: g.gateClose ? g.gateClose.rows.reduce((a, r) => a + r.bagState.filter((b) => b === 'done').length, 0) : 0,
       pulledPax: g.gateClose ? g.gateClose.rows.length : 0 };
@@ -469,7 +540,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const base = { ...base0, missions };
     const coinMul = 1 + (save.owned.includes('l_poster') ? 0.05 : 0) + (save.owned.includes('l_sofa') ? 0.08 : 0);
     // 娃娃車機邊托運的額外遊戲幣：每台固定 +10，不乘家具加成與挑戰倍率（數值集中在 stroller.ts，待確認）
-    const coins = Math.round(((dest.reward * (0.45 + 0.3 * stars) + boarded * 3) * coinMul + missions.filter((m) => m.done).reduce((a, m) => a + m.reward, 0)) * (g.challenge ? 1.5 : 1)) + strollerCoins(g.strollerDone);
+    const coins = Math.round(((dest.reward * (0.45 + 0.3 * stars) + boarded * 3) * coinMul + missions.filter((m) => m.done).reduce((a, m) => a + m.reward, 0)) * (g.challenge ? 1.5 : 1)) + strollerCoins(g.strollerDone) + wheelchairCoins(g.wcDone);
     const xp = Math.max(0, Math.round(g.score / 12 + stars * 25));
     audio.stopAmbient();
     setClosing(true);
@@ -488,7 +559,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       const realMs = Math.min(100, now - last);
       const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now;
       if (g.gateClose) tickClose(realMs); // V6.5：已關門，倒數停止，只處理卸載回報與結算
-      else if (!g.ended && !pausedRef.current && !g.modal && !g.stroller?.teach) step(dt); // 娃娃車首次教學：倒數暫停
+      else if (!g.ended && !pausedRef.current && !g.modal && !g.stroller?.teach && !g.wc?.teach) step(dt); // 娃娃車／輪椅首次教學：倒數暫停
       acc += dt;
       if (acc > 0.05) { acc = 0; redraw(); }
       raf = requestAnimationFrame(loop);
@@ -571,7 +642,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.late = g.late.filter((l) => l.state === 'waiting');
     // 航班事件
     for (const ge of g.globals) {
-      if (!ge.fired && g.t >= ge.at && !g.stroller) { // 托運畫面開著時先不觸發航班事件，關閉後再觸發
+      if (!ge.fired && g.t >= ge.at && !g.stroller && !g.wc) { // 托運畫面開著時先不觸發航班事件，關閉後再觸發
         ge.fired = true; audio.play('pa');
         if (ge.id === 'captain') g.total = Math.max(g.t + 20 * RPG, g.total - 30 * RPG); // 已確認的時間調整，與玩家選項無關
         g.modal = { kind: 'global', ev: ge.id, phase: 'choose', opts: shuffle(EVENTS[ge.id].options()) }; g.scanning = null; return;
@@ -591,8 +662,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (g.tut) { tutorialStep(); return; } // 教學：沒有倒數、最後登機與結束判定，由教學進度推進
     // 倒數警示
     const remainGame = (g.total - g.t) / RPG;
-    if (!g.finalCalled && finalCall() && !g.stroller) startFinalCall('time'); // 托運畫面關閉後才發布，不和托運搶畫面
-    if (!g.warned && remainGame <= 60 && !g.stroller) {
+    if (!g.finalCalled && finalCall() && !g.stroller && !g.wc) startFinalCall('time'); // 托運畫面關閉後才發布，不和托運搶畫面
+    if (!g.warned && remainGame <= 60 && !g.stroller && !g.wc) {
       g.warned = true; audio.play('warn');
       const inScene = g.pax.filter((p) => classifyPax(p) === 'notBoarded').length;
       const miss = missingPassengers(g.late).length;
@@ -628,6 +699,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.scanning = null;
     if (!p) return;
     p.scanned = true;
+    // V6.6（?wc=1）：輪椅旅客查驗通過 → 不跳「需要特殊登機協助」選項，改開輪椅機邊交接（旅客先不計入已登機）
+    if (p.wcFlow && p.issue === 'wheelchair') {
+      p.issue = null; p.hadIssue = true; g.scanOk = true; audio.play('scan'); flashScan(true);
+      p.note = '登機資格已確認・自有輪椅要在登機門托運'; startWheelchair(p); return;
+    }
     if (p.issue) { p.hadIssue = true; staffAct('confused', 1800);
       g.scanOk = p.issue === 'scanFail' ? false : null;
       if (p.issue === 'scanFail') { audio.play('err'); flashScan(false); } else audio.play('scan');
@@ -645,7 +721,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const doScan = () => {
     if (timeUp()) return;
     const p = counterPax();
-    if (!p || p.scanned || g.scanning || g.modal || g.ended || g.stroller) return;
+    if (!p || p.scanned || g.scanning || g.modal || g.ended || g.stroller || g.wc) return;
     if (needsTalk(p)) return; // 有話想說的旅客要先完成對話才能掃描（Issue #9）
     audio.play('click');
     g.scanning = { id: p.id, prog: 0, dur: SCAN_DUR[up.scanner || 0] };
@@ -656,7 +732,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const talk = () => {
     if (timeUp()) return;
     const p = counterPax();
-    if (!p || g.modal || g.ended || g.scanning || g.stroller) return;
+    if (!p || g.modal || g.ended || g.scanning || g.stroller || g.wc) return;
     if (!needsTalk(p)) return; // 一般旅客不需要對話；同一位旅客對話過就不再重做（Issue #9）
     audio.play('pop');
     const d = getDialog(p, { groupOpen: groupOpen(p.group), group: p.group });
@@ -694,7 +770,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const decide = (action: 'board' | 'hold' | 'assist') => {
     if (timeUp()) return;
     const p = counterPax();
-    if (!p || !p.scanned || g.modal || g.ended || g.stroller) return;
+    if (!p || !p.scanned || g.modal || g.ended || g.stroller || g.wc) return;
+    if (p.wcFlow && !p.wcBoarded) { showFb('這位旅客要在登機門完成輪椅交接：貼行李條、換乘航空公司輪椅。', 'info'); if (canOpenWheelchair(p)) startWheelchair(p); redraw(); return; }
     if (p.stroller && !p.strollerDone) { showFb('這位旅客的娃娃車要先在登機門托運，交給機邊同事後才算登機。', 'info'); if (canOpenStroller(p)) startStroller(p); redraw(); return; }
     const nowMs = performance.now(); if (nowMs - lastAct.current < 250) return; lastAct.current = nowMs;
     const right: 'board' | 'hold' | 'assist' = p.need ? 'assist' : !groupOpen(p.group) ? 'hold' : 'board';
@@ -828,6 +905,19 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // V6.5 手機橫向（紐約最後登機）：同一時間只留一個要處理的提示。
   // 地勤的一般訊息（廣播、找人結果）收進最後登機狀態列；排隊旅客的對話泡泡先隱藏，只留櫃檯這位
   const calm = !!g.noShow && !!g.finalCalled && !!document.querySelector('.frame.m960');
+  // V6.6：已推往空橋、自有輪椅待交接的旅客（計時中收合畫面後，交接留在左上狀態列；最後登機時併進最後登機卡）
+  const wcPend = g.wc ? null : g.pax.find(chairPending) ?? null;
+  const wcRow = wcPend ? (() => {
+    const busy = crewIdle(g.crew) ? null : CREW_STATUS[g.crew.kind];
+    const ln = pendingLine(busy, crewEta(g.crew, g.t, RPG));
+    return (
+      <div className={`wc-row ${ln.canGo ? 'go' : 'wait'}`} role="status" aria-label="輪椅待交接">
+        <Img k="wc_personal_tagged" className="wc-row-ic" />
+        <span className="wc-row-txt">{ln.status}</span>
+        {ln.canGo && <button type="button" className="wc-row-btn" onClick={() => { audio.play('click'); wcReceive(wcPend.id); }}>交接輪椅</button>}
+      </div>
+    );
+  })() : null;
   const ip = inspectId != null ? g.pax.find((x) => x.id === inspectId) : undefined;
   const vp = ip && (ip.state === 'queue' || ip.state === 'waiting') ? ip : cp;
   const boardedN = g.pax.filter((p) => p.boarded).length;
@@ -870,7 +960,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const COUNTER_X = 702, GAP = 172, VISIBLE_Q = 3;
   const posOf = (p: Pax): { x: number; y: number; s: number; op: number; z: number } => {
     // 機邊托運中：親子旅客抱著孩子站到左側等候（托運畫面不擋住旅客，看得出還在同一個登機門）
-    if (p.state === 'counter' && g.stroller && g.stroller.paxId === p.id) return { x: 34, y: FEET, s: 1, op: 1, z: 35 };
+    if (p.state === 'counter' && ((g.stroller && g.stroller.paxId === p.id) || (g.wc && g.wc.paxId === p.id))) return { x: 34, y: FEET, s: 1, op: 1, z: 35 };
     if (p.state === 'counter') return { x: COUNTER_X, y: FEET, s: 1, op: 1, z: 35 };
     if (p.state === 'queue') {
       const i = q.indexOf(p);
@@ -964,8 +1054,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <div className="hval">{Math.min(TUTORIAL_PAX_N, T.idx + (tutFinished || T.done ? 1 : 0))}<small> / {TUTORIAL_PAX_N} 位</small></div>
           </div>
         </>) : (<>
-          <div className={`hcard timer t-${tColor} ${g.stroller?.teach ? 'st-paused' : ''}`}>
-            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach ? '教學中・倒數暫停' : '距離停止登機'}</div>
+          <div className={`hcard timer t-${tColor} ${g.stroller?.teach || g.wc?.teach ? 'st-paused' : ''}`}>
+            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach || g.wc?.teach ? '教學中・倒數暫停' : '距離停止登機'}</div>
             <div className="htime">{mm}:{ss}</div>
           </div>
           <div className="hcard score">
@@ -1012,6 +1102,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                 <span className="fc-status" role="status">{status}</span>
                 <button className="fc-more" aria-expanded={fcOpen} onClick={() => { audio.play('click'); setFcOpen((o) => !o); setClueOpen(false); }}>{fcOpen ? '收合' : '詳情'}</button>
               </div>
+              {wcRow}
               {fcOpen && (
                 <div className="fc-body">
                   {miss.length ? miss.map((p) => (
@@ -1045,6 +1136,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               <span><span className="fc-long">場內待處理</span><span className="fc-short">場內</span> <em>{sum.inScene}</em> 位</span>
               <i>{fcOpen ? '收合' : '詳情'}</i>
             </button>
+            {wcRow}
             {fcOpen && (
               <div className="fc-body">
                 <div className="fc-flight">{dest.flightNo} 飛往{dest.city}・登機門 {g.gate}</div>
@@ -1109,6 +1201,15 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           onTap={strTap} onHoldStart={startHold} onHoldEnd={(by) => endHold(by)} onHandover={strHandover}
           crewAwaySec={!g.stroller.teach && !crewIdle(g.crew) ? crewEta(g.crew, g.t, RPG) : null} crewAwayLabel={CREW_STATUS[g.crew.kind]} /> : null;
       })()}
+      {/* ===== V6.6 輪椅機邊交接 ===== */}
+      {g.wc && !closing && (() => {
+        const wp = g.pax.find((x) => x.id === g.wc!.paxId);
+        return wp ? <WheelchairSheet st={g.wc} pax={wp} staff={save.staff} paused={paused}
+          crewBusy={crewIdle(g.crew) ? null : CREW_STATUS[g.crew.kind]} crewEta={crewEta(g.crew, g.t, RPG)}
+          onTag={wcTag} onTransfer={wcTransfer} onReceive={() => wcReceive(wp.id)} /> : null;
+      })()}
+      {wcPend && !closing && !g.gateClose && !g.finalCalled && <div className="wc-row-wrap">{wcRow}</div>}
+      {wcPend && !g.gateClose && <Img k="wc_personal_tagged" className="wc-scene-chair" alt="已貼行李條的自有輪椅，等機邊同事交接" />}
       {toast && <div key={toast.id} className="st-toast" role="status"><b>{toast.title}</b><span>{toast.sub}</span></div>}
 
       {/* ===== 對話框（設定稿對話框樣式） ===== */}
@@ -1121,7 +1222,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           </div>
         </div>
       )}
-      {feedback && !modal && !T && !g.stroller && !g.gateClose && !(calm && feedback.who === 'staff' && feedback.tone !== 'bad') && (
+      {feedback && !modal && !T && !g.stroller && !g.wc && !g.gateClose && !(calm && feedback.who === 'staff' && feedback.tone !== 'bad') && (
         <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
           <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
           <div className="dlg-body">
@@ -1131,7 +1232,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         </div>
       )}
 
-      {steps.length > 0 && !modal && !g.stroller && (
+      {steps.length > 0 && !modal && !g.stroller && !g.wc && (
         <div className="stepper">{steps.map((st, i) => <span key={i} className={`step ${st.done ? 'done' : ''} ${st.cur ? 'cur' : ''}`}><i>{st.done ? '✓' : i + 1}</i>{st.t}</span>)}</div>
       )}
       {/* ===== 下方操作區 ===== */}

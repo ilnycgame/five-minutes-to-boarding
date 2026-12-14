@@ -1236,6 +1236,44 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .fc-bar.s-suggest .fc-status { color: #5B4385; }
 .next-tag { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); z-index: 2; padding: 2px 12px; border-radius: 999px; background: #5B4385; color: #fff; font-size: var(--fmin, 13px); font-weight: 900; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(60,40,80,.25); }
 .act2 { position: relative; }
+/* ===== V6.6 輪椅機邊交接（Issue #16）：沿用 st-sheet 版型 ===== */
+.wc-stage { gap: 14px; }
+.wc-pane { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px; border: 0; border-radius: 22px; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.wc-pax { background: #F1ECFA; }
+.wc-chair, .wc-crew { background: #FBF7E9; }
+.wc-pane:disabled { cursor: default; }
+.wc-pane.ready { box-shadow: 0 0 0 3px #5B4385, 0 4px 0 #3E2C63; }
+.wc-pane.ready:active { transform: translateY(2px); }
+.wc-pane:focus-visible { outline: 4px solid #7E66C2; outline-offset: 3px; }
+.wc-fig { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.wc-img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.wc-airline { position: absolute; right: 0; bottom: 0; height: 72%; object-fit: contain; animation: wcIn .5s ease-out; }
+.wc-chair-wait { max-height: 72%; }
+.wc-staff { position: absolute; right: 0; bottom: 0; height: 92%; object-fit: contain; }
+.wc-crew.away .wc-staff { opacity: .25; filter: grayscale(1); }
+.wc-go { animation: wcGo 1.1s ease-in forwards; }
+.wc-cap { flex: none; font-size: 16px; font-weight: 900; color: #4A3A78; }
+.wc-pane.ready .wc-cap { background: #5B4385; color: #fff; padding: 3px 14px; border-radius: 999px; }
+.wc-crew.away .wc-cap { color: #9A5B12; }
+.wc-hint { justify-content: center; }
+@keyframes wcIn { from { transform: translateX(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes wcGo { 0% { transform: none; opacity: 1; } 70% { opacity: 1; } 100% { transform: translateX(45%); opacity: 0; } }
+/* 推往空橋後：一列狀態「輪椅待交接｜同事找人中」，同事有空時同位置「交接輪椅」 */
+.wc-row-wrap { position: absolute; left: 22px; top: 104px; z-index: 40; }
+.wc-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; border-radius: 14px; background: #FFF8E8; box-shadow: 0 0 0 2px #F2CF8C; font-size: 15px; font-weight: 900; color: #9A5B12; min-height: 44px; }
+.wc-row.go { background: #F5F1FC; box-shadow: 0 0 0 2px #5B4385; color: #4A3A78; }
+.wc-row-ic { width: 34px; height: 34px; object-fit: contain; flex: none; }
+.wc-row-txt { white-space: nowrap; }
+.wc-row-btn { min-height: 44px; padding: 2px 16px; border-radius: 12px; border: 0; background: #5B4385; color: #fff; font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 0 #3E2C63; white-space: nowrap; }
+.wc-row-btn:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
+.fc-card .wc-row { margin-top: 2px; }
+.wc-scene-chair { position: absolute; left: 30px; bottom: 210px; height: 120px; z-index: 12; pointer-events: none; }
+.m960 .wc-row-wrap { left: 8px; top: 78px; }
+.m960 .wc-row { font-size: var(--fmin); min-height: var(--tap); gap: 6px; }
+.m960 .wc-row-btn { min-height: var(--tap); font-size: max(14px, var(--fmin)); padding: 2px 12px; }
+.m960 .wc-row-ic { width: 28px; height: 28px; }
+.m960 .wc-cap { font-size: var(--fmin); }
+.m960 .wc-scene-chair { left: 14px; bottom: 150px; height: 84px; }
 /* 托運畫面：機邊同事去找人了 */
 .st-staff.away .st-staff-img { filter: grayscale(.8) opacity(.35); }
 .st-staff.away .st-give { background: #EEF4FF; color: #3F5A8A; }

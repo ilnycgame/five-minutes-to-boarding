@@ -416,12 +416,13 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
             <span className={r.playerDenied ? 'bad' : ''} title="處理不當而未能登機">處理失誤未登機 <b>{r.playerDenied}</b></span>
             <span title="走錯登機門，已引導前往正確登機門">非本航班旅客 <b>{r.redirected}</b></span>
             <span className={r.violations ? 'bad' : ''}>規範遵循 <b>{r.violations ? `${r.violations} 次缺失` : '零缺失'}</b></span>
+            {r.wheelchairPending ? <span className="bad" title="旅客已由協助人員推往空橋（已登機），自己的輪椅還沒交給機邊同事">自有輪椅未交接 <b>{r.wheelchairPending} 位</b></span> : null}
             {r.closeDelay !== undefined && <span className={r.delayPenalty ? 'bad' : ''} title="關門後查托運、拉掉未到旅客或卸行李所花的時間">關門後延誤 <b>{Math.round(r.closeDelay)} 秒</b>{r.delayPenalty ? <small>（−{r.delayPenalty} 分）</small> : null}{r.offloadedBags ? <small>・卸下行李 {r.offloadedBags} 件</small> : null}</span>}
             <span>總分 <b>{r.score}</b></span>
           </section>
           {/* 下：遊戲幣、經驗值、成就 */}
           <section className="r4-reward">
-            <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{[doneMissions.length > 0 ? `任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}` : '', r.strollerCoins ? `機邊托運 +${r.strollerCoins}` : ''].filter(Boolean).map((x, i, a) => (i === 0 ? '（含' : '') + x + (i === a.length - 1 ? '）' : '、')).join('')}</small></div>
+            <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{[doneMissions.length > 0 ? `任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}` : '', r.strollerCoins ? `機邊托運 +${r.strollerCoins}` : '', r.wheelchairCoins ? `輪椅交接 +${r.wheelchairCoins}` : ''].filter(Boolean).map((x, i, a) => (i === 0 ? '（含' : '') + x + (i === a.length - 1 ? '）' : '、')).join('')}</small></div>
             <div className="rw-xp"><b>EXP +{r.xp}</b>{rankUp && <span className="rankup2">升職！{rankUp}</span>}</div>
             <div className="rw-ach">
               {achDefs.length ? achDefs.map((a) => <span key={a.id} className="ach-chip"><Img k="p_star" style={{ height: 22 }} />{a.title}</span>) : <span className="muted small">這班沒有新成就，下一班再挑戰看看！</span>}
