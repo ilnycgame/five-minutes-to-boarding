@@ -4,6 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
+<!-- Issue #24：主畫面（standalone）冷啟動直接橫向時，iOS 會保留直向狀態列的 62px，可視高度只剩 340（實機 a747e1c）。
+     black-translucent 讓畫面延伸到狀態列底下（WebKit bug 316008）；UI 已用 safe-area 避開。iOS 在「加入主畫面」時讀這個設定，要重新加入圖示 -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="theme-color" content="#A8D8EA" />
 <!-- 手機「加入主畫面」：圖示與安裝資訊（Issue #6）。使用相對路徑，GitHub Pages 子路徑 /five-minutes-to-boarding/ 下才會正確 -->
 <meta name="apple-mobile-web-app-title" content="登機前五分鐘" />
