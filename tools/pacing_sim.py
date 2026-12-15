@@ -14,6 +14,9 @@ QUICK = '--quick' in sys.argv
 ONLY = [int(a.split('=')[1]) for a in sys.argv if a.startswith('--only=')]  # 例如 --only=300：只跑 5:00；--only=0：依航線設定（不帶 ?fsec）
 SLOW = [int(a.split('=')[1]) for a in sys.argv if a.startswith('--slow=')]  # 慢速玩家要跑的長度（預設 240、210）
 NO_NORMAL = '--no-normal' in sys.argv  # 只跑慢速玩家
+DESTS = [int(x) for a in sys.argv if a.startswith('--dest=') for x in a.split('=')[1].split(',')]  # Issue #40：只跑指定航線（0 東京…4 紐約）
+REPS = next((int(a.split('=')[1]) for a in sys.argv if a.startswith('--reps=')), 0)  # 每條航線一般速度跑幾班（預設 6）
+SLOWREPS = next((int(a.split('=')[1]) for a in sys.argv if a.startswith('--slowreps=')), 0)  # 慢速玩家每條航線跑幾班（預設不分航線，共 15 班）
 TALKRULE = next((a.split('=')[1] for a in sys.argv if a.startswith('--talkrule=')), '')  # all／ask／need（Issue #9 比較用）
 SPEED = int(os.environ.get('SIM_SPEED', 4))
 PARALLEL = int(os.environ.get('SIM_PARALLEL', 4))
@@ -46,6 +49,7 @@ BOT = r"""
     if (!g.rpg) g.rpg = g.baseTotal / 300; // 舊版（v6.1.0-beta.1，5:00 固定）沒有這個欄位
     if (st.lateInit === null) { st.lateInit = g.late.length; st.lateIds = g.late.map((l) => l.id); }
     if (g.finalCalled && st.fcGame === null) { st.fcGame = g.t / g.rpg; st.missingAtFc = g.late.filter((l) => l.state === 'waiting').length; }
+    if (g.ot && st.otSeen === undefined) st.otSeen = { scene: g.pax.filter((p) => (p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') && !p.boarded).length };
     if (g.ended) {
       clearInterval(iv); live = false;
       const lateInPax = g.pax.filter((p) => st.lateIds.includes(p.id));
@@ -59,11 +63,38 @@ BOT = r"""
         manualCalls: g.manualCalls, lateFate, endReason, earlyBonus: endReason === 'early' && lateFate !== 'noShow',
         normalTotal: normal.length, normalBoarded: normal.filter((p) => p.boarded).length,
         violations: g.violations, score: g.score, decisions: g.decisions, correct: g.correct,
+        reachedZero: !!g.ot || g.t >= g.total - 1e-6, overtime: !!g.ot, otSec: g.otSec || 0, otScene: st.otSeen ? st.otSeen.scene : 0,
+        delaySec: g.closeDelay || 0, delayPenalty: g.delayPenalty || 0, rebooked: g.pax.filter((p) => p.rebooked).length, gateClose: !!g.gateClose,
         paxTotal: g.pax.length + g.late.length, talks: g.talkTotal, talkGood: g.talkGood, talk3: g.missions.includes('talk3'), lagPct: runMs ? 100 * lagMs / runMs : 0,
       });
       return;
     }
     if (performance.now() < st.next) return;
+    // Issue #40：紐約關門後的未到名單：點旅客查托運 → 沒托運拉掉、有托運通知卸載（每步約 1 秒的反應時間）
+    if (g.gateClose) {
+      const go = $('.gc-row:not(.done) .gc-go');
+      if (go) { if (once('gc:' + go.textContent + g.gateClose.rows.filter((r) => r.status !== 'open').length, rnd(0.8, 1.4))) return; go.click(); wait(0.2); return; }
+      const who = $('.gc-row.open:not(.done) .gc-who');
+      if (who && who.getAttribute('aria-expanded') !== 'true') { if (once('gw:' + who.textContent, rnd(0.6, 1.2))) return; who.click(); wait(0.2); }
+      return;
+    }
+    // V6.4 娃娃車機邊托運：貼行李條 → 按住 3 秒套袋 → 交給同事（教學已完成）
+    if (g.stroller) {
+      const s2 = g.stroller;
+      if (st.holdUntil) { if (performance.now() >= st.holdUntil) { st.holdUntil = 0; $('.st-cart')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); wait(0.3); } return; }
+      if (s2.stage === 'tag') { if (once('st-tag:' + s2.paxId, rnd(0.8, 1.4))) return; $('.st-cart')?.click(); wait(0.3); return; }
+      if (s2.stage === 'wrap') { if (once('st-wrap:' + s2.paxId, rnd(0.4, 0.8))) return; $('.st-cart')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); st.holdUntil = performance.now() + 3300; return; } // 套袋按住時間以真實毫秒計（不隨 ?speed 加速）
+      if (s2.stage === 'handover') { const b = $('.st-staff.ready'); if (b) { if (once('st-go:' + s2.paxId, rnd(0.6, 1.2))) return; b.click(); wait(0.5); } }
+      return;
+    }
+    // V6.6 輪椅機邊交接：貼行李條 → 換乘 → 交接輪椅（同事忙就等）
+    if (g.wc) {
+      const w = g.wc;
+      const sel = w.stage === 'tag' ? '.wc-chair' : w.stage === 'transfer' ? '.wc-pax' : w.stage === 'receive' ? '.wc-crew:not([disabled])' : null;
+      const b = sel && $(sel); if (b) { if (once('wc:' + w.paxId + w.stage, rnd(0.8, 1.4))) return; b.click(); wait(0.4); }
+      return;
+    }
+    const wcRow = $('.wc-row-btn'); if (wcRow) { if (once('wcrow', rnd(0.8, 1.4))) return; wcRow.click(); wait(0.4); return; }
     // 事件／對話視窗（視窗開啟時遊戲時鐘暫停，閱讀時間只影響真實時長）
     if (g.modal) {
       const m = g.modal;
@@ -112,13 +143,19 @@ BOT = r"""
 
 def plan():
     runs = []
-    reps4 = 2 if QUICK else 6
+    reps4 = REPS or (2 if QUICK else 6)
+    dests = DESTS or list(range(5))
     for fsec in ([] if NO_NORMAL else ONLY or (300, 240, 210)):
-        for d in range(5):
+        for d in dests:
             for _ in range(reps4): runs.append({'fsec': fsec, 'xp': 3500, 'dest': d, 'slow': 1.0, 'persona': 'normal'})
-        for d in range(3):
-            for _ in range(1 if QUICK else 2): runs.append({'fsec': fsec, 'xp': 300, 'dest': d, 'slow': 1.0, 'persona': 'normal'})
+        if not DESTS:
+            for d in range(3):
+                for _ in range(1 if QUICK else 2): runs.append({'fsec': fsec, 'xp': 300, 'dest': d, 'slow': 1.0, 'persona': 'normal'})
     for fsec in (SLOW if SLOW else [] if ONLY else (240, 210)):
+        if SLOWREPS:
+            for d in dests:
+                for _ in range(SLOWREPS): runs.append({'fsec': fsec, 'xp': 3500, 'dest': d, 'slow': 1.6, 'persona': 'slow'})
+            continue
         for i in range(4 if QUICK else 15):
             runs.append({'fsec': fsec, 'xp': 3500, 'dest': i % 5, 'slow': 1.6, 'persona': 'slow'})
     random.Random(1).shuffle(runs)
@@ -130,7 +167,7 @@ async def one(b, run, sem, results, errs_all):
         pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         try:
             await pg.goto(f"file://{FILE}?speed={SPEED}" + (f"&fsec={run['fsec']}" if run['fsec'] else "") + (f"&talkrule={TALKRULE}" if TALKRULE else "")); await pg.wait_for_timeout(150)
-            save = {'xp': run['xp'], 'tutorialSeen': True, 'flights': 5, 'staff': 'm', 'coins': 50}
+            save = {'xp': run['xp'], 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'wheelchairTutorial': 'done', 'flights': 5, 'staff': 'm', 'coins': 50}
             await pg.evaluate(f"localStorage.setItem('fmb_save_v1', JSON.stringify({json.dumps(save)})); localStorage.setItem('fmb_seen_notice_stable','9.9.9'); localStorage.setItem('fmb_seen_notice_beta','9.9.9')")
             await pg.reload(); await pg.wait_for_timeout(250)
             if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
@@ -138,7 +175,7 @@ async def one(b, run, sem, results, errs_all):
             await pg.wait_for_function('() => window.__fmb', timeout=15000)
             r = await asyncio.wait_for(pg.evaluate(BOT, {'speed': SPEED, 'slow': run['slow']}), timeout=300)
             r.update(run); r['errors'] = errs; results.append(r)
-            print(f"{len(results):3d} fsec={run['fsec']} {run['persona']:6s} xp={run['xp']} d={run['dest']} end={r['endGame']:.0f}/{r['totalGame']:.0f} remain={r['remain']:.0f} late={r['hadLate']} fc={r['fcReason']} fate={r['lateFate']} {r['endReason']} lag={r['lagPct']:.1f}%", flush=True)
+            print(f"{len(results):3d} fsec={run['fsec']} {run['persona']:6s} xp={run['xp']} d={run['dest']} end={r['endGame']:.0f}/{r['totalGame']:.0f} remain={r['remain']:.0f} late={r['hadLate']} fc={r['fcReason']} fate={r['lateFate']} {r['endReason']} zero={r['reachedZero']} ot={r['otSec']:.1f} delay={r['delaySec']:.1f} reb={r['rebooked']} lag={r['lagPct']:.1f}%", flush=True)
         except Exception as e:
             errs_all.append(f"{run}: {e}"); print('ERROR', run, e, flush=True)
         finally:

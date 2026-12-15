@@ -65,7 +65,7 @@ export const DESTS: Destination[] = [
   },
   {
     id: 'nyc', city: '紐約', cityEn: 'NEW YORK', code: 'JFK', flightNo: 'FM 588', minRank: 3,
-    pax: 16, flightSec: 300, groups: 4, issueRate: 0.55, color: '#A8D8EA',
+    pax: 16, flightSec: 330, groups: 4, issueRate: 0.55, color: '#A8D8EA', // Issue #40：5:00 → 5:30（Iris 2026-12-15）
     weights: { passport: 3, late: 3, scanFail: 2, dupSeat: 2, bigBag: 2, wrongGate: 2, wheelchair: 1, seatChange: 1 },
     globals: ['gateChange', 'captain'], reward: 150, challenge: '特殊挑戰：本航班可能接獲「停止登機時間提前 30 秒」的通知，屆時會以航班事件告知。',
     kinds: ['business', 'rush', 'business', 'vacation', 'special', 'family'],

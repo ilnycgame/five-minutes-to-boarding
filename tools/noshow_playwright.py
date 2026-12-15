@@ -68,8 +68,15 @@ async def board_counter(pg, pid=None):
         return c['id']
     return None
 
-async def to_close(pg):
-    await ev(pg, "__fmb.t = __fmb.total - 0.01")
+async def to_close(pg, skip_overtime=True):
+    """倒數歸零。Issue #40：場內還有旅客時會先延長登機（最多 30 秒）；這支測試看的是關門流程，
+    預設把延長登機跳過（場內旅客視為已處理完、離開名單外），延長登機本身在 overtime_playwright.py 測"""
+    if skip_overtime:
+        await ev(pg, "__fmb.pax.forEach((p) => { if ((p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') && !p.boarded) { p.state = 'leaving'; p.returnAt = undefined; p.denyAt = undefined; } }); __fmb.late.forEach((l) => { if (l.contacted && l.spawnAt >= __fmb.total - 6 * __fmb.rpg) l.contacted = false; })")
+    # 時鐘直接跳到停止登機：派出去找人的同事維持「還在找」（找人時間跟著往後移），不會因為跳時間瞬間找到
+    await ev(pg, "(() => { const d = __fmb.total - 0.01 - __fmb.t; if (__fmb.crew.kind === 'search') __fmb.crew.until += d; __fmb.t += d; })()")
+    await wait(pg, "() => !!__fmb.gateClose || !!window.__fmb_result || !!__fmb.ot", 5000)
+    if await ev(pg, "!!__fmb.ot && !__fmb.gateClose"): await ev(pg, "__fmb.t = __fmb.ot.cap - 0.01")
     await wait(pg, "() => !!__fmb.gateClose || !!window.__fmb_result", 5000); await pg.wait_for_timeout(250)
 
 async def in_view(pg, sel):
@@ -403,8 +410,11 @@ async def main():
             await pg.wait_for_timeout(300)
             check(f'{city}：最後登機沒有線索', await pg.locator('.fc-clue').count() == 0 and await ev(pg, "__fmb.clue === null"))
             await ev(pg, "__fmb.t = __fmb.total - 0.01")
+            await wait(pg, "() => !!window.__fmb_result || !!__fmb.ot", 10000)
+            if await ev(pg, "!!__fmb.ot"): await ev(pg, "__fmb.t = __fmb.ot.cap - 0.01")  # Issue #40：場內有人時先延長登機（所有航線）
             await wait(pg, "() => !!window.__fmb_result", 10000)
-            check(f'{city}：倒數歸零直接結算（沒有關門名單）', await pg.locator('.gc-sheet').count() == 0 and (await ev(pg, "window.__fmb_result")).get('closeDelay') is None)
+            rr = await ev(pg, "window.__fmb_result")
+            check(f'{city}：倒數歸零後結算，沒有關門名單（延誤只有延長登機）', await pg.locator('.gc-sheet').count() == 0 and (rr.get('closeDelay') is None or rr.get('closeDelay') == rr.get('overtimeSec')), {k: rr.get(k) for k in ('closeDelay', 'overtimeSec')})
             check(f'沒有程式錯誤（{city}）', not errs, errs)
             await ctx.close()
         old = {'xp': 2000, 'flights': 12, 'coins': 40, 'tutorialSeen': True}  # V6.3 以前的存檔：沒有教學、娃娃車欄位
