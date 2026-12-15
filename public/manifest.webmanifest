@@ -3,7 +3,7 @@
   "short_name": "登機前五分鐘",
   "description": "機場登機門地勤模擬小遊戲",
   "lang": "zh-Hant",
-  "start_url": "./",
+  "start_url": "./?debug=1",
   "scope": "./",
   "display": "standalone",
   "background_color": "#A8D8EA",

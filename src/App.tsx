@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { DEBUG_VIEWPORT, logCalc, ViewportDebug, type CalcResult } from './debugViewport';
 import type { Destination, FlightResult, Save } from './types';
 import { loadSave, writeSave, defaultSave, clearSave, hasStoredSave } from './save';
 import { APP_VERSION, CHANNEL } from './version';
@@ -36,7 +37,7 @@ function useScale() {
   // Issue #24：比 16:9 長的手機螢幕（iPhone 約 19.5:9）不再鎖在 16:9 框裡左右留白：
   // 高度填滿 540，畫布寬度依螢幕比例加寬（最多 MOBILE_MAX_FW），遊戲場景往兩側延伸；
   // viewport-fit=cover 後畫面會畫到瀏海下面，所以把安全區換算成畫布座標（--safe-*），只讓 UI 避開。
-  const calc = () => {
+  const calc = (reason = 'calc') => {
     const vv = window.visualViewport;
     const w = Math.round(vv?.width || window.innerWidth); const h = Math.round(vv?.height || window.innerHeight);
     const mobile = Math.min(w / 1280, h / 720) < 0.8;
@@ -48,30 +49,40 @@ function useScale() {
     // 畫布比螢幕窄時，左右已經有留白，安全區只需要扣掉超出留白的部分
     const sideGap = Math.max(0, (w - FW * s) / 2);
     const safe = { l: Math.max(0, ins.l - sideGap) / s, r: Math.max(0, ins.r - sideGap) / s, b: Math.max(0, ins.b - Math.max(0, (h - FH * s) / 2)) / s };
-    return { s, mobile, FW, FH, safe, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
+    const out = { s, mobile, FW, FH, safe, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
+    if (DEBUG_VIEWPORT) lastCalc = { reason, res: { s, mobile, FW, FH, w, h, ins: mobile ? ins : safeInsets() } };
+    return out;
   };
-  const [v, setV] = useState(calc);
+  let lastCalc: { reason: string; res: CalcResult } | null = null;
+  const [v, setV] = useState(() => { const n = calc('init'); if (lastCalc) logCalc(lastCalc.reason, lastCalc.res, true); return n; });
   useEffect(() => {
     // Issue #24：iPhone 從主畫面第一次開啟（或剛旋轉）時，viewport 還沒穩定就先算了版面，之後若沒有再觸發 resize
     // 就一直停在錯的尺寸（關掉重開才正常）。所以除了監聽事件，啟動、旋轉、回到前景後都再分幾次重算；
     // 尺寸沒變就不更新，不會多重繪。
     let timers: number[] = [];
-    const f = () => setV((old) => { const n = calc(); return JSON.stringify(n) === JSON.stringify(old) ? old : n; });
-    const settle = () => { timers.forEach(clearTimeout); timers = [0, 120, 300, 600, 1000, 1600].map((ms) => window.setTimeout(f, ms)); };
-    const vis = () => { if (document.visibilityState === 'visible') settle(); };
-    settle();
-    window.addEventListener('resize', f); window.addEventListener('orientationchange', settle);
-    window.addEventListener('pageshow', settle); window.addEventListener('load', settle);
+    // reason 只給 ?debug=1 的資訊框記錄用，不影響計算
+    const f = (reason: string) => setV((old) => {
+      const n = calc(reason); const same = JSON.stringify(n) === JSON.stringify(old);
+      if (lastCalc) logCalc(lastCalc.reason, lastCalc.res, !same);
+      return same ? old : n;
+    });
+    const settle = (why: string) => { timers.forEach(clearTimeout); timers = [0, 120, 300, 600, 1000, 1600].map((ms) => window.setTimeout(() => f(`${why}+${ms}`), ms)); };
+    const onResize = () => f('resize'), onVV = () => f('vv-resize');
+    const onOrient = () => settle('orient'), onShow = () => settle('pageshow'), onLoad = () => settle('load'), onScrOrient = () => settle('scr-orient');
+    const vis = () => { if (document.visibilityState === 'visible') settle('visible'); };
+    settle('mount');
+    window.addEventListener('resize', onResize); window.addEventListener('orientationchange', onOrient);
+    window.addEventListener('pageshow', onShow); window.addEventListener('load', onLoad);
     document.addEventListener('visibilitychange', vis);
-    window.visualViewport?.addEventListener('resize', f);
-    screen.orientation?.addEventListener?.('change', settle);
+    window.visualViewport?.addEventListener('resize', onVV);
+    screen.orientation?.addEventListener?.('change', onScrOrient);
     return () => {
       timers.forEach(clearTimeout);
-      window.removeEventListener('resize', f); window.removeEventListener('orientationchange', settle);
-      window.removeEventListener('pageshow', settle); window.removeEventListener('load', settle);
+      window.removeEventListener('resize', onResize); window.removeEventListener('orientationchange', onOrient);
+      window.removeEventListener('pageshow', onShow); window.removeEventListener('load', onLoad);
       document.removeEventListener('visibilitychange', vis);
-      window.visualViewport?.removeEventListener('resize', f);
-      screen.orientation?.removeEventListener?.('change', settle);
+      window.visualViewport?.removeEventListener('resize', onVV);
+      screen.orientation?.removeEventListener?.('change', onScrOrient);
     };
   }, []);
   return v;
@@ -165,6 +176,7 @@ export default function App() {
 
   return (
     <div className="viewport">
+      {DEBUG_VIEWPORT && <ViewportDebug />}
       <div className={`frame ${mobile ? 'm960' : ''} ${mobile && s < 0.66 ? 'tiny' : ''} ${mobile && extra > 0 ? 'wide' : ''}`}
         style={{ width: FW, height: FH, transform: `translate(-50%, -50%) scale(${s})`,
           ['--fw' as any]: `${FW}px`, ['--wxl' as any]: `${(extL / 0.75).toFixed(1)}px`, ['--wxr' as any]: `${(extR / 0.75).toFixed(1)}px`,
