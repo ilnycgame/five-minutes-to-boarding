@@ -1421,3 +1421,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .sd-fade.on { opacity: 1; }
 .m960 .sd-fade { height: 40px; }
 @media (prefers-reduced-motion: reduce) { .sd-fade { transition: none; } }
+/* Issue #33：成就提示（已協助 N 位特殊旅客）只佔地勤對話框右側那一欄，兩者同時出現時不互相遮擋。
+   地勤對話框（含右側頭像）右緣離畫布右邊：電腦版 252、手機版 196、極小螢幕 150；提示寬度取這一欄扣掉邊距，文字換行，不縮字 */
+.st-toast { max-width: 232px; }
+.m960 .st-toast { right: 8px; max-width: 182px; }
+.m960.tiny .st-toast { top: 92px; max-width: 136px; }
