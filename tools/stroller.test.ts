@@ -85,8 +85,8 @@ ok('滑鼠／觸控開始的長按：pointerleave 仍會結束', holdEndsBy('poi
 ok('放開按鍵、Escape、失焦、暫停（any）：兩種長按都會結束', holdEndsBy('key', 'any') && holdEndsBy('pointer', 'any'));
 
 ok('長按時間：3 秒（2026-12-10 實機試玩後由 1 秒調整）', WRAP_HOLD_MS === 3000);
-ok('三階段：0%「套上車頂」、50%「拉到底」、90%「束緊袋口」', wrapPhase(0) === '套上車頂' && wrapPhase(0.5) === '拉到底' && wrapPhase(0.9) === '束緊袋口' && wrapPhase(1) === '束緊袋口');
-ok('套袋中的說明會顯示目前階段', strollerHint(w50).includes('拉到底') && strollerHint(holdWrap(st, WRAP_HOLD_MS * 0.1)).includes('套上車頂') && strollerHint(openStroller(1, false)).length > 0);
+ok('三階段：0%「套進車輪」、50%「往上拉」、90%「束緊袋口」', wrapPhase(0) === '套進車輪' && wrapPhase(0.5) === '往上拉' && wrapPhase(0.9) === '束緊袋口' && wrapPhase(1) === '束緊袋口');
+ok('套袋中的說明會顯示目前階段', strollerHint(w50).includes('往上拉') && strollerHint(holdWrap(st, WRAP_HOLD_MS * 0.1)).includes('套進車輪') && strollerHint(openStroller(1, false)).length > 0);
 ok('前輩提示寫 3 秒與三個階段', strollerCoach({ ...st, stage: 'wrap' }).includes('3 秒') && strollerCoach({ ...st, stage: 'wrap' }).includes('束緊袋口'));
 
 // ---- 文字 ----
