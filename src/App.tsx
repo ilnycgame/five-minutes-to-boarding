@@ -85,8 +85,11 @@ function useScale() {
     // 畫布比螢幕窄時，左右已經有留白，安全區只需要扣掉超出留白的部分
     const sideGap = Math.max(0, (w - FW * s) / 2);
     const safe = { l: Math.max(0, ins.l - sideGap) / s, r: Math.max(0, ins.r - sideGap) / s, b: Math.max(0, ins.b - Math.max(0, (h - FH * s) / 2)) / s };
-    const out = { s, mobile, FW, FH, safe, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
-    if (DEBUG_VIEWPORT) lastCalc = { reason, res: { s, mobile, FW, FH, w, h, ins: mobile ? ins : safeInsets(), src: sa ? sa.src : 'inner/vv' } };
+    // Issue #24 選項 B：主畫面模式橫向卡住（寬度是螢幕長邊、高度比短邊少 20px 以上）→ 顯示「轉一下手機就能滿版」
+    const sL = Math.max(screen.width, screen.height), sS = Math.min(screen.width, screen.height);
+    const stuck = !!sa && mobile && w > h && w >= sL - 2 && h <= sS - 20;
+    const out = { s, mobile, FW, FH, safe, portrait: h > w * 1.05 && Math.min(w, h) < 900, stuck, gapX: Math.round(sideGap) };
+    if (DEBUG_VIEWPORT) lastCalc = { reason, res: { s, mobile, FW, FH, w, h, ins: mobile ? ins : safeInsets(), src: (sa ? sa.src : 'inner/vv') + (stuck ? '+stuck' : '') } };
     return out;
   };
   let lastCalc: { reason: string; res: CalcResult } | null = null;
@@ -124,6 +127,31 @@ function useScale() {
   return v;
 }
 
+/**
+ * Issue #24 選項 B：iOS 主畫面模式橫向冷啟動時，WebView 會卡在少 62px 的高度（WebKit bug 301994，網頁端修不了），
+ * 轉一次手機就會恢復。卡住超過 0.8 秒才顯示（啟動、旋轉的過渡值不會閃一下），恢復滿版就消失，同一次開啟只出現一次。
+ * 左右留白夠寬（≥ 34px）時放在沒有瀏海那一側的留白裡（直書），一直留到恢復；
+ * 留白太窄時改成畫面上方的小膠囊，6 秒後自己淡出。兩種都不攔點擊、不暫停遊戲。
+ */
+let stuckHintDone = false;
+function StuckHint({ stuck, gapX }: { stuck: boolean; gapX: number }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (stuckHintDone) return;
+    if (!stuck) { if (show) { stuckHintDone = true; setShow(false); } return; }
+    const t = window.setTimeout(() => setShow(true), 800);
+    return () => clearTimeout(t);
+  }, [stuck, show]);
+  if (!show || !stuck) return null;
+  const side = gapX >= 34;
+  // landscape-secondary（window.orientation -90）時瀏海在右邊 → 提示放左邊；其餘放右邊
+  const ot: string = (window.screen as any).orientation?.type || ((window as any).orientation === -90 ? 'landscape-secondary' : 'landscape-primary');
+  const left = ot === 'landscape-secondary';
+  return side
+    ? <div className={`stuck-hint side ${left ? 'left' : 'right'}`} style={{ width: gapX }} role="status"><span>↻</span><b>轉一下手機就能滿版</b></div>
+    : <div className="stuck-hint top" role="status" onAnimationEnd={() => { stuckHintDone = true; setShow(false); }}><span>↻</span><b>轉一下手機就能滿版</b></div>;
+}
+
 export default function App() {
   const [save, setSaveState] = useState<Save>(loadSave);
   const [screen, setScreen] = useState<Screen>('home');
@@ -132,7 +160,7 @@ export default function App() {
   const [rankUp, setRankUp] = useState<string | null>(null);
   const [gameKey, setGameKey] = useState(0);
   const [intro, setIntro] = useState(false); // 「第一天上班」入口
-  const { s, portrait, mobile, FW, FH, safe } = useScale();
+  const { s, portrait, mobile, FW, FH, safe, stuck, gapX } = useScale();
   // 加寬的部分：右側最多延伸到背景圖右緣（約 46 場景 px），其餘往左延伸（場景座標 = 畫布 px ÷ 0.75）
   const extra = Math.max(0, FW - 960);
   const extR = mobile ? Math.min(extra / 2, 34) : 0, extL = mobile ? extra - extR : 0;
@@ -222,6 +250,7 @@ export default function App() {
         {body}
         {screen === 'home' && notice && !intro && <ChangelogDialog mode="notice" entries={[notice]} onClose={closeNotice} />}
       </div>
+      <StuckHint stuck={stuck && !portrait} gapX={gapX} />
       {portrait && (
         <div className="rotate">
           <div className="rot-phone"><div className="rot-screen"><Img k={save.staff === 'm' ? 'staff_male' : 'staff_female'} style={{ height: 120 }} /></div></div>

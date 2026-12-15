@@ -1431,3 +1431,18 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .st-toast { right: calc(8px + var(--safe-r, 0px)); }
 .m960 .dlg.who-staff { right: calc(196px + var(--safe-r, 0px)); }
 .m960.tiny .dlg.who-staff { right: calc(150px + var(--safe-r, 0px)); }
+
+/* Issue #24 選項 B：主畫面模式橫向卡住時的「轉一下手機就能滿版」提示（不攔點擊、不暫停） */
+.stuck-hint { position: fixed; z-index: 900; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: #FFFBEF; border: 2px solid #F6D48A; color: #3C3555; border-radius: 999px; box-shadow: 0 4px 12px rgba(80,60,90,.16);
+  font-weight: 800; font-size: 13px; line-height: 1.2; animation: stuckin .4s ease both; }
+.stuck-hint span { font-size: 15px; color: #E0A93A; }
+.stuck-hint.side { top: 50%; transform: translateY(-50%); background: none; border: none; box-shadow: none; }
+.stuck-hint.side.right { right: 0; } .stuck-hint.side.left { left: 0; }
+.stuck-hint.side { flex-direction: column; }
+.stuck-hint.side b { writing-mode: vertical-rl; letter-spacing: 2px; background: #FFFBEF; border: 2px solid #F6D48A; border-radius: 999px; padding: 10px 4px; box-shadow: 0 4px 12px rgba(80,60,90,.16); }
+.stuck-hint.top { top: 6px; left: 50%; transform: translateX(-50%); padding: 5px 14px; white-space: nowrap; animation: stucktop 6s ease forwards; }
+@keyframes stuckin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes stucktop { 0% { opacity: 0; } 6% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stuck-hint.side { animation: none; } .stuck-hint.top { animation-duration: 6s; animation-name: stuckfade; } }
+@keyframes stuckfade { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
