@@ -1004,6 +1004,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     <div className={`game2 scene-${save.scene}`}>
       {/* ===== 場景層 ===== */}
       <div className="world">
+        {/* Issue #24：手機長螢幕加寬時，整個場景往右平移（--wxl），背景圖兩側露出更多；桌面與 16:9 不變 */}
+        <div className="world-in">
         <Img k="bg_gate" className="bg-img" style={{ left: -OX, top: -OY, width: 751 * S }} />
         {/* 窗外飛機：畫在背景與「室內前景」之間，只從窗戶的天空露出來 */}
         <div className="sky-box" style={{ left: -OX, top: -OY, width: 751 * S, height: 256 * S }}><Img k="p_plane" className="sky-plane" /></div>
@@ -1026,6 +1028,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         {!T && <div className="popups">{popups.map((pp) => <div key={pp.id} className={`popup ${pp.good ? 'pg' : 'pb'}`}>{pp.text}</div>)}</div>}
         {lastMinute && !T && <div className="lastmin" />}
         {closing && <div className="closing"><div><Img k="p_plane" style={{ height: 40 }} /> 停止登機 · Boarding Closed</div></div>}
+        </div>
       </div>
 
       {/* key 加前綴，和成就提示、對話框的 key（Issue #32 起用 uiId）分開 */}

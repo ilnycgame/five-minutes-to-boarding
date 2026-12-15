@@ -1359,6 +1359,42 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .pc-chips .pc-story { margin: 0; }
 /* 標籤改到標題下方後，特殊需求固定顯示一整行（行尾省略號），不會出現半行被切掉 */
 .m960 .pc-need { -webkit-line-clamp: 1 !important; flex-shrink: 0; }
+
+/* ==============================================================   Issue #24：手機長螢幕滿版（App.tsx 依螢幕比例加寬畫布，.frame.wide）
+   - 遊戲：場景背景往兩側延伸（.world-in 平移 --wxl），HUD 與操作區跟著拉寬
+   - 選單：內容維持 960 寬置中，兩側用同色背景延伸，不再看起來像被鎖在框裡
+   - viewport-fit=cover：UI 避開瀏海與 Home 指示條（--safe-l／--safe-r／--safe-b 已換算成畫布 px）
+   ===================================================================== */
+.world-in { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+.m960 { --safe-l: 0px; --safe-r: 0px; --safe-b: 0px; }
+.frame.m960 { border-radius: 0; box-shadow: none; background: #F7EDEA; }
+.m960.wide .game2 { width: var(--fw); }
+.m960.wide .world { width: calc(var(--fw) / .75); background: linear-gradient(90deg, #E7EEF0, #F4EFEC 18%); }
+.m960.wide .world-in { left: var(--wxl); }
+.m960.wide .world-in > .scene-grade, .m960.wide .world-in > .top-veil, .m960.wide .world-in > .lastmin, .m960.wide .world-in > .closing { left: calc(-1 * var(--wxl)); right: calc(-1 * var(--wxr)); }
+.m960.wide .screen { left: calc(50% - 480px); }
+.m960.wide .screen.home2, .m960.wide .screen.result2 { overflow: visible; }
+.m960 .hud2 { left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); }
+.m960 .panel2 { padding-left: calc(8px + var(--safe-l)); padding-right: calc(8px + var(--safe-r)); padding-bottom: calc(8px + var(--safe-b)); height: calc(160px + var(--safe-b)); }
+.m960.tiny .panel2 { height: calc(196px + var(--safe-b)); }
+.m960 .stepper { bottom: calc(166px + var(--safe-b)); }
+.m960.tiny .stepper { bottom: calc(202px + var(--safe-b)); }
+.m960 .fc-card, .m960 .wc-row-wrap { margin-left: var(--safe-l); }
+/* 選單頁兩側：沿用該頁底色，看不出 960 寬的邊界 */
+.frame.m960.wide:has(> .screen.paper) { background: linear-gradient(#FFF6F3, #FCEFEC); }
+.frame.m960.wide:has(> .screen.result2) { background: #FCEFEC; }
+.frame.m960.wide:has(> .screen.home2) { background: #FDF3F1; }
+/* Issue #25：手機橫向時，對話框（含上緣的名牌，約 12px）排在右上資訊列下方，不再疊到資訊列。
+   資訊列底部在 844×390 約 72、740×360 約 77、極小螢幕約 86（畫布 px） */
+.m960 .dlg.who-staff { top: 94px; }
+.m960 .dlg.who-pax { top: 98px; }
+.m960.tiny .dlg.who-staff, .m960.tiny .dlg.who-pax { top: 104px; }
+.m960 .stepper { margin-right: var(--safe-r); }
+/* 加寬時場景往右平移，托運畫面左緣跟著讓出等候中的旅客（娃娃車、輪椅） */
+.m960.wide .st-sheet { left: calc(128px + var(--wxl) * .75); right: calc(8px + var(--safe-r)); }
+/* Issue #26：「候機區 N 位」標籤往上移到候機旅客頭頂上方，並排在旅客之上，不再被小頭像擋住 */
+.wait-zone { z-index: 7; }
+.wait-zone span { top: -118px; }
 /* Issue #28：電腦版航班選擇也讓詳情區捲動（原本只有手機版 .m960 有），開始按鈕固定在卡片底部，
    最高職級選巴黎、紐約時不會被事件清單與主管挑戰開關擠出畫面。不縮字、不裁切。 */
 .sd { min-height: 0; }
@@ -1390,3 +1426,23 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .st-toast { max-width: 232px; }
 .m960 .st-toast { right: 8px; max-width: 182px; }
 .m960.tiny .st-toast { top: 92px; max-width: 136px; }
+/* #24 × #33：iPhone 橫向畫到瀏海下面（viewport-fit=cover）後，成就提示與地勤對話框都往左讓出右側安全區，
+   兩者的相對位置不變（提示仍只佔對話框右側那一欄），提示也不會壓在瀏海底下 */
+.m960 .st-toast { right: calc(8px + var(--safe-r, 0px)); }
+.m960 .dlg.who-staff { right: calc(196px + var(--safe-r, 0px)); }
+.m960.tiny .dlg.who-staff { right: calc(150px + var(--safe-r, 0px)); }
+
+/* Issue #24 選項 B：主畫面模式橫向卡住時的「轉一下手機就能滿版」提示（不攔點擊、不暫停） */
+.stuck-hint { position: fixed; z-index: 900; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: #FFFBEF; border: 2px solid #F6D48A; color: #3C3555; border-radius: 999px; box-shadow: 0 4px 12px rgba(80,60,90,.16);
+  font-weight: 800; font-size: 13px; line-height: 1.2; animation: stuckin .4s ease both; }
+.stuck-hint span { font-size: 15px; color: #E0A93A; }
+.stuck-hint.side { top: 50%; transform: translateY(-50%); background: none; border: none; box-shadow: none; }
+.stuck-hint.side.right { right: 0; } .stuck-hint.side.left { left: 0; }
+.stuck-hint.side { flex-direction: column; }
+.stuck-hint.side b { writing-mode: vertical-rl; letter-spacing: 2px; background: #FFFBEF; border: 2px solid #F6D48A; border-radius: 999px; padding: 10px 4px; box-shadow: 0 4px 12px rgba(80,60,90,.16); }
+.stuck-hint.top { top: 6px; left: 50%; transform: translateX(-50%); padding: 5px 14px; white-space: nowrap; animation: stucktop 6s ease forwards; }
+@keyframes stuckin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes stucktop { 0% { opacity: 0; } 6% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stuck-hint.side { animation: none; } .stuck-hint.top { animation-duration: 6s; animation-name: stuckfade; } }
+@keyframes stuckfade { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }

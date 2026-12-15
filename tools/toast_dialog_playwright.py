@@ -13,13 +13,17 @@ MEAS = """() => { const R = (e) => { const r = e.getBoundingClientRect(); return
   const hud = [...document.querySelectorAll('.hud2 > *')].filter((e) => e.offsetParent).map(R);
   const fit = [...t.querySelectorAll('b, span')].every((x) => { const g = document.createRange(); g.selectNodeContents(x); return [...g.getClientRects()].every((q) => q.left >= tr[0] - 1 && q.right <= tr[2] + 1); });
   return { op, toast: tr.map(Math.round), dialogs: d.map((x) => x.who), hit: d.filter((x) => x.r.some((q) => ov(q, tr))).map((x) => x.who), hudHit: hud.some((h) => ov(h, tr)),
-    inView: tr[0] >= 0 && tr[2] <= innerWidth && tr[1] >= 0 && tr[3] <= innerHeight, fit, fs: parseFloat(getComputedStyle(t.querySelector('span')).fontSize) }; }"""
+    inView: tr[0] >= 0 && tr[2] <= innerWidth - (window.__safeR || 0) && tr[1] >= 0 && tr[3] <= innerHeight, fit, fs: parseFloat(getComputedStyle(t.querySelector('span')).fontSize) }; }"""
 async def run():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for (w, h) in [(667, 375), (740, 360), (844, 390), (932, 430), (568, 320), (1280, 720)]:
-            mob = h <= 430; tag = f'{w}x{h}'
+        # 第三欄：模擬 iPhone 橫向安全區（CSS px，左／右／下）；#24 合併後提示與對話框都要避開瀏海
+        for (w, h, safe) in [(667, 375, None), (740, 360, None), (844, 390, None), (844, 390, (47, 47, 21)), (932, 430, None), (932, 430, (59, 59, 21)), (568, 320, None), (1280, 720, None)]:
+            mob = h <= 430; tag = f'{w}x{h}' + ('（模擬安全區）' if safe else '')
             ctx, pg, errs = await ctx_with(b, REL, 'wc=1', SV_DONE, {'width': w, 'height': h}, mob)
+            await ev(pg, '(r) => { window.__safeR = r; }', safe[1] if safe else 0)
+            if safe:
+                await ev(pg, "([l, r, bt]) => { const f = document.querySelector('.frame'); const s = f.getBoundingClientRect().height / f.offsetHeight; f.style.setProperty('--safe-l', l / s + 'px'); f.style.setProperty('--safe-r', r / s + 'px'); f.style.setProperty('--safe-b', bt / s + 'px'); }", list(safe))
             await start(pg, '東京'); await to_wc_counter(pg); await talk_and_scan(pg)
             await pg.click('.wc-chair'); await pg.wait_for_timeout(150); await pg.click('.wc-pax'); await pg.wait_for_timeout(1500)
             # 推往空橋後下一位旅客到櫃檯，地勤會自動打招呼；趁招呼框還在時交接 → 提示與對話框同時在畫面上
@@ -37,7 +41,7 @@ async def run():
                 await pg.wait_for_timeout(100)
             check(f'{tag}：成就提示出現時，對話框也在畫面上（真的有同時出現）', both)
             check(f'{tag}：成就提示不蓋住地勤／旅客對話框', not hits, sorted(hits))
-            check(f'{tag}：成就提示不蓋資訊列、在畫面內、文字在框內、字不小於 12px', not hud and not outv and fit and fs >= 11.9, {'hud': hud, 'out': outv, 'fit': fit, 'fs': fs})
+            check(f'{tag}：成就提示不蓋資訊列、在畫面內（不壓瀏海）、文字在框內、字不小於 12px', not hud and not outv and fit and fs >= 11.9, {'hud': hud, 'out': outv, 'fit': fit, 'fs': fs})
             check(f'{tag}：沒有程式錯誤', not errs, errs)
             await ctx.close()
         await b.close()
