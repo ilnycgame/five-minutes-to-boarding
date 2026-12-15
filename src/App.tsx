@@ -38,6 +38,42 @@ function isStandalone(): boolean {
   try { return window.matchMedia('(display-mode: standalone)').matches; } catch { return false; }
 }
 
+type Picked = { w: number; h: number; src: string; forceH: number | null };
+let nudgedFor = '';
+/** 逼 iOS 重新排版面：捲動一下、暫時改一下 viewport meta 再改回（對其他瀏覽器沒有副作用） */
+function nudgeViewport() {
+  try { window.scrollTo(0, 1); window.scrollTo(0, 0); } catch { /* 無 */ }
+  const m = document.querySelector('meta[name="viewport"]');
+  if (m) { const c = m.getAttribute('content') || ''; m.setAttribute('content', c + ', height=device-height'); requestAnimationFrame(() => m.setAttribute('content', c)); }
+}
+/**
+ * Issue #24：iPhone 主畫面模式（standalone）的版面尺寸。
+ * 實機（35adb7f，先轉橫向再冷啟動）：init inner 874×338 → mount+0 inner 874×402 但 client 是直向 402×812
+ * → vv-resize 後 inner 402×402、client 874×340 → 之後全部卡在 874×340、沒有任何事件，轉一次直向才恢復。
+ * 1) 方向跟螢幕對不上的尺寸不採用（Nori 2026-12-15 建議）；方向都對時取面積最大的（08:57 那次 inner 750×340、client 874×402）。
+ * 2) 橫向時寬度等於螢幕長邊、高度卻比短邊少 20px 以上 → 判定 iOS 保留了直向狀態列的空間：
+ *    第一次先試著逼 iOS 重排（nudgeViewport），之後還是一樣就改用螢幕尺寸，並把外層容器高度直接設成螢幕短邊。
+ */
+function pickStandalone(): Picked {
+  const de = document.documentElement; const vv = window.visualViewport;
+  const inner = { w: Math.round(vv?.width || window.innerWidth), h: Math.round(vv?.height || window.innerHeight) };
+  const client = { w: de.clientWidth, h: de.clientHeight };
+  const sL = Math.max(screen.width, screen.height), sS = Math.min(screen.width, screen.height);
+  const otype: string | undefined = (screen as any).orientation?.type;
+  const wo = (window as any).orientation;
+  const land = otype ? otype.startsWith('landscape') : typeof wo === 'number' ? Math.abs(wo) === 90 : inner.w > inner.h;
+  const okDir = (r: { w: number; h: number }) => r.w > 0 && r.h > 0 && (land ? r.w >= r.h : r.h >= r.w) && Math.max(r.w, r.h) <= sL + 2;
+  // 方向正確的候選裡取面積最大的（實機三次的數據都選得對：08:57 選 client 874×402、10:23 mount+0 選 inner 874×402）
+  const cands = [{ ...inner, src: 'inner' }, { ...client, src: 'client' }].filter(okDir).sort((x, y) => y.w * y.h - x.w * x.h);
+  const pick = cands[0] ?? { ...inner, src: 'inner?' };
+  if (land && Math.abs(pick.w - sL) <= 2 && pick.h < sS - 20) {
+    const key = `${sL}x${sS}`;
+    if (nudgedFor !== key) { nudgedFor = key; nudgeViewport(); return { ...pick, src: pick.src + '+nudge', forceH: null }; }
+    return { w: sL, h: sS, src: 'screen', forceH: sS };
+  }
+  return { ...pick, forceH: null };
+}
+
 function useScale() {
   // 手機橫向（1280×720 縮放後低於 80%）改用獨立的 960×540 版面，字級與按鈕相對放大約 1.33 倍。
   // Issue #24：比 16:9 長的手機螢幕（iPhone 約 19.5:9）不再鎖在 16:9 框裡左右留白：
@@ -49,10 +85,10 @@ function useScale() {
     // （實測 750×340，約等於扣掉左右瀏海安全區、viewport-fit=cover 還沒生效的尺寸），
     // documentElement.clientWidth/Height 則已經是正確的 874×402。所以主畫面模式改用 client 尺寸；
     // 遊戲禁止縮放，用不到 visualViewport。一般 Safari 與電腦版照舊；分次重算保留當備援。
-    const de = document.documentElement;
-    const useClient = isStandalone() && de.clientWidth > 0 && de.clientHeight > 0;
-    const w = useClient ? de.clientWidth : Math.round(vv?.width || window.innerWidth);
-    const h = useClient ? de.clientHeight : Math.round(vv?.height || window.innerHeight);
+    // 主畫面模式交給 pickStandalone（見上方說明）；一般 Safari 與電腦版照舊用 visualViewport／innerWidth
+    const sa = isStandalone() ? pickStandalone() : null;
+    const w = sa ? sa.w : Math.round(vv?.width || window.innerWidth);
+    const h = sa ? sa.h : Math.round(vv?.height || window.innerHeight);
     const mobile = Math.min(w / 1280, h / 720) < 0.8;
     const FH = mobile ? 540 : 720;
     let FW = mobile ? 960 : 1280;
@@ -62,8 +98,8 @@ function useScale() {
     // 畫布比螢幕窄時，左右已經有留白，安全區只需要扣掉超出留白的部分
     const sideGap = Math.max(0, (w - FW * s) / 2);
     const safe = { l: Math.max(0, ins.l - sideGap) / s, r: Math.max(0, ins.r - sideGap) / s, b: Math.max(0, ins.b - Math.max(0, (h - FH * s) / 2)) / s };
-    const out = { s, mobile, FW, FH, safe, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
-    if (DEBUG_VIEWPORT) lastCalc = { reason, res: { s, mobile, FW, FH, w, h, ins: mobile ? ins : safeInsets(), src: useClient ? 'client' : 'inner/vv' } };
+    const out = { s, mobile, FW, FH, safe, forceH: sa?.forceH ?? null, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
+    if (DEBUG_VIEWPORT) lastCalc = { reason, res: { s, mobile, FW, FH, w, h, ins: mobile ? ins : safeInsets(), src: sa ? sa.src : 'inner/vv' } };
     return out;
   };
   let lastCalc: { reason: string; res: CalcResult } | null = null;
@@ -109,7 +145,7 @@ export default function App() {
   const [rankUp, setRankUp] = useState<string | null>(null);
   const [gameKey, setGameKey] = useState(0);
   const [intro, setIntro] = useState(false); // 「第一天上班」入口
-  const { s, portrait, mobile, FW, FH, safe } = useScale();
+  const { s, portrait, mobile, FW, FH, safe, forceH } = useScale();
   // 加寬的部分：右側最多延伸到背景圖右緣（約 46 場景 px），其餘往左延伸（場景座標 = 畫布 px ÷ 0.75）
   const extra = Math.max(0, FW - 960);
   const extR = mobile ? Math.min(extra / 2, 34) : 0, extL = mobile ? extra - extR : 0;
@@ -188,7 +224,7 @@ export default function App() {
   }
 
   return (
-    <div className="viewport">
+    <div className="viewport" style={forceH ? { height: forceH, bottom: 'auto' } : undefined}>
       {DEBUG_VIEWPORT && <ViewportDebug />}
       <div className={`frame ${mobile ? 'm960' : ''} ${mobile && s < 0.66 ? 'tiny' : ''} ${mobile && extra > 0 ? 'wide' : ''}`}
         style={{ width: FW, height: FH, transform: `translate(-50%, -50%) scale(${s})`,

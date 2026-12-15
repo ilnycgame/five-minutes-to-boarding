@@ -133,6 +133,51 @@ async def main():
                 check(f'{w}x{h} {mode}：尺寸恢復後維持（或由分次重算回到）滿版', max(g1['gaps']) <= 1, g1['gaps'])
                 check(f'{w}x{h} {mode} 沒有程式錯誤', not errs, errs)
                 await ctx.close()
+        # Issue #24 實機 35adb7f（2026-12-15 10:23）：先轉橫向冷啟動，inner／vv／client 最後全部卡在「高度少 62px」，
+        # 沒有任何事件、轉一次直向才恢復。模擬：
+        #   A：三種來源一直回報 (w, h-62)，永遠不恢復 → 主畫面模式要改用螢幕尺寸並把外層撐到真正的高度
+        #   B：一開始 client 是直向尺寸 (h, w)、inner 正確 → 第一個畫面就要用 inner（方向不對的不採用）
+        STUCK = """([mode, standalone]) => {
+          const D = () => document.documentElement;
+          const cw = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth'), ch = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
+          const iw = Object.getOwnPropertyDescriptor(window, 'innerWidth') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerWidth');
+          const ih = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+          window.__realW = () => cw.get.call(D()); window.__realH = () => ch.get.call(D());
+          if (standalone) Object.defineProperty(navigator, 'standalone', { configurable: true, get: () => true });
+          const sw = (o) => (mode === 'B' && !window.__fmbViewportOk ? o : null);
+          Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get() { const v = cw.get.call(this); if (this !== D()) return v; return mode === 'A' ? v : (sw(1) ? ch.get.call(D()) : v); } });
+          Object.defineProperty(Element.prototype, 'clientHeight', { configurable: true, get() { const v = ch.get.call(this); if (this !== D()) return v; return mode === 'A' ? v - 62 : (sw(1) ? cw.get.call(D()) * 2 - 60 : v); } });
+          Object.defineProperty(window, 'innerHeight', { configurable: true, get() { const v = ih.get.call(window); return mode === 'A' ? v - 62 : v; } });
+          if (window.VisualViewport) { const vh = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height');
+            Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get() { const v = vh.get.call(this); return mode === 'A' ? v - 62 : v; } }); } }"""
+        REAL = """() => { const r = document.querySelector('.frame').getBoundingClientRect(); const W = window.__realW(), H = window.__realH();
+          const vp = document.querySelector('.viewport').getBoundingClientRect();
+          return { gaps: [r.left, W - r.right, r.top, H - r.bottom].map((x) => Math.round(x)), vpH: Math.round(vp.height), H, reported: [innerWidth, innerHeight, document.documentElement.clientHeight] }; }"""
+        for w, h in [(874, 402), (844, 390), (932, 430)]:
+            for mode, standalone in [('A', True), ('B', True), ('A', False)]:
+                who = '主畫面模式' if standalone else '一般 Safari'
+                ctx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=True, has_touch=True); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+                await pg.add_init_script('(' + STUCK + ')(' + json.dumps([mode, standalone]) + ')')
+                await pg.goto('file://' + SRC + ('?debug=1' if standalone else '')); await pg.wait_for_selector('.frame')
+                if mode == 'B':
+                    g0 = await pg.evaluate(REAL)
+                    check(f'{w}x{h} {who} B：client 回報直向尺寸時不採用，第一個畫面就滿版', max(g0['gaps']) <= 1, g0)
+                    await pg.evaluate('window.__fmbViewportOk = true')
+                await pg.wait_for_timeout(2500)
+                g = await pg.evaluate(REAL)
+                if standalone:
+                    check(f'{w}x{h} {who} {mode}：最後滿版（以真正的螢幕尺寸量）', max(g['gaps']) <= 1, g)
+                    if mode == 'A':
+                        check(f'{w}x{h} {who} A：回報一直卡在高度 {g["reported"][1]} 時，外層撐到真正的高度 {g["H"]}', g['vpH'] == g['H'] and g['reported'][1] == h - 62, g)
+                        await pg.click('.viewport-debug-pill'); await pg.wait_for_timeout(150)
+                        txt = await pg.inner_text('.viewport-debug')
+                        check(f'{w}x{h} {who} A：debug 紀錄有「先逼 iOS 重排」再「改用螢幕尺寸」', '+nudge]' in txt and '[screen]' in txt, txt[-300:])
+                        await pg.screenshot(path=OUT + f'{w}x{h}_stuckA_standalone.png')
+                else:
+                    forced = await pg.evaluate("document.querySelector('.viewport').style.height")
+                    check(f'{w}x{h} {who} A：一般 Safari 不強制撐高、照舊依回報的尺寸排版（行為不變）', forced == '' and max(g['gaps']) > 1, {'inlineHeight': forced, **g})
+                check(f'{w}x{h} {who} {mode} 沒有程式錯誤', not errs, errs)
+                await ctx.close()
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')
     if F: sys.exit(1)
