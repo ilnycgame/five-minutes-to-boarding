@@ -3,6 +3,7 @@
 // 讓 Iris 在實機截圖或按「複製」貼回 Issue。
 // - ?debug=1 開啟，並記在本機存檔，之後不帶參數開也會顯示；?debug=0 關閉
 // - 一般模式（沒開 debug）：不記錄、不顯示，App 的行為完全不變
+// - 2026-12-15 起為「靜默記錄」：預設只有左下角小按鈕，點開才顯示（見 ViewportDebug）
 import { useEffect, useState } from 'react';
 
 const KEY = 'fmb_debug_viewport';
@@ -65,20 +66,24 @@ function frameRect() {
 }
 
 export function ViewportDebug() {
+  // 靜默記錄（2026-12-15）：上一版每 0.5 秒量一次尺寸並重繪資訊框，可能剛好讓 iOS 提早更新版面、把第一次算錯的問題蓋掉。
+  // 現在一開始只在左下角放一個小按鈕，不讀版面、不重繪；只有 App 重算版面時才記一筆。
+  // 點小按鈕才打開資訊框，並在「打開的那一刻」量一次現在的尺寸和畫布位置。
   const [, setN] = useState(0);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [atOpen, setAtOpen] = useState<{ t: number; live: ReturnType<typeof snapshot>; fr: ReturnType<typeof frameRect> } | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
+    if (!open) return; // 收起時不訂閱，重算時連小按鈕都不重繪
     const f = () => setN((n) => n + 1);
     listeners.push(f);
-    const iv = window.setInterval(f, 500);
-    return () => { listeners = listeners.filter((x) => x !== f); window.clearInterval(iv); };
-  }, []);
-  const live = snapshot();
-  const fr = frameRect();
+    return () => { listeners = listeners.filter((x) => x !== f); };
+  }, [open]);
+  const doOpen = () => { setAtOpen({ t: Math.round(performance.now()), live: snapshot(), fr: frameRect() }); setOpen(true); };
+  const fr = atOpen?.fr ?? null;
   const last = log[log.length - 1];
   const copy = () => {
-    const text = JSON.stringify({ ua: navigator.userAgent, url: location.href, now: Math.round(performance.now()), live, frame: fr, log }, null, 1);
+    const text = JSON.stringify({ ua: navigator.userAgent, url: location.href, now: Math.round(performance.now()), mode: 'silent', openedAt: atOpen?.t, liveAtOpen: atOpen?.live, frameAtOpen: fr, log }, null, 1);
     const done = () => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); };
     try { navigator.clipboard.writeText(text).then(done, () => { (window as any).prompt?.('複製這段文字', text); }); } catch { /* 無剪貼簿權限 */ }
   };
@@ -88,13 +93,19 @@ export function ViewportDebug() {
     padding: '6px 8px', borderRadius: 8, maxWidth: '94vw', maxHeight: '72vh', overflow: 'auto', whiteSpace: 'pre', pointerEvents: 'auto',
   };
   const btn: React.CSSProperties = { font: 'bold 11px sans-serif', marginRight: 6, padding: '3px 8px', borderRadius: 6, border: 0, background: '#fff', color: '#223' };
-  if (!open) return <div style={{ ...box, padding: 4 }} className="viewport-debug" aria-hidden="true"><button style={btn} onClick={() => setOpen(true)}>debug</button></div>;
+  if (!open) {
+    // 左下角的小按鈕：不讀版面、不隨重算重繪
+    const pill: React.CSSProperties = { position: 'fixed', left: 'max(4px, env(safe-area-inset-left))', bottom: 'max(4px, env(safe-area-inset-bottom))', zIndex: 100000,
+      font: 'bold 10px sans-serif', padding: '4px 8px', borderRadius: 999, border: 0, background: 'rgba(20,20,30,.55)', color: '#fff', pointerEvents: 'auto' };
+    return <button style={pill} className="viewport-debug viewport-debug-pill" aria-label="打開版面除錯紀錄" onClick={doOpen}>dbg</button>;
+  }
+  const live = atOpen ? atOpen.live : snapshot();
   const vvS = (v: Entry['snap']['vv']) => (v ? `${v.w}×${v.h} top${v.top} left${v.left} ×${v.scale}` : '—');
   const lines = [
-    `#24 debug  t=${Math.round(performance.now())}ms  ${live.displayMode || '?'}${live.standalone ? ' (navigator.standalone)' : ''}  ${live.orient}  dpr${live.dpr}`,
-    `現在 inner ${live.iw}×${live.ih}  client ${live.cw}×${live.ch}  vv ${vvS(live.vv)}`,
+    `#24 debug（靜默記錄）打開於 ${atOpen?.t ?? '?'}ms  ${live.displayMode || '?'}${live.standalone ? ' (navigator.standalone)' : ''}  ${live.orient}  dpr${live.dpr}`,
+    `打開時 inner ${live.iw}×${live.ih}  client ${live.cw}×${live.ch}  vv ${vvS(live.vv)}`,
     `     screen ${live.screen.w}×${live.screen.h} avail ${live.screen.aw}×${live.screen.ah}`,
-    fr ? `     畫布實際 ${fr.w}×${fr.h} @(${fr.x},${fr.y})  留白 左${fr.gapL} 右${fr.gapR} 上${fr.gapT} 下${fr.gapB}` : '     （畫布還沒出現）',
+    fr ? `     畫布實際（打開時） ${fr.w}×${fr.h} @(${fr.x},${fr.y})  留白 左${fr.gapL} 右${fr.gapR} 上${fr.gapT} 下${fr.gapB}` : '     （畫布還沒出現）',
     last ? `最後一次重算 ${last.reason} @${last.t}ms：用 ${last.calc.w}×${last.calc.h} → canvas ${last.calc.FW}×${last.calc.FH} ×${last.calc.s.toFixed(4)} = ${r1(last.calc.FW * last.calc.s)}×${r1(last.calc.FH * last.calc.s)}` : '',
     last ? `     safe-area 上${last.calc.ins.t} 右${last.calc.ins.r} 下${last.calc.ins.b} 左${last.calc.ins.l}  mobile=${last.calc.mobile}` : '',
     '── 重算紀錄（新→舊；* = 版面有變）── i=inner c=client v=visualViewport(+offsetTop) s=screen → 畫布寬×縮放 安全區上/右/下/左',
@@ -107,7 +118,7 @@ export function ViewportDebug() {
     <div style={box} className="viewport-debug" aria-hidden="true">
       <div style={{ marginBottom: 4 }}>
         <button style={btn} onClick={copy}>{copied ? '已複製' : '複製'}</button>
-        <button style={btn} onClick={() => setOpen(false)}>收合</button>
+        <button style={btn} onClick={() => { setOpen(false); setAtOpen(null); }}>收合</button>
       </div>
       {lines.filter(Boolean).join('\n')}
     </div>

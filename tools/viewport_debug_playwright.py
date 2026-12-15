@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Issue #24 除錯框：只在 ?debug=1 出現、欄位齊全、記錄每次重算；一般模式不受影響
+# Issue #24 除錯框（靜默記錄）：只在 ?debug=1 出現、預設只有小按鈕且不定時量測、點開欄位齊全、記錄每次重算；一般模式不受影響
 # 用法：npx vite build && python3 tools/viewport_debug_playwright.py dist/index.html <截圖資料夾>
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
@@ -20,6 +20,13 @@ async def main():
             await pg.goto('file://' + SRC); await pg.wait_for_selector('.frame'); await pg.wait_for_timeout(500)
             check(f'{tag} 一般模式：沒有 debug 框、沒有寫入 debug 設定', await pg.locator('.viewport-debug').count() == 0 and await pg.evaluate("localStorage.getItem('fmb_debug_viewport')") is None)
             await pg.goto('file://' + SRC + '?debug=1'); await pg.wait_for_selector('.viewport-debug'); await pg.wait_for_timeout(2000)
+            # 靜默記錄：預設只有左下角小按鈕，收起時不重繪
+            check(f'{tag} ?debug=1：預設只顯示小按鈕（資訊框收起）', await pg.locator('.viewport-debug-pill').count() == 1 and 'inner' not in await pg.inner_text('.viewport-debug'))
+            muts = await pg.evaluate("""() => new Promise((res) => { let n = 0; const el = document.querySelector('.viewport-debug');
+              const mo = new MutationObserver((l) => { n += l.length; }); mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
+              setTimeout(() => { mo.disconnect(); res(n); }, 2000); })""")
+            check(f'{tag} 收起時 2 秒內小按鈕完全沒有重繪（沒有定時量測）', muts == 0, muts)
+            await pg.click('.viewport-debug-pill'); await pg.wait_for_timeout(200)
             txt = await pg.inner_text('.viewport-debug')
             need = ['inner', 'client', 'vv', 'screen', 'avail', '畫布實際', '留白', '最後一次重算', 'canvas', 'safe-area', 'dpr', 'init', 'mount+0', 'mount+1600', 'sf']
             miss = [k for k in need if k not in txt]
@@ -33,11 +40,12 @@ async def main():
             await pg.click('.viewport-debug button:has-text("複製")'); await pg.wait_for_timeout(300)
             clip = await pg.evaluate('navigator.clipboard.readText()')
             ok = False
-            try: d = json.loads(clip); ok = 'log' in d and len(d['log']) >= 3 and 'live' in d and 'frame' in d
+            try: d = json.loads(clip); ok = 'log' in d and len(d['log']) >= 3 and d.get('liveAtOpen') and 'frameAtOpen' in d
             except Exception: pass
             check(f'{tag} 「複製」把完整紀錄（JSON）放進剪貼簿', ok, clip[:200])
+            check(f'{tag} 複製內容標明靜默模式、含打開時的量測', '"mode": "silent"' in clip and 'liveAtOpen' in clip and 'frameAtOpen' in clip)
             await pg.click('.viewport-debug button:has-text("收合")'); await pg.wait_for_timeout(150)
-            check(f'{tag} 「收合」後只剩小按鈕', 'inner' not in await pg.inner_text('.viewport-debug'))
+            check(f'{tag} 「收合」後只剩小按鈕', 'inner' not in await pg.inner_text('.viewport-debug') and await pg.locator('.viewport-debug-pill').count() == 1)
             await pg.goto('file://' + SRC); await pg.wait_for_selector('.frame'); await pg.wait_for_timeout(400)
             check(f'{tag} 不帶參數重開：debug 仍顯示（主畫面圖示開啟時用）', await pg.locator('.viewport-debug').count() == 1)
             await pg.goto('file://' + SRC + '?debug=0'); await pg.wait_for_selector('.frame'); await pg.wait_for_timeout(400)
