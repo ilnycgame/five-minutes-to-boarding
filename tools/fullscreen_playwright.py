@@ -135,7 +135,7 @@ async def main():
                 await ctx.close()
         # Issue #24 實機 35adb7f（2026-12-15 10:23）：先轉橫向冷啟動，inner／vv／client 最後全部卡在「高度少 62px」，
         # 沒有任何事件、轉一次直向才恢復。模擬：
-        #   A：三種來源一直回報 (w, h-62)，永遠不恢復 → 主畫面模式要改用螢幕尺寸並把外層撐到真正的高度
+        #   A：三種來源一直回報 (w, h-62)，永遠不恢復 → 照 iOS 給的高度排版，畫布完整放得下（d400621 實機：撐高會被切）
         #   B：一開始 client 是直向尺寸 (h, w)、inner 正確 → 第一個畫面就要用 inner（方向不對的不採用）
         STUCK = """([mode, standalone]) => {
           const D = () => document.documentElement;
@@ -166,13 +166,16 @@ async def main():
                 await pg.wait_for_timeout(2500)
                 g = await pg.evaluate(REAL)
                 if standalone:
-                    check(f'{w}x{h} {who} {mode}：最後滿版（以真正的螢幕尺寸量）', max(g['gaps']) <= 1, g)
                     if mode == 'A':
-                        check(f'{w}x{h} {who} A：回報一直卡在高度 {g["reported"][1]} 時，外層撐到真正的高度 {g["H"]}', g['vpH'] == g['H'] and g['reported'][1] == h - 62, g)
+                        # d400621 實機：卡住時 WebView 本身只有 340 高，撐高會切掉底部 → 只能照 iOS 給的高度排版（留白可以，切掉不行）
+                        fit = await pg.evaluate("() => { const r = document.querySelector('.frame').getBoundingClientRect(); return { fh: Math.round(r.height), fw: Math.round(r.width), inlineH: document.querySelector('.viewport').style.height }; }")
+                        check(f'{w}x{h} {who} A：卡在高度 {g["reported"][1]} 時，畫布高度不超過 iOS 給的高度（完整放得下、不會被切）', fit['fh'] <= g['reported'][1] + 1 and fit['fw'] <= w + 1 and fit['inlineH'] == '', {**fit, **g})
                         await pg.click('.viewport-debug-pill'); await pg.wait_for_timeout(150)
                         txt = await pg.inner_text('.viewport-debug')
-                        check(f'{w}x{h} {who} A：debug 紀錄有「先逼 iOS 重排」再「改用螢幕尺寸」', '+nudge]' in txt and '[screen]' in txt, txt[-300:])
+                        check(f'{w}x{h} {who} A：不再強制撐高、也不再逼 iOS 重排（紀錄沒有 screen／nudge）', '[screen]' not in txt and 'nudge' not in txt, txt[-300:])
                         await pg.screenshot(path=OUT + f'{w}x{h}_stuckA_standalone.png')
+                    else:
+                        check(f'{w}x{h} {who} {mode}：最後滿版（以真正的螢幕尺寸量）', max(g['gaps']) <= 1, g)
                 else:
                     forced = await pg.evaluate("document.querySelector('.viewport').style.height")
                     check(f'{w}x{h} {who} A：一般 Safari 不強制撐高、照舊依回報的尺寸排版（行為不變）', forced == '' and max(g['gaps']) > 1, {'inlineHeight': forced, **g})

@@ -108,7 +108,7 @@ export function ViewportDebug() {
     fr ? `     畫布實際（打開時） ${fr.w}×${fr.h} @(${fr.x},${fr.y})  留白 左${fr.gapL} 右${fr.gapR} 上${fr.gapT} 下${fr.gapB}` : '     （畫布還沒出現）',
     last ? `最後一次重算 ${last.reason} @${last.t}ms：用 ${last.calc.src ?? ''} ${last.calc.w}×${last.calc.h} → canvas ${last.calc.FW}×${last.calc.FH} ×${last.calc.s.toFixed(4)} = ${r1(last.calc.FW * last.calc.s)}×${r1(last.calc.FH * last.calc.s)}` : '',
     last ? `     safe-area 上${last.calc.ins.t} 右${last.calc.ins.r} 下${last.calc.ins.b} 左${last.calc.ins.l}  mobile=${last.calc.mobile}` : '',
-    '── 重算紀錄（新→舊；* = 版面有變）── i=inner c=client v=visualViewport(+offsetTop) s=screen → [主畫面模式採用的來源：inner／client／+nudge＝先逼 iOS 重排／screen＝改用螢幕尺寸] 畫布寬×縮放 安全區上/右/下/左',
+    '── 重算紀錄（新→舊；* = 版面有變）── i=inner c=client v=visualViewport(+offsetTop) s=screen → [主畫面模式採用的來源：inner 或 client] 畫布寬×縮放 安全區上/右/下/左',
     ...log.slice().reverse().slice(0, 24).map((e) => {
       const v = e.snap.vv; const o = e.snap.orient.replace('landscape-', 'L').replace('portrait-', 'P');
       return `${e.changed ? '*' : ' '}${String(e.t).padStart(6)} ${e.reason.padEnd(13)} i${e.snap.iw}×${e.snap.ih} c${e.snap.cw}×${e.snap.ch} v${v ? `${v.w}×${v.h}+${v.top}` : '—'} s${e.snap.screen.w}×${e.snap.screen.h} ${o}${e.snap.visibility === 'visible' ? '' : ' (' + e.snap.visibility + ')'} → ${e.calc.src && e.calc.src !== 'inner/vv' ? '[' + e.calc.src + '] ' : ''}${e.calc.FW}×${e.calc.s.toFixed(4)} sf${e.calc.ins.t}/${e.calc.ins.r}/${e.calc.ins.b}/${e.calc.ins.l}`;
