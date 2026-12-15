@@ -151,7 +151,7 @@ ok('固定情境參數：staff=stroller bags=0 find=0 resp=2；不合法的值�
 // ---- 延誤扣分 ----
 ok('寬限 5 秒內不扣分', delayPenalty(0).penalty === 0 && delayPenalty(5).penalty === 0);
 ok('超過寬限每秒扣 4 分', delayPenalty(10).penalty === 20 && delayPenalty(15.5).penalty === 42);
-ok('延誤扣分有上限 150', delayPenalty(500).penalty === 150 && NO_SHOW.DELAY_PENALTY_MAX === 150);
+ok('延誤扣分有上限 250（Issue #40 由 150 提高）', delayPenalty(500).penalty === 250 && NO_SHOW.DELAY_PENALTY_MAX === 250);
 ok('延誤秒數保留一位小數', delayPenalty(12.345).delaySec === 12.3);
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');

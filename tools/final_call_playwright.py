@@ -176,12 +176,13 @@ async def main():
         await ctx.close()
 
         # ---- 5e. 廣播的 8 秒推進中發生機長事件（提前停止登機）：時間成本一致、以新截止時間判斷 ----
-        # 趕路 18 秒：沒有機長事件時趕得上；機長事件讓停止登機變成「現在＋20 秒」後，截止前 6 秒才到 → 趕不上
+        # Issue #40：已聯繫的旅客在「停止登機＋延長登機 30 秒」前趕到都還能登機。
+        # 趕路 78 秒：沒有機長事件時在延長登機上限前趕得上；機長事件讓停止登機提前後，超過新的上限才到 → 趕不上
         ctx, pg, errs = await start(b)
-        await pg.evaluate(SETUP, {'respond': 1, 'travel': 18}); await pg.wait_for_timeout(400)
+        await pg.evaluate(SETUP, {'respond': 1, 'travel': 78}); await pg.wait_for_timeout(400)
         await pg.evaluate("() => { const g = __fmb, R = g.rpg; g.t = g.total * 0.78; g.lastManualAt = null; g.globals.forEach((x) => x.fired = true); g.globals.push({ id: 'captain', at: g.t + 3 * R, fired: false }); }")
         await pg.wait_for_timeout(50)
-        r = await pg.evaluate("() => { const g = __fmb, R = g.rpg; const b = document.querySelector('.fc-call'); const t0 = g.t, tot0 = g.total; b.click(); const expectTotal = Math.max(g.t + 20 * R, tot0 - 30 * R); return { cost: (g.t - t0) / R, totalShift: (tot0 - g.total) / R, expectShift: (tot0 - expectTotal) / R, modal: g.modal && g.modal.ev, spawn: g.late[0] && g.late[0].spawnAt, cutoff: g.total - 6 * R, oldCutoff: tot0 - 6 * R, calls: g.manualCalls }; }")
+        r = await pg.evaluate("() => { const g = __fmb, R = g.rpg; const b = document.querySelector('.fc-call'); const t0 = g.t, tot0 = g.total; b.click(); const expectTotal = Math.max(g.t + 20 * R, tot0 - 30 * R); return { cost: (g.t - t0) / R, totalShift: (tot0 - g.total) / R, expectShift: (tot0 - expectTotal) / R, modal: g.modal && g.modal.ev, spawn: g.late[0] && g.late[0].spawnAt, cutoff: g.total + 30, oldCutoff: tot0 + 30, calls: g.manualCalls }; }")
         await pg.wait_for_timeout(300)
         # 機長事件視窗開啟時對話泡泡不顯示；選擇選項、關閉視窗後，廣播結果才顯示
         await pg.click('.ev2-opt >> nth=0'); await pg.wait_for_timeout(400)
@@ -193,7 +194,7 @@ async def main():
         check('機長事件視窗關閉後，才顯示廣播結果（不會被吃掉）', '最後登機通知' in txt, await pg.evaluate("!!__fmb.modal"))
         check('跨越機長事件：廣播仍只花 8 遊戲秒', abs(r['cost'] - 8) < 0.05, r)
         check('跨越機長事件：機長事件照常觸發，停止登機依既有規則提前（最多 30 秒、至少保留 20 秒）', r['modal'] == 'captain' and abs(r['totalShift'] - r['expectShift']) < 0.05 and r['totalShift'] > 0, r)
-        check('跨越機長事件：原本趕得上，改以新的停止登機時間判斷為「恐怕趕不上」', r['spawn'] < r['oldCutoff'] and r['spawn'] >= r['cutoff'] and '恐怕趕不上' in txt, r)
+        check('跨越機長事件：原本延長登機趕得上，改以新的停止登機時間判斷為「恐怕連延長登機也趕不上」', r['spawn'] < r['oldCutoff'] and r['spawn'] >= r['cutoff'] and '恐怕連延長登機也趕不上' in txt, r)
         check('沒有程式錯誤（機長事件）', not errs, errs)
         await ctx.close()
 

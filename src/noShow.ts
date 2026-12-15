@@ -29,8 +29,8 @@ export const NO_SHOW = {
   DELAY_GRACE_S: 5,
   /** ★ 關門後延誤：每多 1 實際秒扣幾分（只扣分、不扣星） */
   DELAY_PENALTY_PER_S: 4,
-  /** ★ 關門後延誤扣分上限（tzugumi 提醒：避免無限拖長；未處理旅客很多時仍有封頂） */
-  DELAY_PENALTY_MAX: 150,
+  /** 延誤扣分上限（tzugumi 提醒：避免無限拖長）。Issue #40：延長登機＋卸行李合併計算，Iris 2026-12-15 由 150 提高到 250 */
+  DELAY_PENALTY_MAX: 250,
   /** 托運件數機率：0／1／2 件 */
   BAG_ODDS: [0.35, 0.45, 0.2] as const,
 } as const;

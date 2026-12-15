@@ -126,7 +126,7 @@ async def main():
         check('教學全程停表，交接後從原本剩餘時間續跑（沒有重設）', abs(tr - t0) < 0.05 and await ev(pg, "__fmb.t") > t1 >= tr, (t0, tr, t1))
         sv = await ev(pg, "JSON.parse(localStorage.getItem('fmb_save_v1'))")
         check('存檔：教學完成、成就寫入', sv.get('wheelchairTutorial') == 'done' and 'wheelchair_handover' in sv['achievements'])
-        await ev(pg, "__fmb.t = __fmb.total - 0.01")
+        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()")  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         await wait(pg, "() => !!window.__fmb_result", 10000)
         r = await ev(pg, "window.__fmb_result")
         check('結算：輪椅交接 1 位、+10 遊戲幣、沒有未交接', r['wheelchairs'] == 1 and r['wheelchairCoins'] == 10 and not r.get('wheelchairPending'), {k: r.get(k) for k in ['wheelchairs', 'wheelchairCoins', 'wheelchairPending']})
@@ -231,7 +231,7 @@ async def main():
         # ===== 5. 倒數歸零：推往空橋前不登機；推往空橋後保留 +1、未交接另記 =====
         ctx, pg, errs = await ctx_with(b, REL, 'wc=1', SV_DONE)
         await start(pg, '東京'); await to_wc_counter(pg); await talk_and_scan(pg); await pg.click('.wc-chair'); await pg.wait_for_timeout(150)
-        await ev(pg, "__fmb.t = __fmb.total - 0.01"); await wait(pg, "() => !!window.__fmb_result", 8000)
+        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await wait(pg, "() => !!window.__fmb_result", 8000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         r = await ev(pg, "window.__fmb_result")
         check('歸零前還沒推往空橋：不算登機、不發獎、交接畫面關閉', await ev(pg, WC + ".boarded") is not True and not r.get('wheelchairs') and await pg.locator('.wc-sheet').count() == 0 and r['waitingLeft'] >= 1)
         check('沒有程式錯誤（歸零前）', not errs, errs)
@@ -239,7 +239,7 @@ async def main():
         ctx, pg, errs = await ctx_with(b, REL, 'wc=1', SV_DONE)
         await start(pg, '東京'); await to_wc_counter(pg); await talk_and_scan(pg); await pg.click('.wc-chair'); await pg.wait_for_timeout(150); await pg.click('.wc-pax'); await pg.wait_for_timeout(1400)
         coins0 = await ev(pg, "JSON.parse(localStorage.getItem('fmb_save_v1')).coins")
-        await ev(pg, "__fmb.t = __fmb.total - 0.01"); await wait(pg, "() => !!window.__fmb_result", 8000)
+        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await wait(pg, "() => !!window.__fmb_result", 8000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         r = await ev(pg, "window.__fmb_result")
         check('已推往空橋、輪椅未交接：保留登機、另記未交接 1 位、不發交接獎勵', await ev(pg, WC + ".boarded") is True and r.get('wheelchairPending') == 1 and not r.get('wheelchairs') and not r.get('wheelchairCoins'), {k: r.get(k) for k in ['wheelchairPending', 'wheelchairs', 'wheelchairCoins']})
         sub = await pg.inner_text('.r4-sub') if await pg.locator('.r4-sub').count() else ''
@@ -252,7 +252,7 @@ async def main():
         await start(pg, '紐約'); await wait(pg, "() => !!__fmb.clue", 6000)
         await talk_and_scan(pg); await pg.click('.wc-chair'); await pg.wait_for_timeout(150); await pg.click('.wc-pax'); await pg.wait_for_timeout(1400)
         wid = await ev(pg, WC + ".id")
-        await ev(pg, "__fmb.t = __fmb.total - 0.01"); await wait(pg, "() => !!__fmb.gateClose", 5000); await pg.wait_for_timeout(300)
+        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await wait(pg, "() => !!__fmb.gateClose", 5000); await pg.wait_for_timeout(300)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         rows = await ev(pg, "__fmb.gateClose.rows.map((r) => r.paxId)")
         check('紐約關門：已推往空橋的輪椅旅客不在未到名單；狀態列收起', wid not in rows and await pg.locator('.wc-row').count() == 0, rows)
         check('沒有程式錯誤（紐約關門）', not errs, errs)

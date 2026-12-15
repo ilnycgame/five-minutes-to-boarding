@@ -74,6 +74,8 @@ export interface Pax {
   scanned: boolean;
   scanFailedOnce?: boolean;
   returnAt?: number; // 遊戲經過秒數 之後回到隊伍
+  /** Issue #40：延長登機到上限時還沒登機的在場旅客，改搭下一班（仍算未完成登機） */
+  rebooked?: boolean;
   holdCount: number;
   line?: string; // 對話泡泡
   expr: Expr;
@@ -218,4 +220,7 @@ export interface FlightResult {
   delayPenalty?: number;
   offloadedBags?: number;
   pulledPax?: number;
+  /** Issue #40：延長登機的實際秒數（已含在 closeDelay）、延長登機上限到時改搭下一班的在場旅客數 */
+  overtimeSec?: number;
+  rebooked?: number;
 }

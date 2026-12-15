@@ -8,8 +8,10 @@ import { NO_SHOW, rowDone, delayPenalty, bagProgress, CREW_STATUS, BAG_TEXT, typ
 
 const STATUS: Record<CloseRow['status'], string> = { open: '待處理', queued: '排隊等卸載', offloading: '卸載中', offloaded: '已卸載・完成拉客', pulled: '已從名單拉掉' };
 
-export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }: {
+export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct, overtimeSec = 0 }: {
   close: GateClose; crew: CrewTask; paused: boolean; msg: { text: string; tone: 'info' | 'bad' | 'good' } | null; now: number;
+  /** Issue #40：關門前已經延長登機的實際秒數（延誤合併計算） */
+  overtimeSec?: number;
   onCheck: (paxId: number) => void; onAct: (paxId: number, act: 'pull' | 'offload') => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -17,8 +19,8 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }
   const [openId, setOpenId] = useState<number | null>(null);
   useFocusTrap(box, 'open', '.gc-row:not(.done) .gc-who, .gc-row:not(.done) .gc-go', !paused);
   const end = close.doneAt ?? now;
-  const d = delayPenalty((end - close.at) / 1000);
-  const graceLeft = Math.max(0, Math.ceil(NO_SHOW.DELAY_GRACE_S - (end - close.at) / 1000));
+  const d = delayPenalty((end - close.at) / 1000 + overtimeSec);
+  const graceLeft = Math.max(0, Math.ceil(NO_SHOW.DELAY_GRACE_S - (end - close.at) / 1000 - overtimeSec));
   const left = close.rows.filter((r) => !rowDone(r)).length;
   const offRow = crew.kind === 'offload' ? close.rows.find((r) => r.paxId === crew.paxId) : null;
   const queued = close.rows.filter((r) => r.status === 'queued').length;
@@ -44,7 +46,7 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct }
               <div className="st-title" id="gc-title">已關門｜未到名單</div>
             </div>
           </div>
-          <div className={`gc-delay ${d.penalty ? 'bad' : ''}`} role="timer" aria-label="關門後延誤">
+          <div className={`gc-delay ${d.penalty ? 'bad' : ''}`} role="timer" aria-label={overtimeSec ? '延誤（含延長登機）' : '關門後延誤'}>
             <small>{close.doneAt ? '延誤' : graceLeft ? `寬限 ${graceLeft} 秒` : '延誤中'}</small>
             <b>{Math.floor(d.delaySec)} 秒</b>
             <small>{d.penalty ? `−${d.penalty} 分${d.penalty >= NO_SHOW.DELAY_PENALTY_MAX ? '（上限）' : ''}` : `超過 ${NO_SHOW.DELAY_GRACE_S} 秒每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}`}</small>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { uiId } from '../uiId';
+import { OVERTIME, needOvertime, startOvertime, overtimeStep, canArriveNow, scenePending, enRoute, overtimeSec, type Overtime } from '../overtime';
 import type { Destination, Pax, Save, FlightResult, EventOption, EventId, GlobalEventId } from '../types';
 import { EVENTS, ISSUE_LINE, hasNeedText, paxSay, rankOf } from '../data';
 import { getDialog, type TalkOption } from '../dialogs';
@@ -54,6 +55,8 @@ interface G {
   // V6.5 未到旅客處理（Issue #15，首版只有紐約）：機邊同事（共用人力）、找人線索、關門後的未登機名單
   noShow: boolean; crew: CrewTask; clue: Clue | null; gateClose: GateClose | null;
   closeDelay?: number; delayPenalty?: number;
+  /** Issue #40：倒數歸零後的延長登機（所有航線）；結束時記下延長登機秒數 */
+  ot: Overtime | null; otSec?: number; pendingCloseMsg?: string;
   /** QA 固定情境（只在 VITE_FMB_QA 建置） */
   fx?: NoShowFixture | null;
 }
@@ -120,7 +123,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       tut: { idx: 0, open: 1, spawnAt: null, done: false },
       stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: false, wcDone: 0, wcAch: false,
-      noShow: false, crew: { kind: 'idle' }, clue: null, gateClose: null,
+      noShow: false, crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null,
     };
   }
   if (!gRef.current) {
@@ -152,7 +155,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
-      noShow: isNoShowRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, fx: FX,
+      noShow: isNoShowRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
     };
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
@@ -195,7 +198,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const callState = (): CallState => ({
     t: g.t, total: g.total, rpg: RPG, finalCalled: !!g.finalCalled, ended: g.ended,
     busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller || !!g.wc || !!g.gateClose,
-    manualCalls: g.manualCalls, lastManualAt: g.lastManualAt, late: g.late,
+    manualCalls: g.manualCalls, lastManualAt: g.lastManualAt, late: g.late, overtimeSec: OVERTIME.MAX_SEC,
   });
   const reannounce = () => {
     const st = callState();
@@ -208,11 +211,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const gate = g.gate;
     step(FC.COST * RPG); // 廣播花費的時間推進同一個邏輯時鐘（倒數、耐心、抵達排程、航班事件一起前進）
     // 推進後才分類：以實際的最終抵達時間與當下的停止登機時間判斷（期間可能發生機長事件提前停止登機）
-    const { onTheWay, tooLate } = classifyContacted(r.contacted, g.total, RPG);
+    const { onTheWay, tooLate } = classifyContacted(r.contacted, g.total, RPG, OVERTIME.MAX_SEC);
     const head = `最後登機通知：搭乘 ${dest.flightNo} 飛往${dest.city}的旅客，請立即前往 ${gate} 登機門。`;
     const parts: string[] = [];
     if (onTheWay.length) parts.push(`已聯繫：${onTheWay.map((p) => `${p.name}（約 ${etaSeconds(p, g.t, RPG)} 秒後抵達）`).join('、')}，正在趕往登機門。`);
-    if (tooLate.length) parts.push(`${tooLate.map((p) => p.name).join('、')} 已回應，但恐怕趕不上停止登機。`);
+    if (tooLate.length) parts.push(`${tooLate.map((p) => p.name).join('、')} 已回應，但恐怕連延長登機也趕不上。`);
     if (!r.contacted.length) parts.push('已完成廣播，目前未收到回應。');
     const msg = { text: `${head}${parts.join('')}`, tone: (onTheWay.length ? 'good' : 'info') as 'good' | 'info' };
     // V6.5 手機（紐約）：廣播結果只用一句話放在最後登機狀態列，不另外跳對話框
@@ -418,7 +421,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 線索的旅客：還沒到（g.late），或找到後已回到登機門（g.pax）
   const clueLate = () => (g.clue ? g.late.find((l) => l.id === g.clue!.paxId && l.state === 'waiting') ?? null : null);
   const clueTarget = () => (g.clue ? clueLate() ?? g.pax.find((p) => p.id === g.clue!.paxId) ?? null : null);
-  const dispatchState = () => canDispatch({ clue: g.clue, crew: g.crew, finalCalled: !!g.finalCalled, ended: g.ended || !!g.gateClose,
+  const dispatchState = () => canDispatch({ clue: g.clue, crew: g.crew, finalCalled: !!g.finalCalled, ended: g.ended || !!g.gateClose || !!g.ot,
     busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller || !!g.wc, target: clueLate() });
   /** 派機邊同事去找人：交代同事花一點時間（DISPATCH_COST），之後同事約 SEARCH_SEC 遊戲秒後回報 */
   function dispatch() {
@@ -439,6 +442,28 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
    * 關門後停止掃證、取消找人並釋放同事；名單上每位未登機旅客要查托運：0 件直接拉掉，有托運就派同事卸載，全部處理完才結算。
    * 其他航線照原本的流程直接結算。
    */
+  /** Issue #40：倒數歸零時場內還有旅客（或已聯繫的旅客正在趕來）→ 延長登機，照常處理，最多 OVERTIME.MAX_SEC 實際秒 */
+  function beginOvertime() {
+    if (g.ot || g.ended || g.gateClose) return;
+    g.ot = startOvertime(g.total);
+    const n = scenePending(g.pax).length, m = enRoute(g.late, g.ot.cap).length;
+    g.log.push(`停止登機時間到：場內 ${n} 位${m ? `、正在趕來 ${m} 位` : ''}，延長登機`);
+    audio.play('warn');
+    showFb(`停止登機時間到了。${n ? `場內還有 ${n} 位旅客` : ''}${n && m ? '、' : ''}${m ? `${m} 位已聯繫上的旅客正在趕來` : ''}，延長登機讓他們登機（最多 ${OVERTIME.MAX_SEC} 秒，延誤會扣分）。`, 'info', 'staff', 3400);
+    redraw();
+  }
+  /** 延長登機結束：都處理完了（done），或到上限（cap：還沒登機的在場旅客改搭下一班；紐約一樣要卸托運行李） */
+  function endOvertime(cap: boolean) {
+    if (!g.ot || g.ended || g.gateClose) return;
+    g.otSec = overtimeSec(g.t, g.ot);
+    if (cap) {
+      const left = scenePending(g.pax);
+      left.forEach((p) => { p.rebooked = true; });
+      g.log.push(`延長登機 ${OVERTIME.MAX_SEC} 秒到${left.length ? `：${left.map((p) => p.name).join('、')} 改搭下一班` : ''}`);
+      if (left.length) g.pendingCloseMsg = `延長登機時間到，${left.map((p) => p.name).join('、')} 改搭下一班${g.noShow ? '，有托運行李的要請同事卸下' : ''}。`;
+    } else g.log.push(`延長登機 ${Math.round(g.otSec)} 秒，在場旅客都處理完了`);
+    closeOrEnd(false);
+  }
   function closeOrEnd(early: boolean) {
     if (g.ended || g.gateClose) return;
     if (!g.noShow) { endFlight(early); return; }
@@ -448,7 +473,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.crew = { kind: 'idle' }; g.scanning = null; g.modal = null; g.stroller = null; g.wc = null; endHold(); setInspectId(null);
     g.gateClose = { at: performance.now(), rows, early };
     g.log.push(`關門：未登機 ${rows.length} 位，查托運行李`);
-    audio.play('warn'); setCloseMsg(null);
+    audio.play('warn'); setCloseMsg(g.pendingCloseMsg ? { text: g.pendingCloseMsg, tone: 'info' } : null); g.pendingCloseMsg = undefined;
     redraw();
   }
   function closeCheck(paxId: number) {
@@ -490,17 +515,24 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   function finishCloseIfDone() {
     const c = g.gateClose; if (!c || c.doneAt || !allDone(c)) return;
     c.doneAt = performance.now();
-    const d = delayPenalty((c.doneAt - c.at) / 1000);
+    // Issue #40：延誤＝延長登機＋關門後卸行李，合併計算
+    const d = delayPenalty((c.doneAt - c.at) / 1000 + (g.otSec ?? 0));
     g.closeDelay = d.delaySec; g.delayPenalty = d.penalty;
     g.score = Math.max(0, g.score - d.penalty);
-    g.log.push(`未登機旅客處理完成，延誤 ${d.delaySec} 秒${d.penalty ? `（−${d.penalty} 分）` : ''}`);
-    setCloseMsg({ text: `全部處理完成，可以關艙門起飛了。${d.penalty ? `關門後延誤 ${Math.round(d.delaySec)} 秒，扣 ${d.penalty} 分。` : ''}`, tone: 'good' });
+    g.log.push(`未登機旅客處理完成，延誤 ${d.delaySec} 秒${g.otSec ? `（延長登機 ${Math.round(g.otSec)} 秒）` : ''}${d.penalty ? `（−${d.penalty} 分）` : ''}`);
+    setCloseMsg({ text: `全部處理完成，可以關艙門起飛了。${d.penalty ? `延誤 ${Math.round(d.delaySec)} 秒，扣 ${d.penalty} 分。` : ''}`, tone: 'good' });
   }
 
   // ===== 結束 =====
   const endFlight = useCallback((earlyReq: boolean) => {
     if (g.ended) return;
     g.ended = true; g.scanning = null; g.modal = null;
+    // Issue #40：沒有關門流程（其他航線，或紐約沒有要拉的旅客）時，延長登機的延誤在這裡扣分
+    if (g.otSec && g.closeDelay === undefined) {
+      const d = delayPenalty(g.otSec);
+      g.closeDelay = d.delaySec; g.delayPenalty = d.penalty; g.score = Math.max(0, g.score - d.penalty);
+      g.log.push(`延長登機延誤 ${d.delaySec} 秒${d.penalty ? `（−${d.penalty} 分）` : ''}`);
+    }
     g.stroller = null; g.wc = null; endHold(); // 停止登機時托運畫面一起關閉；尚未交接的娃娃車旅客列為未登機（輪椅旅客：已推往空橋的保留登機）
     const appeared = g.pax;
     // Final Call Phase 1：停止登機時仍未抵達登機門的本班旅客（只在 g.late，不會與 g.pax 重複）
@@ -543,7 +575,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       wheelchairs: g.wcDone, wheelchairCoins: wheelchairCoins(g.wcDone), wheelchairPending: g.pax.filter(chairPending).length,
       search: g.clue?.used ? (g.clue.result ?? null) : null, closeDelay: g.closeDelay, delayPenalty: g.delayPenalty,
       offloadedBags: g.gateClose ? g.gateClose.rows.reduce((a, r) => a + r.bagState.filter((b) => b === 'done').length, 0) : 0,
-      pulledPax: g.gateClose ? g.gateClose.rows.length : 0 };
+      pulledPax: g.gateClose ? g.gateClose.rows.length : 0,
+      overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, rebooked: g.pax.filter((p) => p.rebooked).length };
     const { stars } = computeStars(base0);
     const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
     const missions = g.missions.map((id) => { const m = MISSIONS.find((x) => x.id === id)!; return { id, title: m.title, reward: m.reward, done: m.check(forCheck) }; });
@@ -643,7 +676,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     }
     // 趕到登機門的旅客
     for (const lp of g.late) {
-      if (lp.state === 'waiting' && g.t >= lp.spawnAt && g.t < g.total - 6 * RPG) {
+      if (canArriveNow(lp, g.t, g.total, RPG, g.ot)) { // Issue #40：已聯繫上的旅客在延長登機期間趕到仍可登機
         lp.state = 'queue'; lp.status = 'pending'; const c = counterPax();
         const co = c ? g.order.get(c.id)! : 0; g.order.set(lp.id, co + 0.5); lp.line = ISSUE_LINE.late;
         g.pax.push(lp); g.log.push(`${lp.name} 趕到登機門`);
@@ -652,7 +685,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.late = g.late.filter((l) => l.state === 'waiting');
     // 航班事件
     for (const ge of g.globals) {
-      if (!ge.fired && g.t >= ge.at && !g.stroller && !g.wc) { // 托運畫面開著時先不觸發航班事件，關閉後再觸發
+      if (!ge.fired && g.t >= ge.at && g.t < g.total && !g.ot && !g.stroller && !g.wc) { // 托運畫面開著時先不觸發航班事件，關閉後再觸發；延長登機期間不再有航班事件
         ge.fired = true; audio.play('pa');
         if (ge.id === 'captain') g.total = Math.max(g.t + 20 * RPG, g.total - 30 * RPG); // 已確認的時間調整，與玩家選項無關
         g.modal = { kind: 'global', ev: ge.id, phase: 'choose', opts: shuffle(EVENTS[ge.id].options()) }; g.scanning = null; return;
@@ -679,8 +712,17 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       const miss = missingPassengers(g.late).length;
       showFb(`最後一分鐘！場內尚未登機 ${inScene} 位${miss ? `、尚未抵達登機門 ${miss} 位` : ''}，即將停止登機。`, 'info', 'staff', 3000);
     }
-    // 結束判定：倒數歸零＝停止登機
-    if (g.t >= g.total) { closeOrEnd(false); return; }
+    // 結束判定：倒數歸零＝停止登機。Issue #40：場內還有旅客、或已聯繫的旅客正在趕來 → 延長登機（最多 30 實際秒）
+    if (g.ot) {
+      const st = overtimeStep({ t: g.t, ot: g.ot, pax: g.pax, late: g.late });
+      if (st !== 'continue') endOvertime(st === 'cap');
+      return;
+    }
+    if (g.t >= g.total) {
+      if (needOvertime(g.pax, g.late, g.total)) beginOvertime();
+      else closeOrEnd(false);
+      return;
+    }
     if (sceneEmpty()) {
       // Final Call Phase 1：場內清空但仍有旅客未抵達 → 提早進入最後登機（不再讓遲到旅客瞬間出現）；
       // 已在最後登機則等待或結束（見 finalCall.ts emptySceneAction）
@@ -727,7 +769,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   }
 
   // ===== 玩家操作 =====
-  const timeUp = () => { if (g.t >= g.total && !g.ended && !g.gateClose) { closeOrEnd(false); return true; } return g.ended || !!g.gateClose; };
+  // 玩家操作前檢查：已結束、已關門就不能操作。倒數已歸零時照主迴圈的規則決定（Issue #40：在場有人就延長登機，照常操作）
+  const timeUp = () => {
+    if (g.ended || g.gateClose) return true;
+    if (g.ot) { if (g.t >= g.ot.cap) { endOvertime(true); return true; } return false; }
+    if (g.t >= g.total) { if (needOvertime(g.pax, g.late, g.total)) { beginOvertime(); return false; } closeOrEnd(false); return true; }
+    return false;
+  };
   const doScan = () => {
     if (timeUp()) return;
     const p = counterPax();
@@ -911,6 +959,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const gameSec = Math.min(g.flightSec, Math.ceil(remain / RPG));
   const tColor = gameSec > 120 ? 'blue' : gameSec > 60 ? 'yellow' : 'red';
   const mm = String(Math.floor(gameSec / 60)).padStart(2, '0'); const ss = String(gameSec % 60).padStart(2, '0');
+  // Issue #40：延長登機中改顯示已延誤的實際秒數（+0:12），上限 OVERTIME.MAX_SEC
+  const otNow = g.ot ? Math.floor(overtimeSec(g.t, g.ot)) : 0;
   const cp = counterPax();
   // V6.5 手機橫向（紐約最後登機）：同一時間只留一個要處理的提示。
   // 地勤的一般訊息（廣播、找人結果）收進最後登機狀態列；排隊旅客的對話泡泡先隱藏，只留櫃檯這位
@@ -1048,7 +1098,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <span className="harrow">✈</span>
             <span className="hcity">{dest.city}<small>({dest.code})</small></span>
             <span className="hgate">{g.gate}</span>
-            <span className="hstate">{closing ? '停止登機' : g.gateClose ? '已關門' : '登機中'}</span>
+            <span className="hstate">{closing ? '停止登機' : g.gateClose ? '已關門' : g.ot ? '延長登機' : '登機中'}</span>
           </div>
         </div>
         <div className={`hcard group ${finalCall() ? 'final' : allGroupsOpen() ? 'all' : ''}`}>
@@ -1070,10 +1120,17 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <div className="hval">{Math.min(TUTORIAL_PAX_N, T.idx + (tutFinished || T.done ? 1 : 0))}<small> / {TUTORIAL_PAX_N} 位</small></div>
           </div>
         </>) : (<>
+          {g.ot && !g.gateClose ? (
+            <div className="hcard timer t-red overtime" role="timer" aria-label={`延長登機，已延誤 ${otNow} 秒，最多 ${OVERTIME.MAX_SEC} 秒`}>
+              <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />延長登機・最多 {OVERTIME.MAX_SEC} 秒</div>
+              <div className="htime">+0:{String(otNow).padStart(2, '0')}</div>
+            </div>
+          ) : (
           <div className={`hcard timer t-${tColor} ${g.stroller?.teach || g.wc?.teach ? 'st-paused' : ''}`}>
             <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach || g.wc?.teach ? '教學中・倒數暫停' : '距離停止登機'}</div>
             <div className="htime">{mm}:{ss}</div>
           </div>
+          )}
           <div className="hcard score">
             <div className="htag yellow"><Img k="ic_score" style={{ height: 18 }} />評分</div>
             <div className="hval">{g.score}</div>
@@ -1198,7 +1255,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                 const ds = dispatchState();
                 return <button className="fc-send" disabled={!ds.ok} onClick={dispatch} aria-describedby="fc-send-why">{ds.ok ? '請同事協尋' : '目前無法派遣'}<small id="fc-send-why">{ds.ok ? `約 ${NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒` : ds.reason === 'busy' ? `同事${CREW_STATUS[g.crew.kind]}` : ds.text}</small></button>;
               })()}
-              {!can.ok && <span className="fc-why">{can.text}{can.waitSec ? `（${can.waitSec} 秒）` : ''}</span>}
+              {!can.ok && <span className="fc-why">{g.ot ? '延長登機中，不再廣播' : can.text}{can.waitSec ? `（${can.waitSec} 秒）` : ''}</span>}
             </div>
           </div>
         );
@@ -1207,7 +1264,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {/* ===== V6.5 已關門：未登機名單（紐約） ===== */}
       {g.gateClose && !g.ended && (
         <GateClosePanel close={g.gateClose} crew={g.crew} paused={paused} msg={closeMsg} now={performance.now()}
-          onCheck={closeCheck} onAct={closeAct} />
+          onCheck={closeCheck} onAct={closeAct} overtimeSec={g.otSec ?? 0} />
       )}
 
       {/* ===== V6.4 機邊托運娃娃車 ===== */}

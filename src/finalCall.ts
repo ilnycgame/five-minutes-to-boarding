@@ -94,6 +94,8 @@ export interface CallState {
   manualCalls: number;
   lastManualAt: number | null;
   late: LateLike[];
+  /** Issue #40：倒數歸零後的延長登機上限（真實秒）；已聯繫上的旅客在這段時間內趕到仍可登機 */
+  overtimeSec?: number;
 }
 
 export function canReannounce(s: CallState): { ok: true } | { ok: false; reason: BlockReason; text: string; waitSec?: number } {
@@ -141,8 +143,9 @@ export function applyReannounce<T extends LateLike>(s: CallState & { late: T[] }
  * 依「實際的最終抵達時間」與「當下的停止登機時間」分類已聯繫的旅客。
  * 在廣播的時間推進之後呼叫（期間若發生機長事件提前停止登機，會以新的時間判斷）。
  */
-export function classifyContacted<T extends LateLike>(list: T[], total: number, rpg: number): { onTheWay: T[]; tooLate: T[] } {
-  const cutoff = total - FINAL_CALL.ARRIVE_CUTOFF * rpg;
+export function classifyContacted<T extends LateLike>(list: T[], total: number, rpg: number, overtimeSec = 0): { onTheWay: T[]; tooLate: T[] } {
+  // Issue #40：已聯繫上的旅客在延長登機上限前趕到都還能登機
+  const cutoff = overtimeSec > 0 ? total + overtimeSec : total - FINAL_CALL.ARRIVE_CUTOFF * rpg;
   return { onTheWay: list.filter((p) => p.spawnAt < cutoff), tooLate: list.filter((p) => p.spawnAt >= cutoff) };
 }
 
@@ -167,7 +170,7 @@ export function emptySceneAction(s: CallState): EmptySceneAction {
   const miss = missingPassengers(s.late);
   if (!miss.length) return 'end';
   if (!s.finalCalled) return 'finalCall';
-  if (miss.some((p) => p.spawnAt < cutoff)) return 'wait';
+  if (miss.some((p) => p.spawnAt < cutoff || (p.contacted && p.spawnAt < s.total + (s.overtimeSec ?? 0)))) return 'wait';
   const canCall = canReannounce({ ...s, busy: false });
   if (canCall.ok || canCall.reason === 'cooldown') return 'wait';
   return 'end';
