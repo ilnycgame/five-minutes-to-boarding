@@ -1426,3 +1426,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .st-toast { max-width: 232px; }
 .m960 .st-toast { right: 8px; max-width: 182px; }
 .m960.tiny .st-toast { top: 92px; max-width: 136px; }
+/* #24 × #33：iPhone 橫向畫到瀏海下面（viewport-fit=cover）後，成就提示與地勤對話框都往左讓出右側安全區，
+   兩者的相對位置不變（提示仍只佔對話框右側那一欄），提示也不會壓在瀏海底下 */
+.m960 .st-toast { right: calc(8px + var(--safe-r, 0px)); }
+.m960 .dlg.who-staff { right: calc(196px + var(--safe-r, 0px)); }
+.m960.tiny .dlg.who-staff { right: calc(150px + var(--safe-r, 0px)); }
