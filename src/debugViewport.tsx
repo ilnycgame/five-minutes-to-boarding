@@ -1,7 +1,8 @@
 // Issue #24 除錯用：只在網址帶 ?debug=1 時出現的資訊框（先查原因，不修）。
 // iPhone 從主畫面第一次開啟時版面沒滿版、關掉重開才正常；這個框把每次重算版面時瀏覽器回報的尺寸都記下來，
 // 讓 Iris 在實機截圖或按「複製」貼回 Issue。
-// - ?debug=1 開啟，並記在本機存檔，之後不帶參數開也會顯示；?debug=0 關閉
+// - 只有網址帶 ?debug=1 時才開啟（2026-12-15 開 PR 前改：不再記在本機存檔，一般玩家不會看到 dbg 按鈕）
+//   測試期間記下的舊設定（fmb_debug_viewport）會順手清掉
 // - 一般模式（沒開 debug）：不記錄、不顯示，App 的行為完全不變
 // - 2026-12-15 起為「靜默記錄」：預設只有左下角小按鈕，點開才顯示（見 ViewportDebug）
 import { useEffect, useState } from 'react';
@@ -9,14 +10,8 @@ import { useEffect, useState } from 'react';
 const KEY = 'fmb_debug_viewport';
 
 function readFlag(): boolean {
-  try {
-    const q = new URLSearchParams(window.location.search).get('debug');
-    if (q === '1') { localStorage.setItem(KEY, '1'); return true; }
-    if (q === '0') { localStorage.removeItem(KEY); return false; }
-    return localStorage.getItem(KEY) === '1';
-  } catch {
-    return new URLSearchParams(window.location.search).get('debug') === '1';
-  }
+  try { localStorage.removeItem(KEY); } catch { /* 無痕模式等 */ }
+  try { return new URLSearchParams(window.location.search).get('debug') === '1'; } catch { return false; }
 }
 
 export const DEBUG_VIEWPORT = typeof window !== 'undefined' && readFlag();
