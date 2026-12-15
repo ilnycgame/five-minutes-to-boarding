@@ -104,6 +104,35 @@ async def main():
             check(f'{w}x{h} 轉直向再轉回橫向：仍然滿版', max(g['gaps']) <= 1, g['gaps'])
             check(f'{w}x{h} 冷啟動沒有程式錯誤', not errs, errs)
             await ctx.close()
+        # Issue #24 修正：iPhone 主畫面模式（standalone）冷啟動時 innerWidth／visualViewport 是舊值（實測 750×340，
+        # 約等於扣掉左右瀏海安全區），documentElement.clientWidth/Height 已經正確 → 主畫面模式改用 client 尺寸。
+        STALE_SAFE = """(standalone) => { const bad = () => !window.__fmbViewportOk;
+          if (standalone) { Object.defineProperty(navigator, 'standalone', { configurable: true, get: () => true }); }
+          const iw = Object.getOwnPropertyDescriptor(window, 'innerWidth') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerWidth');
+          const ih = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+          Object.defineProperty(window, 'innerWidth', { configurable: true, get() { const v = iw.get.call(window); return bad() ? v - 124 : v; } });
+          Object.defineProperty(window, 'innerHeight', { configurable: true, get() { const v = ih.get.call(window); return bad() ? v - 62 : v; } });
+          if (window.VisualViewport) { const vw = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'width'); const vh = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height');
+            Object.defineProperty(VisualViewport.prototype, 'width', { configurable: true, get() { const v = vw.get.call(this); return bad() ? v - 124 : v; } });
+            Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get() { const v = vh.get.call(this); return bad() ? v - 62 : v; } }); } }"""
+        for w, h in [(874, 402), (844, 390), (932, 430), (667, 375)]:
+            for standalone in [True, False]:
+                mode = '主畫面模式' if standalone else '一般 Safari'
+                ctx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=True, has_touch=True); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+                await pg.add_init_script('(' + STALE_SAFE + ')(' + ('true' if standalone else 'false') + ')')
+                await pg.goto('file://' + SRC); await pg.wait_for_selector('.frame')
+                g0 = await pg.evaluate(GEOM, None)
+                stale = await pg.evaluate('[innerWidth, innerHeight]')
+                if standalone:
+                    check(f'{w}x{h} {mode}冷啟動：inner 還是舊值 {stale[0]}×{stale[1]} 時，第一個畫面就滿版', max(g0['gaps']) <= 1 and stale[0] < w, {'gaps': g0['gaps'], 'inner': stale})
+                    await pg.screenshot(path=OUT + f'{w}x{h}_standalone_first.png')
+                else:
+                    check(f'{w}x{h} {mode}冷啟動：照舊用 innerWidth（舊值期間會留白，行為沒變）', max(g0['gaps']) > 1, g0['gaps'])
+                await pg.evaluate('window.__fmbViewportOk = true'); await pg.wait_for_timeout(2200)
+                g1 = await pg.evaluate(GEOM, None)
+                check(f'{w}x{h} {mode}：尺寸恢復後維持（或由分次重算回到）滿版', max(g1['gaps']) <= 1, g1['gaps'])
+                check(f'{w}x{h} {mode} 沒有程式錯誤', not errs, errs)
+                await ctx.close()
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')
     if F: sys.exit(1)

@@ -20,7 +20,7 @@ import { saveAfterWheelchair } from './wheelchair';
 type Screen = 'home' | 'select' | 'staff' | 'records' | 'settings' | 'game' | 'result' | 'tutorial';
 
 /** 手機長螢幕（約 19.5:9）最多把畫布加寬到這個寬度；遊戲場景的背景圖兩側延伸到這裡為止（Issue #24） */
-export const MOBILE_MAX_FW = 1170;
+export const MOBILE_MAX_FW = 1180; // 1170 會讓 874×402（較新的 iPhone Pro）左右各留 1.5px（874 ÷ 0.7444 ≈ 1174）
 /** 讀取 iOS 安全區（瀏海、Home 指示條）：env() 只能在 CSS 用，所以量一個探針元素 */
 function safeInsets() {
   const el = document.createElement('div');
@@ -32,6 +32,12 @@ function safeInsets() {
   return v;
 }
 
+/** 是否從主畫面圖示開啟（iOS 的 navigator.standalone，或 PWA 的 display-mode: standalone） */
+function isStandalone(): boolean {
+  if ((navigator as any).standalone === true) return true;
+  try { return window.matchMedia('(display-mode: standalone)').matches; } catch { return false; }
+}
+
 function useScale() {
   // 手機橫向（1280×720 縮放後低於 80%）改用獨立的 960×540 版面，字級與按鈕相對放大約 1.33 倍。
   // Issue #24：比 16:9 長的手機螢幕（iPhone 約 19.5:9）不再鎖在 16:9 框裡左右留白：
@@ -39,7 +45,14 @@ function useScale() {
   // viewport-fit=cover 後畫面會畫到瀏海下面，所以把安全區換算成畫布座標（--safe-*），只讓 UI 避開。
   const calc = (reason = 'calc') => {
     const vv = window.visualViewport;
-    const w = Math.round(vv?.width || window.innerWidth); const h = Math.round(vv?.height || window.innerHeight);
+    // Issue #24：iPhone 從主畫面圖示（standalone）冷啟動的頭幾十毫秒，innerWidth／visualViewport 還是舊值
+    // （實測 750×340，約等於扣掉左右瀏海安全區、viewport-fit=cover 還沒生效的尺寸），
+    // documentElement.clientWidth/Height 則已經是正確的 874×402。所以主畫面模式改用 client 尺寸；
+    // 遊戲禁止縮放，用不到 visualViewport。一般 Safari 與電腦版照舊；分次重算保留當備援。
+    const de = document.documentElement;
+    const useClient = isStandalone() && de.clientWidth > 0 && de.clientHeight > 0;
+    const w = useClient ? de.clientWidth : Math.round(vv?.width || window.innerWidth);
+    const h = useClient ? de.clientHeight : Math.round(vv?.height || window.innerHeight);
     const mobile = Math.min(w / 1280, h / 720) < 0.8;
     const FH = mobile ? 540 : 720;
     let FW = mobile ? 960 : 1280;
@@ -50,7 +63,7 @@ function useScale() {
     const sideGap = Math.max(0, (w - FW * s) / 2);
     const safe = { l: Math.max(0, ins.l - sideGap) / s, r: Math.max(0, ins.r - sideGap) / s, b: Math.max(0, ins.b - Math.max(0, (h - FH * s) / 2)) / s };
     const out = { s, mobile, FW, FH, safe, portrait: h > w * 1.05 && Math.min(w, h) < 900 };
-    if (DEBUG_VIEWPORT) lastCalc = { reason, res: { s, mobile, FW, FH, w, h, ins: mobile ? ins : safeInsets() } };
+    if (DEBUG_VIEWPORT) lastCalc = { reason, res: { s, mobile, FW, FH, w, h, ins: mobile ? ins : safeInsets(), src: useClient ? 'client' : 'inner/vv' } };
     return out;
   };
   let lastCalc: { reason: string; res: CalcResult } | null = null;

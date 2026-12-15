@@ -59,3 +59,15 @@ Iris 在 2026-12-14 用 iPhone 實機測 `17c65da`：從主畫面圖示第一次
 - **複製：** 「複製」按鈕把完整紀錄（JSON，含 userAgent）放進剪貼簿，可以貼回 #24。「收合」縮成小按鈕。
 - **測試站的 `start_url`：** 這個分支的 `public/manifest.webmanifest` 暫時改成 `./?debug=1`，讓主畫面圖示開啟時就帶 debug。**合併前要改回 `./`。**
 - **測試：** `tools/viewport_debug_playwright.py` 16/16。844×390、1280×720 都測了：一般模式沒有框；`?debug=1` 欄位齊全；resize 有記錄；複製、收合正常；不帶參數重開仍顯示；`?debug=0` 關閉。一般模式下滿版 86/86、候機區標籤 36/36、航班選擇 45/45，單元測試 10 組通過。
+
+## #24 修正（2026-12-15，Iris 同意）
+- **實機數據：** Iris 先轉橫向，再從主畫面圖示開啟。init @3008ms 時，`innerWidth`／`visualViewport` 回報 750×340，`documentElement.clientWidth/Height` 已經是 874×402；mount+0 @3083ms 時 inner 才變正確，靠分次重算救回。
+- **修法：**
+  - 只在主畫面模式（`navigator.standalone` 或 `display-mode: standalone`）用 `clientWidth/Height` 算版面。一般 Safari 和電腦版照舊；分次重算保留當備援。
+  - 靜默記錄的 debug 框裡，用 client 尺寸算的那幾筆會標 `C`。
+  - 畫布寬度上限從 1170 調成 1180。874×402（較新的 iPhone Pro）需要 1174，原本左右各留 1.5px，實機截圖也看得到。
+- **測試：** `fullscreen_playwright.py` 110/110，新增模擬「冷啟動時 inner／vv 回報扣掉瀏海的舊值、client 正確」，874×402、844×390、932×430、667×375 都測了：
+  - 主畫面模式第一個畫面就滿版。
+  - 一般 Safari 照舊用 innerWidth，舊值期間會留白，之後由分次重算救回，證明一般模式行為沒變。
+- **回歸：** viewport_debug 22、wait_label 36、flight_select 45、scroll_fade 105、wheelchair 139、stroller 142；單元 10 組。
+- **還沒解開：** 昨天 `17c65da` 為什麼連分次重算都沒救回，目前仍沒有數據；這次改用 client 尺寸後，第一個畫面就不依賴重算了。
