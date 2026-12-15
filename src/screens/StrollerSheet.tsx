@@ -8,7 +8,7 @@ import { strollerSteps, strollerHint, strollerCoach, WRAP_PHASES, type StrollerS
 
 // 素材座標（manifest.json）：車與袋子共用 512×548 畫布、地面基準線 y=530；行李條 224×224，掛點 (36,42)
 const CANVAS_W = 512, CANVAS_H = 548;
-const VIS_TOP = 50, VIS_BOTTOM = 530;               // 車／袋子可見範圍（套袋由上往下揭露）
+const VIS_TOP = 50, VIS_BOTTOM = 530;               // 車／袋子可見範圍（Issue #41：套袋由下往上揭露）
 const TAG = { w: 224, h: 224, ax: 36, ay: 42, scale: 0.6 };
 const TAG_ON_CAR = { x: 122, y: 113 };               // 把手掛點
 const TAG_ON_BAG = { x: 142, y: 112 };               // 袋口掛點
@@ -33,7 +33,7 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
   useFocusTrap(box, 'open', '.st-cart', !paused);
   const steps = strollerSteps(st);
   const bagged = st.stage === 'handover' || st.stage === 'leaving';
-  const cut = ((VIS_TOP + st.wrap * (VIS_BOTTOM - VIS_TOP)) / CANVAS_H) * 100;
+  const cut = ((VIS_BOTTOM - st.wrap * (VIS_BOTTOM - VIS_TOP)) / CANVAS_H) * 100; // 袋子的上緣：從地面往上升
   const pct = Math.round((bagged ? 1 : st.wrap) * 100);
   const senpai: 'f' | 'm' = staff === 'm' ? 'f' : 'm';
   const isKey = (e: React.KeyboardEvent) => e.key === ' ' || e.key === 'Enter';
@@ -87,8 +87,8 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
               onBlur={() => onHoldEnd('any')}
               onContextMenu={(e) => e.preventDefault()}>
               <span key={wobble} className={`st-cartbox ${wobble ? 'st-wobble' : ''} ${st.stage === 'leaving' ? 'st-go' : ''}`}>
-                {!bagged && <Img k="stroller_empty" className="st-car" style={st.wrap > 0 ? maskStyle(`linear-gradient(to bottom, transparent ${cut - SOFT}%, #000 ${cut + SOFT}%)`) : undefined} />}
-                {(bagged || st.wrap > 0) && <Img k="stroller_bagged" className="st-bag" style={bagged ? undefined : maskStyle(`linear-gradient(to bottom, #000 ${cut - SOFT}%, transparent ${cut + SOFT}%)`)} />}
+                {!bagged && <Img k="stroller_empty" className="st-car" style={st.wrap > 0 ? maskStyle(`linear-gradient(to bottom, #000 ${cut - SOFT}%, transparent ${cut + SOFT}%)`) : undefined} />}
+                {(bagged || st.wrap > 0) && <Img k="stroller_bagged" className="st-bag" style={bagged ? undefined : maskStyle(`linear-gradient(to bottom, transparent ${cut - SOFT}%, #000 ${cut + SOFT}%)`)} />}
                 {st.tagged && <Img k="stroller_bag_tag" className="st-tag" style={tagStyle(bagged ? TAG_ON_BAG : TAG_ON_CAR)} />}
               </span>
               {st.stage === 'tag' && <span className="st-tap">點一下</span>}

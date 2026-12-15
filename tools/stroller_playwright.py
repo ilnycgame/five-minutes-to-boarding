@@ -143,14 +143,19 @@ async def main():
         x, y = await cart_center(pg); await pg.mouse.move(x, y); await pg.mouse.down(); await pg.wait_for_timeout(60)
         v0 = int(await pg.get_attribute('.st-prog', 'aria-valuenow'))
         ph0 = await ev(pg, "[...document.querySelectorAll('.st-phases span')].map((e) => e.className)")
-        await pg.wait_for_timeout(HOLD // 2 - 60)
+        await pg.wait_for_timeout(HOLD // 6); m0 = await ev(pg, "(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const m = getComputedStyle(e).webkitMaskImage || getComputedStyle(e).maskImage || ''; const n = [...m.matchAll(/([\\d.]+)%/g)].map((x) => +x[1]); return { m, first: /gradient\\((to bottom, |180deg, )?(transparent|rgba\\(0, 0, 0, 0\\))/.test(m) ? 'transparent' : 'opaque', cut: n.length ? (n[0] + n[n.length - 1]) / 2 : null }; }; return { bag: g('.st-bag'), car: g('.st-car') }; })()")
+        await pg.wait_for_timeout(HOLD // 2 - 60 - HOLD // 6)
         v50 = int(await pg.get_attribute('.st-prog', 'aria-valuenow')); w50 = (await st(pg))['wrap']
         ph50 = await ev(pg, "[...document.querySelectorAll('.st-phases span')].map((e) => e.className)")
         check('按住 0%：剛按下時進度接近 0', v0 <= 15, v0)
         check('按住約 1.5 秒：進度約 50%（袋子套到一半）', 35 <= v50 <= 70 and 0.35 <= w50 <= 0.7, {'aria': v50, 'wrap': w50})
-        check('三階段標示：剛按下是「套上車頂」，一半時「套上車頂」完成、目前「拉到底」', ph0 == ['cur', '', ''] and ph50 == ['done', 'cur', ''], {'0': ph0, '50': ph50})
-        check('套到一半：說明文字顯示目前階段', '拉到底中' in await pg.inner_text('.st-hint'))
-        check('套到一半：袋子與車身同時顯示（由上往下揭露）', await pg.locator('.st-bag').count() == 1 and await pg.locator('.st-car').count() == 1)
+        check('三階段標示：剛按下是「套進車輪」，一半時「套進車輪」完成、目前「往上拉」', ph0 == ['cur', '', ''] and ph50 == ['done', 'cur', ''], {'0': ph0, '50': ph50})
+        check('套到一半：說明文字顯示目前階段', '往上拉中' in await pg.inner_text('.st-hint'))
+        check('套到一半：袋子與車身同時顯示', await pg.locator('.st-bag').count() == 1 and await pg.locator('.st-car').count() == 1)
+        m50 = await ev(pg, "(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const m = getComputedStyle(e).webkitMaskImage || getComputedStyle(e).maskImage || ''; const n = [...m.matchAll(/([\\d.]+)%/g)].map((x) => +x[1]); return { m, first: /gradient\\((to bottom, |180deg, )?(transparent|rgba\\(0, 0, 0, 0\\))/.test(m) ? 'transparent' : 'opaque', cut: n.length ? (n[0] + n[n.length - 1]) / 2 : null }; }; return { bag: g('.st-bag'), car: g('.st-car') }; })()")
+        # Issue #41：由下往上包——袋子只顯示在分界線以下（遮罩上方透明）、車身只顯示在分界線以上，分界線隨進度往上移
+        check('套袋方向由下往上：袋子顯示在下方、車身在上方', m50['bag'] and m50['car'] and m50['bag']['first'] == 'transparent' and m50['car']['first'] == 'opaque', m50)
+        check('套袋方向由下往上：進度越多，分界線越高（百分比越小）', m0['bag'] and m50['bag'] and m0['bag']['cut'] > m50['bag']['cut'] + 10, {'early': m0, 'half': m50})
         await pg.screenshot(path=OUT + 'desktop_teach_3_wrap50.png')
         # 手滑：移出按鈕範圍
         await pg.mouse.move(5, 5); await pg.wait_for_timeout(150)

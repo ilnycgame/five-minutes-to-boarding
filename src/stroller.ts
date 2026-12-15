@@ -26,8 +26,8 @@ export const STROLLER_ACH = { id: 'stroller', title: '小車也登機', desc: '�
 export const WRAP_HOLD_MS = 3000;
 /** 套袋三個階段（依進度顯示，讓玩家看得到袋子一步步套上去） */
 export const WRAP_PHASES = [
-  { until: 1 / 3, label: '套上車頂' },
-  { until: 2 / 3, label: '拉到底' },
+  { until: 1 / 3, label: '套進車輪' },
+  { until: 2 / 3, label: '往上拉' },
   { until: 1, label: '束緊袋口' },
 ] as const;
 export const wrapPhase = (wrap: number) => WRAP_PHASES.find((p) => wrap < p.until)?.label ?? WRAP_PHASES[WRAP_PHASES.length - 1].label;
@@ -122,7 +122,7 @@ export function strollerCoach(st: StrollerState, slipped = false): string {
   if (slipped) return '手放開了，袋子掉下來，沒關係！行李條還在，再按住娃娃車一次就好。';
   switch (st.stage) {
     case 'tag': return '帶娃娃車的旅客要在登機門把車收下來托運。先點一下娃娃車，掛上行李條。倒數先幫你暫停。';
-    case 'wrap': return '接著套大袋：按住娃娃車不要放，大約 3 秒，袋子會套上車頂、拉到底、束緊袋口，進度條跑滿就套好了。';
+    case 'wrap': return '接著套大袋：按住娃娃車不要放，大約 3 秒，袋子會從車輪套進去、往上拉、束緊袋口，進度條跑滿就套好了。';
     case 'handover': return '套好了！點右邊的機邊同事，請他把車送到機邊。交接完旅客就算登機，不用再按確認登機。';
     case 'leaving': return '完成！之後再遇到娃娃車就要自己來，倒數會照常進行喔。';
   }
