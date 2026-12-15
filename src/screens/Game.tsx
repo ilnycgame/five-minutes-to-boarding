@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { uiId } from '../uiId';
 import type { Destination, Pax, Save, FlightResult, EventOption, EventId, GlobalEventId } from '../types';
 import { EVENTS, ISSUE_LINE, hasNeedText, paxSay, rankOf } from '../data';
 import { getDialog, type TalkOption } from '../dialogs';
@@ -30,7 +31,7 @@ type Modal =
   | null;
 
 interface Popup { id: number; text: string; good: boolean; }
-interface Feedback { id: number; text: string; tone: 'good' | 'bad' | 'info'; who: 'staff' | 'pax'; }
+interface Feedback { id: string; text: string; tone: 'good' | 'bad' | 'info'; who: 'staff' | 'pax'; }
 
 interface G {
   t: number; total: number; baseTotal: number; rpg: number; flightSec: number;
@@ -162,7 +163,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const redraw = useCallback(() => setFrame((f) => (f + 1) % 1e9), []);
   const showFb = (text: string, tone: Feedback['tone'], who: Feedback['who'] = 'staff', ms = 2400) => {
     window.clearTimeout(fbTimer.current);
-    setFeedback({ id: Date.now(), text, tone, who });
+    setFeedback({ id: uiId('fb'), text, tone, who });
     fbTimer.current = window.setTimeout(() => setFeedback(null), ms);
   };
   const greetFor = useRef<number>(0);
@@ -277,7 +278,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const holdRef = useRef<{ start: number; raf: number; src: 'pointer' | 'key' } | null>(null);
   const [slipped, setSlipped] = useState(false);   // 手滑放開（顯示「行李條還在，再按住一次」）
   const [wobble, setWobble] = useState(0);         // 套到一半微微晃一下
-  const [toast, setToast] = useState<{ id: number; title: string; sub: string } | null>(null);
+  const [toast, setToast] = useState<{ id: string; title: string; sub: string } | null>(null);
   // Issue #23：計時版輪椅交接完成時，「同事推走輪椅」在場景左下角短暫滑過（教學版在交接畫面裡已經看得到）
   const [wcExit, setWcExit] = useState<number | null>(null);
   const wcExitTimer = useRef(0);
@@ -339,7 +340,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.strollerTeach = false;
     onStrollerRef.current?.();
     window.clearTimeout(toastTimer.current);
-    setToast({ id: Date.now(), ...handoverToast(g.strollerDone, first) });
+    setToast({ id: uiId('toast'), ...handoverToast(g.strollerDone, first) });
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
     // 推走動畫結束才關掉托運畫面、叫下一位（狀態在點下的當下就已完成）
     window.setTimeout(() => { if (g.stroller && g.stroller.paxId === p.id) { g.stroller = null; if (!g.ended) promote(); redraw(); } }, HANDOVER_ANIM_MS);
@@ -398,7 +399,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (!teach) { window.clearTimeout(wcExitTimer.current); setWcExit(Date.now()); wcExitTimer.current = window.setTimeout(() => setWcExit(null), WC_EXIT_MS); }
     onWheelchairRef.current?.();
     window.clearTimeout(toastTimer.current);
-    setToast({ id: Date.now(), ...wheelchairToast(g.wcDone + g.strollerDone, first) });
+    setToast({ id: uiId('toast'), ...wheelchairToast(g.wcDone + g.strollerDone, first) });
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
     if (g.wc && g.wc.paxId === paxId) window.setTimeout(() => { if (g.wc && g.wc.paxId === paxId) { g.wc = null; if (!g.ended && !g.gateClose) promote(); redraw(); } }, RECEIVE_ANIM_MS);
     redraw();
@@ -1027,7 +1028,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         {closing && <div className="closing"><div><Img k="p_plane" style={{ height: 40 }} /> 停止登機 · Boarding Closed</div></div>}
       </div>
 
-      {/* key 加前綴：成就提示也用 Date.now() 當 key，同一毫秒會撞 key，導致圖淡出後沒被移除 */}
+      {/* key 加前綴，和成就提示、對話框的 key（Issue #32 起用 uiId）分開 */}
       {wcExit && <Img key={`wc-exit-${wcExit}`} k="wc_ramp_handoff" className="wc-exit" alt="" />}
 
       {/* ===== HUD ===== */}
