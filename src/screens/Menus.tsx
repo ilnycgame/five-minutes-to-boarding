@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
 import type { Save, FlightResult, Destination } from '../types';
@@ -115,6 +115,22 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
   // 第一次正式值勤預選東京（Issue #11）；之後預設最新解鎖的航線，玩家都可以自由選擇
   const [sel, setSel] = useState(save.flights === 0 ? 'tyo' : DESTS.filter((d) => d.minRank <= r).slice(-1)[0].id);
   const d = DESTS.find((x) => x.id === sel)!;
+  // Issue #30：詳情區下面還有沒捲到的內容時，底部顯示漸層提示
+  const sdRef = useRef<HTMLDivElement>(null);
+  const [sdMore, setSdMore] = useState(false);
+  const sdCheck = () => {
+    const el = sdRef.current; if (!el) return;
+    setSdMore(el.scrollHeight - el.clientHeight > 2 && el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+  };
+  useLayoutEffect(() => {
+    const el = sdRef.current; if (!el) return;
+    el.scrollTop = 0; sdCheck();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sdCheck) : null;
+    ro?.observe(el); Array.from(el.children).forEach((c) => ro?.observe(c));
+    window.addEventListener('resize', sdCheck);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', sdCheck); };
+  }, [d.id, r]);
+  useLayoutEffect(sdCheck, [save.challenge]);
   return (
     <div className="screen paper">
       <TopBar save={save} onBack={onBack} title="選擇今日航班" />
@@ -134,7 +150,9 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
           })}
         </div>
         <div className="card sd">
-          <div className="sd-scroll">
+          {/* Issue #30：詳情區底部的捲動漸層提示（下面還有內容時才顯示，捲到底淡出；不接收點擊） */}
+          <div className="sd-scroll-wrap">
+          <div className="sd-scroll" ref={sdRef} onScroll={sdCheck}>
           <div className="sd-top" style={{ background: `linear-gradient(135deg, ${d.color}, #FFF9F0)` }}>
             <Img k="p_plane" className="sd-plane2" />
             <Img k={DEST_SPRITE[d.id]} className="sd-pax" />
@@ -152,6 +170,8 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
           {d.challenge && r >= 3 && <div className="sd-challenge">{d.challenge}</div>}
           <div className="sd-events">目前職級會遇到的事件：{RANK_REWARDS.slice(0, r + 1).flatMap((x) => x.events).join('、')}</div>
           {r >= 4 && <label className="sd-toggle" onClick={() => { audio.play('click'); setSave({ ...save, challenge: !save.challenge }); }}><span className={`switch ${save.challenge ? 'on' : ''}`}><i /></span>主管挑戰模式（旅客 +3、異常增加、報酬 ×1.5）</label>}
+          </div>
+          <div className={`sd-fade ${sdMore ? 'on' : ''}`} aria-hidden="true" />
           </div>
           <button className="ubtn u-start wide big" onClick={() => { audio.play('ok'); onStart(d); }}><Glyph name="plane" size={34} />開始登機作業</button>
         </div>
