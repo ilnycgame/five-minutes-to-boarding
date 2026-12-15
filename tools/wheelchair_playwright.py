@@ -53,12 +53,13 @@ async def to_wc_counter(pg):
 
 async def talk_and_scan(pg):
     """實際對話（選合適回應）→ 掃描，等交接畫面開啟"""
-    for _ in range(6):
+    # 等掃描鈕可以按再按：對話選項、旅客走到櫃檯都可能慢一點（原本只等 6 輪，負載高時偶發逾時）
+    for _ in range(80):
         if await handle_modal(pg): continue
         if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
-        break
-    await wait(pg, "() => !__fmb.modal && !__fmb.scanning")
-    await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.wc", 6000); await pg.wait_for_timeout(250)
+        if await pg.locator('.act2 .u-scan:not([disabled])').count() and await ev(pg, "!__fmb.modal && !__fmb.scanning"): break
+        await pg.wait_for_timeout(150)
+    await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.wc", 10000); await pg.wait_for_timeout(250)
 
 async def board_counter(pg):
     """照一般流程處理櫃檯上的一般旅客：對話（若需要）→ 掃描 → 確認登機"""
@@ -118,6 +119,7 @@ async def main():
         check('交接提示：解鎖成就「輪椅也登機」', '輪椅也登機' in await pg.inner_text('.st-toast'))
         tr = await ev(pg, "__fmb.t")
         check('交接後同事推輪椅離開（共用人力）', await ev(pg, "__fmb.crew.kind") == 'wheelchair')
+        check('教學版：交接畫面裡已播同事推走輪椅，不再另外從角落滑出（Issue #23）', await pg.locator('.wc-exit').count() == 0)
         await pg.wait_for_timeout(1200)
         check('兩件都完成：畫面關閉、叫下一位', await ev(pg, "__fmb.wc") is None and await ev(pg, "!!__fmb.pax.find((p) => p.state === 'counter')"))
         t1 = await ev(pg, "__fmb.t"); await pg.wait_for_timeout(700)
@@ -163,6 +165,21 @@ async def main():
             await pg.screenshot(path=OUT + f'{pre}_pending.png')
             await pg.click('.wc-row-btn'); await pg.wait_for_timeout(300)
             check(f'{tag}：狀態列交接輪椅：完成、狀態列消失', await ev(pg, "__fmb.wcDone") == 1 and await pg.locator('.wc-row').count() == 0)
+            # Issue #23：計時版交接完成後，「同事推走輪椅」從場景左下角滑過，不擋旅客卡、主按鈕、資訊列
+            check(f'{tag}：同事推走輪椅從角落滑出（計時版）', await pg.locator('.wc-exit').count() == 1)
+            await pg.wait_for_timeout(500)
+            ex = await ev(pg, """() => { const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+              const ov = (a, b) => !(a[2] <= b[0] + 1 || b[2] <= a[0] + 1 || a[3] <= b[1] + 1 || b[3] <= a[1] + 1);
+              const x = R(document.querySelector('.wc-exit')); const hit = [];
+              document.querySelectorAll('.hud2, .panel2, .pcard2, .act2, .stepper, .wc-row-wrap, .fc-card').forEach((e) => { if (e.offsetParent && ov(x, R(e))) hit.push(e.className.split(' ')[0]); });
+              const inView = x[0] >= -1 && x[2] <= innerWidth + 1 && x[1] >= -1 && x[3] <= innerHeight + 1;
+              const b = document.querySelector('.act2 .u-scan, .act2 .talk-first, .act-grid .ubtn'); let click = 'none';
+              if (b) { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); click = b.contains(e); }
+              return { hit, inView, click, pe: getComputedStyle(document.querySelector('.wc-exit')).pointerEvents, h: Math.round(x[3] - x[1]) }; }""")
+            check(f'{tag}：滑出的圖在畫面內、不擋資訊列／旅客卡／主按鈕、不接收點擊', not ex['hit'] and ex['inView'] and ex['pe'] == 'none' and ex['click'] is not False, ex)
+            await pg.screenshot(path=OUT + f'{pre}_exit_slide.png')
+            await pg.wait_for_timeout(2100)
+            check(f'{tag}：約 2.4 秒後滑出的圖自動消失', await pg.locator('.wc-exit').count() == 0)
             check(f'沒有程式錯誤（{tag}）', not errs, errs)
             await ctx.close()
 
@@ -262,10 +279,21 @@ async def main():
                     old_done = True
                     await ev(pg, "(() => { const w = __fmb.pax.find((p) => p.issue === 'wheelchair'); for (const p of __fmb.pax) { if (p === w) break; if (p.state !== 'counter' && p.state !== 'queue') continue; p.state = 'done'; p.boarded = true; p.status = 'boarded'; __fmb.served.add(p.id); } })()")
                     await wait(pg, "() => __fmb.pax.find((p) => p.issue === 'wheelchair').state === 'counter'", 8000)
-                    for _ in range(6):
+                    # 等旅客走到櫃檯、按鈕出現：先對話（可能跳選項），掃描鈕可按才按（原本只等 6 次，旅客還在走時會漏掉，造成偶發逾時）
+                    for _ in range(60):
                         if await handle_modal(pg): continue
                         if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
-                        break
+                        if await pg.locator('.act2 .u-scan:not([disabled])').count(): break
+                        await pg.wait_for_timeout(150)
+                    if not await pg.locator('.act2 .u-scan:not([disabled])').count():
+                        # 偶發：掃描鈕一直沒出現。留下現場（截圖＋狀態）再記失敗，不讓整支測試中斷
+                        diag = await ev(pg, """() => { const c = __fmb.pax.find((p) => p.state === 'counter'); const w = __fmb.pax.find((p) => p.issue === 'wheelchair');
+                          return { t: __fmb.t, counter: c && { name: c.name, issue: c.issue, scanned: c.scanned, talked: c.talked, need: c.need, stroller: !!c.stroller },
+                            w: w && { state: w.state, scanned: w.scanned }, modal: __fmb.modal && { kind: __fmb.modal.kind, phase: __fmb.modal.phase },
+                            stroller: !!__fmb.stroller, wc: !!__fmb.wc, scanning: !!__fmb.scanning, act2: (document.querySelector('.act2') || {}).innerText }; }""")
+                        await pg.screenshot(path=OUT + 'old_event_no_scan.png')
+                        check('舊輪椅事件（巴黎）：輪椅旅客到櫃檯後出現掃描鈕', False, diag)
+                        continue
                     await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.modal || !!__fmb.wc", 5000)
                     check('舊輪椅事件（巴黎、沒抽中交接的班次）：掃描後仍跳「需要特殊登機協助」選項', await ev(pg, "!!__fmb.modal && __fmb.modal.ev === 'wheelchair'") and await ev(pg, "__fmb.wc") is None)
                 if seen[cid] >= 3 and (cid != 'par' or old_done): break

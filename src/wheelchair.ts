@@ -39,6 +39,8 @@ export const WHEELCHAIR_ACH = { id: 'wheelchair_handover', title: '輪椅也登�
 export const WHEELCHAIR_CARRY_SEC = 20;
 /** 協助人員把旅客推往空橋的動畫；旅客在點下換乘的當下就算登機 */
 export const PUSH_ANIM_MS = 1100;
+/** Issue #23：計時版從狀態列交接後，「同事推走輪椅」從場景左下角滑進來、停一下再往右淡出的總時間（純畫面，不影響規則） */
+export const WC_EXIT_MS = 2400;
 /** 機邊同事把輪椅推走的動畫；交接狀態在點下的當下就完成 */
 export const RECEIVE_ANIM_MS = 950;
 /** ?wc=1 時輪椅旅客排在隊伍的後段（晚段排程，Issue #16：讓交接有機會和最後廣播後的協尋重疊）。確切位置是試玩值 */
