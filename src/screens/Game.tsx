@@ -87,7 +87,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const [, setFrame] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tutDone, setTutDone] = useState(false); // 教學：5 位旅客都完成
-  const [nudge, setNudge] = useState<{ text: string; id: number } | null>(null); // 教學：前輩對錯誤操作的說明
+  const [nudge, setNudge] = useState<{ text: string; id: string } | null>(null); // 教學：前輩對錯誤操作的說明
   const nudgeTimer = useRef<number>();
   const [popups, setPopups] = useState<Popup[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -167,11 +167,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     fbTimer.current = window.setTimeout(() => setFeedback(null), ms);
   };
   const greetFor = useRef<number>(0);
-  const [act, setAct] = useState<{ mood: StaffMood; id: number } | null>(null);
+  const [act, setAct] = useState<{ mood: StaffMood; id: string } | null>(null);
   const actTimer = useRef<number>();
-  const staffAct = (mood: StaffMood, ms = 1400) => { window.clearTimeout(actTimer.current); setAct({ mood, id: Date.now() }); actTimer.current = window.setTimeout(() => setAct(null), ms); };
-  const [scanTip, setScanTip] = useState<{ id: number; ok: boolean } | null>(null);
-  const flashScan = (ok: boolean) => { const id = Date.now(); setScanTip({ id, ok }); window.setTimeout(() => setScanTip((t) => (t && t.id === id ? null : t)), 1300); };
+  const staffAct = (mood: StaffMood, ms = 1400) => { window.clearTimeout(actTimer.current); setAct({ mood, id: uiId('act') }); actTimer.current = window.setTimeout(() => setAct(null), ms); };
+  const [scanTip, setScanTip] = useState<{ id: string; ok: boolean } | null>(null);
+  const flashScan = (ok: boolean) => { const id = uiId('scan'); setScanTip({ id, ok }); window.setTimeout(() => setScanTip((t) => (t && t.id === id ? null : t)), 1300); };
   const [inspectId, setInspectId] = useState<number | null>(null);
   const popup = (text: string, good: boolean) => {
     const id = pid.current++;
@@ -179,7 +179,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     window.setTimeout(() => setPopups((p) => p.filter((x) => x.id !== id)), 1300);
   };
   const addScore = (n: number) => { g.score += n; popup((n >= 0 ? '+' : '') + n, n >= 0); }; // 分數可為負，確保錯誤操作確實扣分
-  const showNudge = (text: string) => { window.clearTimeout(nudgeTimer.current); setNudge({ text, id: Date.now() }); nudgeTimer.current = window.setTimeout(() => setNudge(null), 4200); };
+  const showNudge = (text: string) => { window.clearTimeout(nudgeTimer.current); setNudge({ text, id: uiId('nudge') }); nudgeTimer.current = window.setTimeout(() => setNudge(null), 4200); };
   useEffect(() => () => window.clearTimeout(nudgeTimer.current), []);
 
   // ===== 規則 =====
@@ -277,11 +277,15 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 規則在 stroller.ts：貼行李條 → 長按約 3 秒套大袋（放開歸零、行李條保留）→ 點機邊同事交接＝完成登機。
   const holdRef = useRef<{ start: number; raf: number; src: 'pointer' | 'key' } | null>(null);
   const [slipped, setSlipped] = useState(false);   // 手滑放開（顯示「行李條還在，再按住一次」）
-  const [wobble, setWobble] = useState(0);         // 套到一半微微晃一下
+  const [wobble, setWobble] = useState('');         // 套到一半微微晃一下
   const [toast, setToast] = useState<{ id: string; title: string; sub: string } | null>(null);
   // Issue #23：計時版輪椅交接完成時，「同事推走輪椅」在場景左下角短暫滑過（教學版在交接畫面裡已經看得到）
-  const [wcExit, setWcExit] = useState<number | null>(null);
+  const [wcExit, setWcExit] = useState<string | null>(null);
   const wcExitTimer = useRef(0);
+  /** 機邊同事推著輪椅從左下角離開（Issue #23）；每次都是新的 key（Issue #38），連續觸發也會重播並準時移除 */
+  const playWcExit = () => { window.clearTimeout(wcExitTimer.current); setWcExit(uiId('wc-exit')); wcExitTimer.current = window.setTimeout(() => setWcExit(null), WC_EXIT_MS); };
+  // Issue #38 測試用：只在加速測試模式（?speed=）開放，讓 Playwright 在同一毫秒連續觸發短暫出現的元素
+  if (SPEED !== 1) (window as any).__fmbUi = { flashScan, staffAct, showNudge, playWcExit };
   const toastTimer = useRef<number>();
   useEffect(() => () => { window.clearTimeout(toastTimer.current); if (holdRef.current) cancelAnimationFrame(holdRef.current.raf); }, []);
   const startStroller = (p: Pax) => {
@@ -304,7 +308,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       if (!h || !s2 || s2.stage !== 'wrap' || g.ended) { holdRef.current = null; return; }
       const before = s2.wrap;
       g.stroller = holdWrap(s2, performance.now() - h.start);
-      if (before < 0.5 && g.stroller.wrap >= 0.5) setWobble(Date.now());
+      if (before < 0.5 && g.stroller.wrap >= 0.5) setWobble(uiId('wobble'));
       if (g.stroller.stage === 'handover') { holdRef.current = null; audio.play('ok'); redraw(); return; }
       redraw(); h.raf = requestAnimationFrame(tick);
     };
@@ -396,7 +400,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const first = !g.wcAch && !(save.achievements || []).includes(WHEELCHAIR_ACH.id);
     if (first) g.wcAch = true;
     g.wcTeach = false;
-    if (!teach) { window.clearTimeout(wcExitTimer.current); setWcExit(Date.now()); wcExitTimer.current = window.setTimeout(() => setWcExit(null), WC_EXIT_MS); }
+    if (!teach) playWcExit();
     onWheelchairRef.current?.();
     window.clearTimeout(toastTimer.current);
     setToast({ id: uiId('toast'), ...wheelchairToast(g.wcDone + g.strollerDone, first) });
@@ -1015,7 +1019,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         <div className="scene-grade" />
         <div className="top-veil" />
         {/* 地勤（玩家角色，依狀態切換表情） */}
-        <StaffImg key={act?.id || 0} g={save.staff} mood={mood} className="staff3" style={{ left: 1016, top: 150 }} />
+        <StaffImg key={act?.id || 'act-0'} g={save.staff} mood={mood} className="staff3" style={{ left: 1016, top: 150 }} />
         <Img k="fg_counter" className="counter2" style={{ left: 514 * S - OX, top: 124 * S - OY, width: 182 * S }} />
         <Img k="p_scanner" className={`scanner3 ${g.scanning ? 'on' : ''} ${g.scanOk === true ? 'ok' : g.scanOk === false ? 'bad' : ''}`} style={{ left: 870, top: 262 }} />
         {scanTip && <div key={scanTip.id} className={`scan-tip ${scanTip.ok ? '' : 'fail'}`}>{scanTip.ok ? '✓ 登機證確認' : '✕ 無法讀取，請改用其他方式核對'}</div>}
@@ -1032,7 +1036,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       </div>
 
       {/* key 加前綴，和成就提示、對話框的 key（Issue #32 起用 uiId）分開 */}
-      {wcExit && <Img key={`wc-exit-${wcExit}`} k="wc_ramp_handoff" className="wc-exit" alt="" />}
+      {wcExit && <Img key={wcExit} k="wc_ramp_handoff" className="wc-exit" alt="" />}
 
       {/* ===== HUD ===== */}
       <div className="hud2">
@@ -1226,7 +1230,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
 
       {/* ===== 對話框（設定稿對話框樣式） ===== */}
       {T && !modal && coachMsg && !tutDone && (
-        <div key={(nudge?.id || 0) + '-' + T.idx + '-' + (tx || 'x')} className={`dlg ${nudge ? 'dlg-bad' : 'dlg-info'} who-staff coach`} role="status">
+        <div key={(nudge?.id || 'nudge-0') + '-' + T.idx + '-' + (tx || 'x')} className={`dlg ${nudge ? 'dlg-bad' : 'dlg-info'} who-staff coach`} role="status">
           <div className="dlg-ava"><Img k={staffKey(senpai)} className="ava-staff" /></div>
           <div className="dlg-body">
             <div className="dlg-tag">地勤前輩・第 {Math.min(TUTORIAL_PAX_N, T.idx + 1)}/{TUTORIAL_PAX_N} 位</div>

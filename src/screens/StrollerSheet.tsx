@@ -21,7 +21,7 @@ const SOFT = 0.7; // 揭露邊緣柔化（% 畫布高，約 2–4px）
 const maskStyle = (g: string): React.CSSProperties => ({ maskImage: g, WebkitMaskImage: g });
 
 export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, onHoldStart, onHoldEnd, onHandover, crewAwaySec = null, crewAwayLabel = '找人中' }: {
-  st: StrollerState; pax: Pax; staff: 'f' | 'm'; paused: boolean; slipped: boolean; wobble: number;
+  st: StrollerState; pax: Pax; staff: 'f' | 'm'; paused: boolean; slipped: boolean; /** 套到一半晃一下：每次都是新的 uiId（Issue #38），空字串＝不晃 */ wobble: string;
   onTap: () => void; onHoldStart: (src: 'pointer' | 'key') => void; onHoldEnd: (by?: 'pointer' | 'any') => void; onHandover: () => void;
   /** V6.5：機邊同事去找人了（共用人力），還要幾秒回來；null＝在場 */
   crewAwaySec?: number | null;
@@ -86,7 +86,7 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
               onKeyUp={(e) => { if (isKey(e) && st.stage === 'wrap') { e.preventDefault(); onHoldEnd('any'); } }}
               onBlur={() => onHoldEnd('any')}
               onContextMenu={(e) => e.preventDefault()}>
-              <span key={wobble} className={`st-cartbox ${wobble ? 'st-wobble' : ''} ${st.stage === 'leaving' ? 'st-go' : ''}`}>
+              <span key={wobble || 'wobble-0'} className={`st-cartbox ${wobble ? 'st-wobble' : ''} ${st.stage === 'leaving' ? 'st-go' : ''}`}>
                 {!bagged && <Img k="stroller_empty" className="st-car" style={st.wrap > 0 ? maskStyle(`linear-gradient(to bottom, #000 ${cut - SOFT}%, transparent ${cut + SOFT}%)`) : undefined} />}
                 {(bagged || st.wrap > 0) && <Img k="stroller_bagged" className="st-bag" style={bagged ? undefined : maskStyle(`linear-gradient(to bottom, transparent ${cut - SOFT}%, #000 ${cut + SOFT}%)`)} />}
                 {st.tagged && <Img k="stroller_bag_tag" className="st-tag" style={tagStyle(bagged ? TAG_ON_BAG : TAG_ON_CAR)} />}
