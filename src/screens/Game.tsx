@@ -21,7 +21,7 @@ import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
 import { readWheelchairFlag, rollWheelchairFlow, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, WC_EXIT_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
-import { isNoShowRoute, isGateCheckRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
+import { isNoShowRoute, isGateCheckRoute, NEVER, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
@@ -149,7 +149,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       if (Math.random() < chance) globals.push({ id: gid, at: gid === 'gateChange' ? rnd(0.18, 0.32) * total : rnd(0.42, 0.58) * total, fired: false });
     });
     gRef.current = {
-      t: 0, total, baseTotal: total, rpg: REAL_PER_GAME_SEC, flightSec, pax, late: late.map((p) => ({ ...p, ...planLateArrival(total, Math.random) })), order, nextOrder: pax.length + 1,
+      t: 0, total, baseTotal: total, rpg: REAL_PER_GAME_SEC, flightSec, pax, late: late.map((p) => ({ ...p, ...planLateArrival(total, Math.random), ...(p.unreachable ? { spawnAt: NEVER, respondOnCall: 0 as const } : {}) })), order, nextOrder: pax.length + 1,
       scanning: null, scanOk: null, modal: null, score: 0, violations: 0, correct: 0, decisions: 0,
       eventsGood: 0, eventsTotal: 0, globalSat: 0, globals, gate: 'B16', log: [], ended: false, warned: false,
       served: new Set(), manualCalls: 0, lastManualAt: null,
@@ -538,7 +538,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const appeared = g.pax;
     // Final Call Phase 1：停止登機時仍未抵達登機門的本班旅客（只在 g.late，不會與 g.pax 重複）
     // 列入本班應登機人數與「未完成登機」，避免不處理 Final Call 反而得分較高；另外單列人數
-    const noShows = missingPassengers(g.late);
+    // Issue #45 方案 B：叫不來的未到旅客玩家無法改變（不會到、廣播不回應），只在關艙面板核對托運、計入延誤；
+    // 不列入本班登機表現（應登機人數、未完成登機、提前完成），單獨記在 unreachable。待 Iris 確認（PR #46）。
+    const missingAll = missingPassengers(g.late);
+    const ghosts = missingAll.filter((p) => p.unreachable);
+    const noShows = missingAll.filter((p) => !p.unreachable);
     const early = earlyReq && noShows.length === 0; // 還有旅客沒抵達時，不算「提前完成」、沒有提前完成獎勵
     // 統一的旅客分類（engine.ts classifyPax），結算、任務、成就都使用同一份結果
     const sum = summarizePax([...appeared, ...noShows]);
@@ -570,7 +574,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred');
       return { title: st.title, text: good ? st.goodEnd : st.badEnd, good };
     });
-    const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
+    const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, unreachable: ghosts.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
       validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge,
       strollers: g.strollerDone, strollerCoins: strollerCoins(g.strollerDone), midAch: [...(g.strollerAch ? [STROLLER_ACH.id] : []), ...(g.wcAch ? [WHEELCHAIR_ACH.id] : [])],
       wheelchairs: g.wcDone, wheelchairCoins: wheelchairCoins(g.wcDone), wheelchairPending: g.pax.filter(chairPending).length,

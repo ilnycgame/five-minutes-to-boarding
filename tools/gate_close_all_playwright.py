@@ -50,7 +50,8 @@ async def main():
                   const keep = __fmb.pax.find((p) => p.state === 'queue' && !p.issue && !p.stroller && !p.wcFlow) || __fmb.pax.find((p) => p.state === 'queue');
                   __fmb.pax.forEach((p) => { if (p !== keep && !p.boarded && p.origIssue !== 'wrongGate' && !p.validDenial && p.status !== 'denied') { p.boarded = true; p.state = 'boarding'; p.returnAt = undefined; p.denyAt = undefined; } });
                   keep.checkedBags = ['FM 450001', 'FM 450002'];
-                  let miss = __fmb.late[0];
+                  __fmb.late.forEach((l) => { if (l.unreachable) l.state = 'gone'; });  // 叫不來的旅客另外在情境 C 測
+                  let miss = __fmb.late.find((l) => !l.unreachable);
                   if (miss) { miss.state = 'waiting'; miss.spawnAt = 1e9; miss.contacted = false; miss.checkedBags = []; }
                   __fmb.finalCalled = true; __fmb.manualCalls = 9;
                   return { keep: keep.id, miss: miss ? miss.id : null };
@@ -72,7 +73,7 @@ async def main():
                 await pg.wait_for_timeout(400)
                 r = await ev(pg, RES)
                 check(f'{tag} {city}：名單全部處理完才結算（卸下 2 件、拉掉 {n_expect} 位）', done and r and r['offloadedBags'] == 2 and r['pulledPax'] == n_expect, r)
-                check(f'{tag} {city}：延誤＝延長登機 30 秒＋關門後，合併扣分', r and (r['overtimeSec'] or 0) >= 29.5 and r['closeDelay'] > r['overtimeSec'] and r['delayPenalty'] == min(250, round((r['closeDelay'] - 5) * 4)), r)
+                check(f'{tag} {city}：延誤＝延長登機 30 秒＋關門後，合併扣分', r and (r['overtimeSec'] or 0) >= 29.5 and r['closeDelay'] > r['overtimeSec'] and abs(r['delayPenalty'] - min(250, round((r['closeDelay'] - 5) * 4))) <= 1, r)  # closeDelay 只留一位小數
                 check(f'{tag} {city}：人數恆等式成立、未完成登機含這 {n_expect} 位', identity(r) and r['waitingLeft'] >= n_expect, r)
                 check(f'{tag} {city}：結算只出現一次', await ev(pg, "document.querySelectorAll('.result, .rs-wrap, [data-screen=result]').length") <= 1)
                 check(f'{tag} {city} A 沒有程式錯誤', not errs, errs)
@@ -89,6 +90,48 @@ async def main():
                 check(f'{tag} {city} B：人數恆等式成立', identity(r), r)
                 check(f'{tag} {city} B 沒有程式錯誤', not errs, errs)
                 await ctx.close()
+        # ===== C. Issue #45 方案 B：叫不來的未到旅客（紐約以外，每班 30%）=====
+        for rid, city in CITIES[:4]:
+            pg = ctx = None
+            for attempt in range(25):  # 30% 機率，開到有為止
+                ctx, pg, errs = await ctx_with(b, REL)
+                await start(pg, city); await pg.wait_for_timeout(200)
+                if await ev(pg, "__fmb.late.some((p) => p.unreachable)"): break
+                await ctx.close(); ctx = None
+            check(f'{city} C：開班時抽到叫不來的未到旅客（{attempt + 1} 次內）', ctx is not None)
+            if ctx is None: continue
+            gh = await ev(pg, "(() => { const p = __fmb.late.find((x) => x.unreachable); return { id: p.id, name: p.name, spawnAt: p.spawnAt, respond: p.respondOnCall, bags: p.checkedBags.length, state: p.state }; })()")
+            check(f'{city} C：不會自己出現、廣播不回應、有托運資料、狀態是未抵達', gh['spawnAt'] >= 1e8 and gh['respond'] == 0 and gh['state'] == 'waiting', gh)
+            check(f'{city} C：協尋只在紐約（沒有線索）', not await ev(pg, "__fmb.noShow"))
+            # 跳到最後登機後連續再次廣播：旅客都不會回應、不會出現
+            await ev(pg, "__fmb.t = Math.max(__fmb.t, 0.6 * __fmb.baseTotal + 0.05)")
+            await wait(pg, "() => __fmb.finalCalled || !!__fmb.modal", 6000)
+            while await handle_modal(pg): pass
+            for _ in range(2):
+                await wait(pg, "() => { const b = document.querySelector('.fc-call'); return !b || !b.disabled; }", 20000)
+                if await pg.locator('.fc-call:not([disabled])').count():
+                    if await pg.locator('.fc-head, .fc-toggle').count() and not await pg.locator('.fc-call').is_visible(): await pg.locator('.fc-head, .fc-toggle').first.click()
+                    await pg.locator('.fc-call:not([disabled])').first.click(); await pg.wait_for_timeout(300)
+                    await ev(pg, "__fmb.t += 9 * __fmb.rpg")  # 廣播 8 遊戲秒後才有結果
+                    await pg.wait_for_timeout(600)
+                    while await handle_modal(pg): pass
+            st = await ev(pg, f"(() => {{ const p = __fmb.late.find((x) => x.id === {gh['id']}); return {{ contacted: !!p.contacted, state: p.state, inScene: __fmb.pax.some((x) => x.id === {gh['id']}), calls: __fmb.manualCalls }}; }})()")
+            check(f'{city} C：再次廣播後仍聯絡不上、沒有走到登機門', not st['contacted'] and st['state'] == 'waiting' and not st['inScene'], st)
+            await ev(pg, CLEAR_SCENE + f"; __fmb.late.forEach((l) => {{ if (l.id !== {gh['id']}) l.state = 'gone'; }})")
+            await ev(pg, TIME_UP)
+            await wait(pg, "() => !!__fmb.gateClose || !!window.__fmb_result", 15000)
+            rows = await ev(pg, "__fmb.gateClose && __fmb.gateClose.rows.map((r) => ({ id: r.paxId, where: r.where, bags: r.bags.length }))")
+            check(f'{city} C：停止登機後進關艙面板，名單上有這位（未到、托運 {gh["bags"]} 件）', rows is not None and any(r['id'] == gh['id'] and r['where'] == 'missing' and r['bags'] == gh['bags'] for r in rows), rows)
+            await pg.wait_for_timeout(900)
+            await pg.screenshot(path=OUT + f'unreachable_{rid}_gate_close.png')
+            done = await process_close(pg); await pg.wait_for_timeout(400)
+            r = await ev(pg, RES + "")
+            ur = await ev(pg, "window.__fmb_result && { unreachable: __fmb_result.unreachable, noShow: __fmb_result.noShow, lines: (__fmb_result.log || []).slice(-3) }")
+            check(f'{city} C：處理完才結算；結算記「聯絡不上 1 位」，不算進未抵達／未完成登機', done and r and ur['unreachable'] == 1 and ur['noShow'] == 0, {'r': r, 'ur': ur})
+            check(f'{city} C：人數恆等式成立（叫不來的旅客不列入應登機人數）', identity(r), r)
+            check(f'{city} C：卸載 {gh["bags"]} 件、延誤合併扣分', r and (r['offloadedBags'] or 0) == gh['bags'] and abs(r['delayPenalty'] - min(250, round(max(0, r['closeDelay'] - 5) * 4))) <= 1, r)
+            check(f'{city} C 沒有程式錯誤', not errs, errs)
+            await ctx.close()
         await b.close()
     print(f'\nSUMMARY {PASS}/{PASS + FAIL} passed')
     if FAIL: sys.exit(1)

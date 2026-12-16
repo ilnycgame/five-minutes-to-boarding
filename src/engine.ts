@@ -3,7 +3,7 @@ import { DESTS } from './data';
 import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory } from './personas';
 import { eventsUnlocked } from './progress';
 import { isStrollerRoute, strollerSlot, STROLLER_PER_FLIGHT, STROLLER_SLOT_MAX } from './stroller';
-import { isGateCheckRoute, makeCheckedBags } from './noShow';
+import { isGateCheckRoute, makeCheckedBags, rollUnreachable } from './noShow';
 import { wheelchairSlot } from './wheelchair';
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -165,6 +165,16 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
       const free = names.filter((n) => !taken.has(n));
       p.name = free.length ? pick(free) : `${p.name}（同行）`;
     });
+  }
+  // Issue #45 方案 B：紐約以外每班 30% 多 1 位叫不來的未到旅客（不在排隊名單、廣播不會回應、停止登機後進關艙核對）
+  if (rollUnreachable(dest.id, allowed.has('late'))) {
+    const pz = pickPersona(personasForIssue('late'), count);
+    const up = makePax(dest, pz, null, dest.groups);
+    const taken = new Set([...pax.map((x) => x.name), ...late.map((x) => x.name)]);
+    for (let k = 0; k < 12 && taken.has(up.name); k++) up.name = pick(pz.names);
+    if (taken.has(up.name)) up.name = `${up.name}（同行）`;
+    up.state = 'waiting'; up.unreachable = true; // 抵達時間與廣播回應在 Game.tsx 開班時固定為「永遠不到、不回應」
+    late.push(up);
   }
   // V6.5（Issue #15）：每位旅客都有托運資料（0～2 件），關門後查未登機名單時使用。Issue #45：由紐約推廣到所有航線
   if (isGateCheckRoute(dest.id)) [...pax, ...late].forEach((p) => { p.checkedBags = makeCheckedBags(); });

@@ -14,6 +14,7 @@ def check(name, cond, info=''):
 
 # 確保本班有 1 位可控制的遲到旅客；t 設在 Final Call 前一點點
 SETUP = """(o) => { const g = __fmb;
+  g.late = g.late.filter((l) => !l.unreachable); // Issue #45：叫不來的未到旅客（紐約以外 30%）另外在 gate_close_all 測；這支只測遲到旅客
   if (!g.late.length) { const src = g.pax[g.pax.length - 1]; const p = JSON.parse(JSON.stringify(src));
     Object.assign(p, { id: 9001, name: '測試遲到旅客', state: 'waiting', status: 'pending', issue: 'late', origIssue: 'late', boarded: false, scanned: false, line: undefined });
     g.late.push(p); }

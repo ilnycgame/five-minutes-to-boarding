@@ -65,7 +65,7 @@ BOT = r"""
         violations: g.violations, score: g.score, decisions: g.decisions, correct: g.correct,
         reachedZero: !!g.ot || g.t >= g.total - 1e-6, overtime: !!g.ot, otSec: g.otSec || 0, otScene: st.otSeen ? st.otSeen.scene : 0,
         delaySec: g.closeDelay || 0, delayPenalty: g.delayPenalty || 0, rebooked: g.pax.filter((p) => p.rebooked).length, gateClose: !!g.gateClose,
-        closeRows: g.gateClose ? g.gateClose.rows.length : 0, closeBags: g.gateClose ? g.gateClose.rows.reduce((n, r) => n + (r.status === 'offloaded' ? r.bags.length : 0), 0) : 0, closeMissing: g.gateClose ? g.gateClose.rows.filter((r) => r.where === 'missing').length : 0,
+        closeRows: g.gateClose ? g.gateClose.rows.length : 0, closeBags: g.gateClose ? g.gateClose.rows.reduce((n, r) => n + (r.status === 'offloaded' ? r.bags.length : 0), 0) : 0, closeMissing: g.gateClose ? g.gateClose.rows.filter((r) => r.where === 'missing').length : 0, unreachable: g.late.filter((l) => l.unreachable).length,
         paxTotal: g.pax.length + g.late.length, talks: g.talkTotal, talkGood: g.talkGood, talk3: g.missions.includes('talk3'), lagPct: runMs ? 100 * lagMs / runMs : 0,
       });
       return;

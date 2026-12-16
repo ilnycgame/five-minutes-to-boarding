@@ -22,6 +22,17 @@ export const isNoShowRoute = (destId: string) => NO_SHOW_ROUTES.includes(destId)
  */
 export const GATE_CHECK_ROUTES: readonly string[] = ['tyo', 'sel', 'bkk', 'par', 'nyc'];
 export const isGateCheckRoute = (destId: string) => GATE_CHECK_ROUTES.includes(destId);
+/**
+ * Issue #45 方案 B（Iris 2026-12-16）：紐約以外的關艙航線，每班有機率多 1 位「叫不來的未到旅客」：
+ * 一直沒到登機門、廣播也不會回應（紐約以外沒有協尋），停止登機後一定要在關艙面板查托運處理。
+ * 和遲到旅客事件同時解鎖（職級還沒解鎖遲到旅客時不出現，新手不會一開始就遇到）。
+ */
+export const UNREACHABLE_ROUTES: readonly string[] = GATE_CHECK_ROUTES.filter((id) => !NO_SHOW_ROUTES.includes(id));
+export const UNREACHABLE_CHANCE = 0.3;
+export const rollUnreachable = (destId: string, lateUnlocked: boolean, rand: () => number = Math.random) =>
+  lateUnlocked && UNREACHABLE_ROUTES.includes(destId) && rand() < UNREACHABLE_CHANCE;
+/** 叫不來的旅客永遠不會走到登機門（邏輯時鐘上的「無限遠」；不用 Infinity，避免序列化問題） */
+export const NEVER = 1e9;
 
 /** 數值集中在這裡（★＝Issue 未寫明、Claude 暫定，Draft PR 標示待確認） */
 export const NO_SHOW = {

@@ -1,7 +1,7 @@
 // V6.5 未到旅客處理規則測試（Issue #15）：
 // npx esbuild tools/noshow.test.ts --bundle --platform=node --loader:.png=empty | node
 import {
-  NO_SHOW, NO_SHOW_ROUTES, GATE_CHECK_ROUTES, isGateCheckRoute, CLUES, isNoShowRoute, makeCheckedBags, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta,
+  NO_SHOW, NO_SHOW_ROUTES, GATE_CHECK_ROUTES, isGateCheckRoute, UNREACHABLE_ROUTES, UNREACHABLE_CHANCE, rollUnreachable, CLUES, isNoShowRoute, makeCheckedBags, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta,
   closeRows, canAct, requestOffload, tickOffload, allDone, rowDone, delayPenalty, crewIdle, crewLabel, ackBag, bagProgress, shiftCrew,
   carryStroller, resolveCarry, crewEta, CREW_STATUS, STROLLER_CARRY_SEC, type CrewTask, type GateClose,
 } from '../src/noShow';
@@ -153,5 +153,31 @@ ok('超過寬限每秒扣 4 分', delayPenalty(10).penalty === 20 && delayPenalt
 ok('延誤扣分有上限 250（Issue #40 由 150 提高）', delayPenalty(500).penalty === 250 && NO_SHOW.DELAY_PENALTY_MAX === 250);
 ok('延誤秒數保留一位小數', delayPenalty(12.345).delaySec === 12.3);
 
+// ---- Issue #45 方案 B：叫不來的未到旅客 ----
+ok('叫不來的未到旅客：紐約以外的四條航線、機率 30%', JSON.stringify([...UNREACHABLE_ROUTES]) === '["tyo","sel","bkk","par"]' && UNREACHABLE_CHANCE === 0.3);
+ok('抽籤：< 0.3 出現、≥ 0.3 不出現；紐約、遲到旅客未解鎖時不出現',
+  rollUnreachable('tyo', true, () => 0.29) && !rollUnreachable('tyo', true, () => 0.3) && !rollUnreachable('nyc', true, () => 0) && !rollUnreachable('par', false, () => 0));
+{
+  const N = 4000; const rate: Record<string, number> = {}; let badName = 0, badBags = 0, twoGhost = 0, lowRank = 0;
+  for (const d of DESTS) {
+    let n = 0;
+    for (let i = 0; i < N; i++) {
+      const { pax, late } = generateFlight(d, { ...defaultSave(), xp: 99999 } as any, 4);
+      const gh = late.filter((p) => p.unreachable);
+      if (gh.length > 1) twoGhost++;
+      if (gh.length) {
+        n++;
+        const names = [...pax, ...late].map((p) => p.name);
+        if (names.filter((x) => x === gh[0].name).length > 1) badName++; // 排隊旅客彼此同名是既有狀況，這裡只看叫不來的旅客
+        if (!Array.isArray(gh[0].checkedBags) || gh[0].state !== 'waiting' || gh[0].issue) badBags++;
+      }
+    }
+    rate[d.id] = n / N;
+    for (let i = 0; i < 300; i++) if (generateFlight(d, { ...defaultSave(), xp: 0 } as any, 0).late.some((p) => p.unreachable)) lowRank++;
+  }
+  ok('紐約以外每班約 30%（±3%）多 1 位叫不來的未到旅客；紐約不會', ['tyo', 'sel', 'bkk', 'par'].every((k) => Math.abs(rate[k] - 0.3) < 0.03) && rate.nyc === 0, rate);
+  ok('每班最多 1 位、名字不和其他旅客重複（關艙名單分得清楚）、有托運資料、狀態是未抵達、沒有異常事件', twoGhost === 0 && badName === 0 && badBags === 0, { twoGhost, badName, badBags });
+  ok('職級 0（遲到旅客尚未解鎖）不會出現', lowRank === 0, lowRank);
+}
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');
 if (fail) process.exit(1);
