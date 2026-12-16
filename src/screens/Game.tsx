@@ -1103,7 +1103,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <span className="harrow">✈</span>
             <span className="hcity">{dest.city}<small>({dest.code})</small></span>
             <span className="hgate">{g.gate}</span>
-            <span className="hstate">{closing ? '停止登機' : g.gateClose ? '已關門' : g.ot ? '延長登機' : '登機中'}</span>
+            <span className={`hstate${g.ot && !g.gateClose && !closing ? ' warn' : ''}`}>{closing ? '停止登機' : g.gateClose ? '已關門' : g.ot ? '延長登機' : '登機中'}</span>
           </div>
         </div>
         <div className={`hcard group ${finalCall() ? 'final' : allGroupsOpen() ? 'all' : ''}`}>
@@ -1127,8 +1127,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         </>) : (<>
           {g.ot && !g.gateClose ? (
             <div className="hcard timer t-red overtime" role="timer" aria-label={`延長登機，已延誤 ${otNow} 秒，最多 ${OVERTIME.MAX_SEC} 秒`}>
-              <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />延長登機・最多 {OVERTIME.MAX_SEC} 秒</div>
-              <div className="htime">+0:{String(otNow).padStart(2, '0')}</div>
+              {/* 設計檢查第 7 項：標籤只寫「延長登機」，上限改放在時間旁的小字，避免被右邊的「評分」標籤蓋住 */}
+              <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />延長登機</div>
+              <div className="htime">+0:{String(otNow).padStart(2, '0')}<small className="hcap">／0:{String(OVERTIME.MAX_SEC).padStart(2, '0')}</small></div>
             </div>
           ) : (
           <div className={`hcard timer t-${tColor} ${g.stroller?.teach || g.wc?.teach ? 'st-paused' : ''}`}>
