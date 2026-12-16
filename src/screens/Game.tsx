@@ -539,7 +539,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     // Final Call Phase 1：停止登機時仍未抵達登機門的本班旅客（只在 g.late，不會與 g.pax 重複）
     // 列入本班應登機人數與「未完成登機」，避免不處理 Final Call 反而得分較高；另外單列人數
     // Issue #45 方案 B：叫不來的未到旅客玩家無法改變（不會到、廣播不回應），只在關艙面板核對托運、計入延誤；
-    // 不列入本班登機表現（應登機人數、未完成登機、提前完成），單獨記在 unreachable。待 Iris 確認（PR #46）。
+    // 不列入本班登機表現（應登機人數、未完成登機、提前完成），單獨記在 unreachable（Iris 2026-12-16 定案）。
     const missingAll = missingPassengers(g.late);
     const ghosts = missingAll.filter((p) => p.unreachable);
     const noShows = missingAll.filter((p) => !p.unreachable);
