@@ -13,6 +13,7 @@ REL = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else 'dist/index.html')
 OUT = (sys.argv[3] if len(sys.argv) > 3 else '/tmp/noshow_qa').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
+AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
 PASS = FAIL = 0
 
 def check(name, cond, info=''):
@@ -403,7 +404,8 @@ async def main():
         for city in ['巴黎', '東京']:
             ctx, pg, errs = await ctx_with(b, REL)
             await start(pg, city)
-            check(f'{city}：沒有托運資料、不啟用未到旅客處理', await ev(pg, "!__fmb.noShow && __fmb.pax.every((p) => p.checkedBags === undefined)"))
+            # Issue #45：關艙行李核對推廣到所有航線（有托運資料、會進關門名單），協尋（線索、派人找）維持紐約限定
+            check(f'{city}：有托運資料、會做關艙核對，但不啟用協尋', await ev(pg, "!__fmb.noShow && __fmb.gateCheck && __fmb.pax.every((p) => Array.isArray(p.checkedBags))"))
             await ev(pg, "__fmb.t = Math.max(__fmb.t, 0.6 * __fmb.baseTotal + 0.05)")
             await wait(pg, "() => __fmb.finalCalled || !!__fmb.modal", 5000)
             while await handle_modal(pg): pass
@@ -412,9 +414,12 @@ async def main():
             await ev(pg, "__fmb.t = __fmb.total - 0.01")
             await wait(pg, "() => !!window.__fmb_result || !!__fmb.ot", 10000)
             if await ev(pg, "!!__fmb.ot"): await ev(pg, "__fmb.t = __fmb.ot.cap - 0.01")  # Issue #40：場內有人時先延長登機（所有航線）
-            await wait(pg, "() => !!window.__fmb_result", 10000)
+            await wait(pg, "() => !!window.__fmb_result || !!__fmb.gateClose", 10000)
+            had_close = await ev(pg, "!!__fmb.gateClose")
+            check(f'{city}：關門名單裡沒有協尋（同事待命、沒有線索）', not had_close or await ev(pg, "__fmb.crew.kind === 'idle' && __fmb.clue === null"))
+            await ev(pg, AUTO_CLOSE); await wait(pg, "() => !!window.__fmb_result", 120000)
             rr = await ev(pg, "window.__fmb_result")
-            check(f'{city}：倒數歸零後結算，沒有關門名單（延誤只有延長登機）', await pg.locator('.gc-sheet').count() == 0 and (rr.get('closeDelay') is None or rr.get('closeDelay') == rr.get('overtimeSec')), {k: rr.get(k) for k in ('closeDelay', 'overtimeSec')})
+            check(f'{city}：倒數歸零後結算（有未登機旅客時先處理完關門名單）', rr is not None and (had_close or rr.get('closeDelay') is None or rr.get('closeDelay') == rr.get('overtimeSec')), {k: rr.get(k) for k in ('closeDelay', 'overtimeSec', 'pulledPax')})
             check(f'沒有程式錯誤（{city}）', not errs, errs)
             await ctx.close()
         old = {'xp': 2000, 'flights': 12, 'coins': 40, 'tutorialSeen': True}  # V6.3 以前的存檔：沒有教學、娃娃車欄位

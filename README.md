@@ -791,6 +791,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
 ## 20. 未到旅客處理：協尋 → 關門 → 查托運 → 逐件卸載或拉客（Issue #15，v6.5.0）
 
 - **範圍：** 首版只在紐約（`src/noShow.ts` 的 `NO_SHOW_ROUTES`），其他航線流程不變。
+  - **Issue #45（2026-12-16）：** 關門後的托運核對（查托運 → 卸載或拉掉 → 全部處理完才結算）推廣到所有航線（`GATE_CHECK_ROUTES`），每位旅客都有托運資料；沒有未登機旅客就直接結算。協尋（線索、派人找）和同事推娃娃車仍只有紐約（`NO_SHOW_ROUTES`）。未登機頻率、卸載等待、分數影響的平衡提案與模擬見 `qa/gate_close/PACING.md`，等 Iris 決定。
   - 規則與數值集中在 `src/noShow.ts`；關門後的名單畫面在 `src/screens/GateClosePanel.tsx`。
   - UI 素材：Milu 的 `FMB-issue15-ui-kit`（`src/assets/v6/noshow/`，4 張 96×96 透明 PNG；SVG 原稿與樣板在 `original_assets/v6_5_noshow/`）。
   - 視覺語言：紫色＝可以按的動作、琥珀色＝等待中、綠色＝完成，每個狀態都有文字。

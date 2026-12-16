@@ -3,7 +3,7 @@ import { DESTS } from './data';
 import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory } from './personas';
 import { eventsUnlocked } from './progress';
 import { isStrollerRoute, strollerSlot, STROLLER_PER_FLIGHT, STROLLER_SLOT_MAX } from './stroller';
-import { isNoShowRoute, makeCheckedBags } from './noShow';
+import { isGateCheckRoute, makeCheckedBags } from './noShow';
 import { wheelchairSlot } from './wheelchair';
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -166,8 +166,8 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
       p.name = free.length ? pick(free) : `${p.name}（同行）`;
     });
   }
-  // V6.5（Issue #15）：紐約航班每位旅客都有托運資料（0～2 件），關門後查未登機名單時使用
-  if (isNoShowRoute(dest.id)) [...pax, ...late].forEach((p) => { p.checkedBags = makeCheckedBags(); });
+  // V6.5（Issue #15）：每位旅客都有托運資料（0～2 件），關門後查未登機名單時使用。Issue #45：由紐約推廣到所有航線
+  if (isGateCheckRoute(dest.id)) [...pax, ...late].forEach((p) => { p.checkedBags = makeCheckedBags(); });
   return { pax, late };
 }
 
@@ -221,7 +221,7 @@ export function applyWheelchairFlow(dest: Destination, pax: Pax[], rand: () => n
     const used = new Set(pax.map((p) => p.name));
     const wp = makePax(dest, PERSONAS.v5_pax_accessibility, 'wheelchair', dest.groups);
     for (let t = 0; t < 8 && used.has(wp.name); t++) wp.name = pick(PERSONAS.v5_pax_accessibility.names);
-    if (isNoShowRoute(dest.id)) wp.checkedBags = pax[i].checkedBags;
+    if (isGateCheckRoute(dest.id)) wp.checkedBags = pax[i].checkedBags;
     pax[i] = wp;
   }
   const wp = pax[i];

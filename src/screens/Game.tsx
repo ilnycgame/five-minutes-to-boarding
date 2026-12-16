@@ -21,7 +21,7 @@ import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
 import { readWheelchairFlag, rollWheelchairFlow, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, WC_EXIT_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
-import { isNoShowRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
+import { isNoShowRoute, isGateCheckRoute, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
@@ -53,7 +53,8 @@ interface G {
   // V6.6 輪椅機邊交接（Issue #16，?wc=1）：目前開著的交接畫面、這班是否要首次教學、完成交接數、本班是否解鎖成就
   wc: WheelchairState | null; wcTeach: boolean; wcDone: number; wcAch: boolean;
   // V6.5 未到旅客處理（Issue #15，首版只有紐約）：機邊同事（共用人力）、找人線索、關門後的未登機名單
-  noShow: boolean; crew: CrewTask; clue: Clue | null; gateClose: GateClose | null;
+  /** noShow＝紐約的協尋（線索、派人找、同事推娃娃車）；gateCheck＝停止登機後的關艙行李核對（Issue #45：所有航線） */
+  noShow: boolean; gateCheck: boolean; crew: CrewTask; clue: Clue | null; gateClose: GateClose | null;
   closeDelay?: number; delayPenalty?: number;
   /** Issue #40：倒數歸零後的延長登機（所有航線）；結束時記下延長登機秒數 */
   ot: Overtime | null; otSec?: number; pendingCloseMsg?: string;
@@ -123,7 +124,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       tut: { idx: 0, open: 1, spawnAt: null, done: false },
       stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: false, wcDone: 0, wcAch: false,
-      noShow: false, crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null,
+      noShow: false, gateCheck: false, crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null,
     };
   }
   if (!gRef.current) {
@@ -155,7 +156,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
-      noShow: isNoShowRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
+      noShow: isNoShowRoute(dest.id), gateCheck: isGateCheckRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
     };
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
@@ -438,9 +439,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     redraw();
   }
   /**
-   * 停止登機（倒數歸零、提早停止、場內清空）：紐約航班先「關門」，不立刻結算。
+   * 停止登機（倒數歸零、提早停止、場內清空）：有未登機旅客時先「關門」核對托運，不立刻結算（Issue #45：所有航線；V6.5 原本只有紐約）。
    * 關門後停止掃證、取消找人並釋放同事；名單上每位未登機旅客要查托運：0 件直接拉掉，有托運就派同事卸載，全部處理完才結算。
-   * 其他航線照原本的流程直接結算。
+   * 沒有未登機旅客就直接結算。
    */
   /** Issue #40：倒數歸零時場內還有旅客（或已聯繫的旅客正在趕來）→ 延長登機，照常處理，最多 OVERTIME.MAX_SEC 實際秒 */
   function beginOvertime() {
@@ -452,7 +453,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     showFb(`停止登機時間到了。${n ? `場內還有 ${n} 位旅客` : ''}${n && m ? '、' : ''}${m ? `${m} 位已聯繫上的旅客正在趕來` : ''}，延長登機讓他們登機（最多 ${OVERTIME.MAX_SEC} 秒，延誤會扣分）。`, 'info', 'staff', 3400);
     redraw();
   }
-  /** 延長登機結束：都處理完了（done），或到上限（cap：還沒登機的在場旅客改搭下一班；紐約一樣要卸托運行李） */
+  /** 延長登機結束：都處理完了（done），或到上限（cap：還沒登機的在場旅客改搭下一班；有托運行李一樣要卸） */
   function endOvertime(cap: boolean) {
     if (!g.ot || g.ended || g.gateClose) return;
     g.otSec = overtimeSec(g.t, g.ot);
@@ -460,13 +461,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       const left = scenePending(g.pax);
       left.forEach((p) => { p.rebooked = true; });
       g.log.push(`延長登機 ${OVERTIME.MAX_SEC} 秒到${left.length ? `：${left.map((p) => p.name).join('、')} 改搭下一班` : ''}`);
-      if (left.length) g.pendingCloseMsg = `延長登機時間到，${left.map((p) => p.name).join('、')} 改搭下一班${g.noShow ? '，有托運行李的要請同事卸下' : ''}。`;
+      if (left.length) g.pendingCloseMsg = `延長登機時間到，${left.map((p) => p.name).join('、')} 改搭下一班${g.gateCheck ? '，有托運行李的要請同事卸下' : ''}。`;
     } else g.log.push(`延長登機 ${Math.round(g.otSec)} 秒，在場旅客都處理完了`);
     closeOrEnd(false);
   }
   function closeOrEnd(early: boolean) {
     if (g.ended || g.gateClose) return;
-    if (!g.noShow) { endFlight(early); return; }
+    if (!g.gateCheck) { endFlight(early); return; }
     const rows = closeRows(g.pax.map((p) => ({ ...p, outcome: classifyPax(p) })), missingPassengers(g.late));
     if (!rows.length) { endFlight(early); return; }
     if (g.crew.kind === 'search') g.log.push('關門：取消找人，機邊同事回到登機門');

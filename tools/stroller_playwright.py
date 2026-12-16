@@ -10,6 +10,7 @@ OUT = (sys.argv[2] if len(sys.argv) > 2 else '/tmp/stroller_qa').rstrip('/') + '
 os.makedirs(OUT, exist_ok=True)
 URL = 'file://' + os.path.abspath(SRC) + '?speed=3'
 CHROME = '/usr/bin/google-chrome'
+AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
 PASS = FAIL = 0
 HOLD = 3000  # 套袋長按時間（src/stroller.ts WRAP_HOLD_MS；2026-12-10 由 1 秒改為 3 秒）
 
@@ -206,7 +207,7 @@ async def main():
         check('之後的旅客照一般流程（確認登機）', await pg.locator('.st-sheet').count() == 0)
         await pg.screenshot(path=OUT + 'desktop_teach_7_after.png')
         # 結算：+10 遊戲幣、成就列在本班新成就
-        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await wait(pg, "() => !!window.__fmb_result", 10000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
+        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await ev(pg, AUTO_CLOSE); await wait(pg, "() => !!window.__fmb_result", 120000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         r = await ev(pg, "window.__fmb_result")
         check('結算：本班 1 台娃娃車、額外 +10 遊戲幣（已含在遊戲幣）', r['strollers'] == 1 and r['strollerCoins'] == 10 and r['coins'] >= 10)
         check('結算：成就「小車也登機」列為本班新成就（存檔只有一筆）', 'stroller' in r['newAch'] and (await save_of(pg))['achievements'].count('stroller') == 1)
@@ -234,7 +235,7 @@ async def main():
         toast = await pg.inner_text('.st-toast')
         check('已有成就：提示只顯示已協助人數與獎勵，不再顯示成就', '已協助 1 位特殊旅客' in toast and '成就' not in toast, toast)
         await wait(pg, "() => !__fmb.stroller", 4000)
-        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await wait(pg, "() => !!window.__fmb_result", 10000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
+        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await ev(pg, AUTO_CLOSE); await wait(pg, "() => !!window.__fmb_result", 120000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         r = await ev(pg, "window.__fmb_result"); sv = await save_of(pg)
         check('已有成就：結算不再列為新成就、存檔不重複', 'stroller' not in r['newAch'] and sv['achievements'].count('stroller') == 1)
         check('每台仍有 +10 遊戲幣', r['strollerCoins'] == 10)
@@ -265,7 +266,7 @@ async def main():
         await process_until_stroller(pg, '曼谷')
         await pg.click('.st-cart'); await pg.wait_for_timeout(150)
         x, y = await cart_center(pg); await pg.mouse.move(x, y); await pg.mouse.down(); await pg.wait_for_timeout(300)
-        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.02; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await wait(pg, "() => !!window.__fmb_result", 10000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
+        await ev(pg, "(() => { __fmb.t = __fmb.total - 0.02; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await ev(pg, AUTO_CLOSE); await wait(pg, "() => !!window.__fmb_result", 120000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         await pg.mouse.up()
         r = await ev(pg, "window.__fmb_result")
         check('托運中倒數歸零：停止登機、托運畫面關閉、尚未交接的旅客列為未完成登機', await pg.locator('.st-sheet').count() == 0 and r['strollers'] == 0 and r['strollerCoins'] == 0 and r['waitingLeft'] >= 1)

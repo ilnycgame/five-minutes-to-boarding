@@ -1,7 +1,7 @@
 // V6.5 未到旅客處理規則測試（Issue #15）：
 // npx esbuild tools/noshow.test.ts --bundle --platform=node --loader:.png=empty | node
 import {
-  NO_SHOW, NO_SHOW_ROUTES, CLUES, isNoShowRoute, makeCheckedBags, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta,
+  NO_SHOW, NO_SHOW_ROUTES, GATE_CHECK_ROUTES, isGateCheckRoute, CLUES, isNoShowRoute, makeCheckedBags, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta,
   closeRows, canAct, requestOffload, tickOffload, allDone, rowDone, delayPenalty, crewIdle, crewLabel, ackBag, bagProgress, shiftCrew,
   carryStroller, resolveCarry, crewEta, CREW_STATUS, STROLLER_CARRY_SEC, type CrewTask, type GateClose,
 } from '../src/noShow';
@@ -17,7 +17,8 @@ const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
 const RPG = 0.6;
 
 // ---- 範圍與數值 ----
-ok('首版只做紐約', JSON.stringify([...NO_SHOW_ROUTES]) === '["nyc"]' && isNoShowRoute('nyc') && !isNoShowRoute('par') && !isNoShowRoute('tyo'));
+ok('協尋（線索、派人找）維持紐約限定（Issue #45）', JSON.stringify([...NO_SHOW_ROUTES]) === '["nyc"]' && isNoShowRoute('nyc') && !isNoShowRoute('par') && !isNoShowRoute('tyo'));
+ok('關艙行李核對：所有航線（Issue #45）', DESTS.every((d) => isGateCheckRoute(d.id)) && GATE_CHECK_ROUTES.length === DESTS.length, GATE_CHECK_ROUTES);
 ok('數值：找人 40 遊戲秒、找到率 70%、卸載 5 秒（實際）', NO_SHOW.SEARCH_SEC === 40 && NO_SHOW.FOUND_RATE === 0.7 && NO_SHOW.OFFLOAD_MS === 5000);
 ok('再廣播的回應率不變（55／25／20）', (() => { const c = [0, 0, 0]; for (let i = 0; i < 20000; i++) c[planLateArrival(100, Math.random).respondOnCall]++; const r1 = c[1] / 20000, r2 = c[2] / 20000, r0 = c[0] / 20000; return Math.abs(r1 - 0.55) < 0.02 && Math.abs(r2 - 0.25) < 0.02 && Math.abs(r0 - 0.2) < 0.02; })());
 
@@ -27,16 +28,14 @@ ok('托運：1 件、行李條格式 FM＋6 位數字', (() => { const b = makeC
 ok('托運：2 件', makeCheckedBags(seq(0.9, 0.1, 0.2)).length === 2);
 ok('托運件數分布約 35／45／20', (() => { const c = [0, 0, 0]; for (let i = 0; i < 20000; i++) c[makeCheckedBags().length]++; return Math.abs(c[0] / 2e4 - 0.35) < 0.02 && Math.abs(c[1] / 2e4 - 0.45) < 0.02 && Math.abs(c[2] / 2e4 - 0.2) < 0.02; })());
 {
-  let nycAll = true, otherNone = true, dup = 0;
+  let allBags = true, dup = 0;
   for (const d of DESTS) for (let i = 0; i < 200; i++) {
     const { pax, late } = generateFlight(d, { ...defaultSave(), xp: 99999 } as any, 4);
     const all = [...pax, ...late];
-    if (d.id === 'nyc') nycAll = nycAll && all.every((p) => Array.isArray(p.checkedBags));
-    else otherNone = otherNone && all.every((p) => p.checkedBags === undefined);
+    allBags = allBags && all.every((p) => Array.isArray(p.checkedBags) && p.checkedBags.length <= 2);
     if (late.length && pax.some((p) => p.name === late[0].name)) dup++;
   }
-  ok('紐約每位旅客（含遲到旅客）都有托運資料', nycAll);
-  ok('其他航線沒有托運資料（流程不變）', otherNone);
+  ok('每條航線每位旅客（含遲到旅客）都有托運資料（0～2 件，Issue #45）', allBags);
   ok('遲到旅客不會和排隊旅客同名（未登機名單才分得清楚）', dup === 0, dup);
 }
 

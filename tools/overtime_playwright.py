@@ -54,11 +54,14 @@ async def main():
                 check(f'{tag} 東京：最後登機卡說明「延長登機中，不再廣播」', '延長登機中，不再廣播' in fc)
             check(f'{tag} 東京：延長登機期間不能派人找人、不能再廣播', await ev(pg, "!!__fmb.ot") and await pg.locator('.fc-call:not([disabled]), .fc-btn.call:not([disabled])').count() == 0)
             await ev(pg, "__fmb.t = __fmb.ot.cap - 0.05")
-            await wait(pg, "() => !!window.__fmb_result", 30000)
+            # Issue #45：東京也有關艙核對——改搭下一班的旅客進關門名單（查托運、卸載或拉掉）處理完才結算
+            await wait(pg, "() => !!__fmb.gateClose || !!window.__fmb_result", 10000)
+            check(f'{tag} 東京：上限到時改搭下一班的旅客進關門名單（Issue #45）', await ev(pg, "!!__fmb.gateClose && __fmb.gateClose.rows.some((r) => r.where === 'atGate')"))
+            await ev(pg, AUTO_CLOSE); await wait(pg, "() => !!window.__fmb_result", 120000)
             r = await ev(pg, RES)
             check(f'{tag} 東京：到 30 秒上限結束，延長登機記 30 秒', r and abs((r['overtimeSec'] or 0) - 30) < 0.6, r)
             check(f'{tag} 東京：上限到時還沒登機的在場旅客改搭下一班（仍算未完成登機）', r and r['rebooked'] >= 1 and r['waitingLeft'] >= r['rebooked'], r)
-            check(f'{tag} 東京：延誤扣分＝(30−5)×4＝100，不算提前完成', r and r['delayPenalty'] == 100 and not r['early'], r)
+            check(f'{tag} 東京：延誤＝延長登機 30 秒＋關門後，合併扣分，不算提前完成', r and r['closeDelay'] >= 30 and abs(r['delayPenalty'] - min(250, round((r['closeDelay'] - 5) * 4))) <= 1 and not r['early'], r)  # closeDelay 只留一位小數，扣分以未四捨五入的秒數計
             check(f'{tag} 東京 沒有程式錯誤', not errs, errs)
             await ctx.close()
 
@@ -68,7 +71,7 @@ async def main():
         await wait(pg, "() => !!__fmb.ot", 5000)
         await pg.wait_for_timeout(1500)
         # 讓在場旅客都完成（等同玩家處理完）：改成已登機
-        await ev(pg, "__fmb.pax.forEach((p) => { if ((p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') && !p.boarded) { p.boarded = true; p.state = 'boarding'; p.returnAt = undefined; p.denyAt = undefined; } }); __fmb.late.forEach((l) => { l.contacted = false; })")
+        await ev(pg, "__fmb.pax.forEach((p) => { if ((p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') && !p.boarded) { p.boarded = true; p.state = 'boarding'; p.returnAt = undefined; p.denyAt = undefined; } }); __fmb.late.forEach((l) => { l.state = 'gone'; })")
         await wait(pg, "() => !!window.__fmb_result", 10000)
         r = await ev(pg, RES)
         check('首爾：在場旅客都處理完就結束延長登機（不等滿 30 秒）', r and 0 < (r['overtimeSec'] or 0) < 15 and r['rebooked'] == 0, r)
