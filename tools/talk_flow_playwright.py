@@ -3,6 +3,7 @@
 用 ?speed=2 讓遊戲提供 window.__fmb（只在測試網址出現），把櫃檯旅客設定成指定情境後，只用畫面按鈕操作。
 """
 import asyncio, json, os, sys
+AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
 from playwright.async_api import async_playwright
 
 FILE, OUT = os.path.abspath(sys.argv[1]), sys.argv[2].rstrip('/') + '/'
@@ -176,13 +177,13 @@ async def main():
         need_cnt = await pg.evaluate("() => __fmb.pax.filter((p) => !!p.featured || !!p.need || p.origIssue === 'wheelchair').length")
         talked_plain = 0
         for _ in range(60):
-            if await pg.evaluate("!!window.__fmb_result || __fmb.ended"): break
+            if await pg.evaluate("!!window.__fmb_result || __fmb.ended || !!__fmb.gateClose"): break
             has = await pg.evaluate("__fmb.pax.some((x) => x.state === 'counter')")
             if not has:
                 await pg.evaluate("() => { const g = __fmb; const w = g.pax.filter((p) => p.state === 'waiting' && p.returnAt !== undefined); if (w.length) g.t = Math.max(g.t, Math.min(...w.map((p) => p.returnAt))); }")
                 await pg.wait_for_timeout(300); continue
             await finish_pax(pg, 'best')
-        await pg.wait_for_function("() => !!window.__fmb_result", timeout=30000)
+        await pg.evaluate(AUTO_CLOSE); await pg.wait_for_function("() => !!window.__fmb_result", timeout=120000)
         r = await pg.evaluate("() => ({ talkTotal: __fmb_result.talkTotal, talkGood: __fmb_result.talkGood, boarded: __fmb_result.boarded, boardable: __fmb_result.boardable, total: __fmb_result.total, missions: __fmb_result.missions })")
         plain_talked = await pg.evaluate("() => __fmb.pax.filter((p) => p.talked && !(p.featured || p.need || p.origIssue === 'wheelchair')).length")
         check('完整一班：對話次數＝需要對話的旅客人數，一般旅客都沒有對話', r['talkTotal'] == need_cnt and plain_talked == 0, (r['talkTotal'], need_cnt, plain_talked))

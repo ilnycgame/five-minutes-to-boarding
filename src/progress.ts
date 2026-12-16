@@ -78,6 +78,8 @@ export function makeComment(r: FlightResult): string[] {
   if (r.eventsTotal >= 3 && r.eventsGood / r.eventsTotal >= 0.8) lines.push('突發狀況一個接一個，你都沉著應對。');
   if (r.playerDenied > 0) lines.push('有旅客其實還來得及登機，下次別太快請他改搭下一班喔。');
   if (r.noShow) lines.push(r.manualCalls ? '已經再次廣播，但仍有旅客沒能趕到登機門。' : '有旅客最後沒有抵達登機門，下次最後登機時可以試試「再次廣播」。');
+  // Issue #45 方案 B：叫不來的未到旅客（廣播本來就叫不到，不提示再次廣播）
+  if (r.unreachable) lines.push('有旅客一直聯絡不上、沒有到登機門；關門時已核對他的托運行李。');
   if (r.stories.some((s) => s.good)) lines.push(`今日故事：${r.stories.filter((s) => s.good)[0].text}`);
   if (lines.length === 0) lines.push('本次登機作業順利結束，辛苦了！');
   return lines.slice(0, 3);

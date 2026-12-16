@@ -12,8 +12,28 @@
 // - 延誤只扣分、不扣星
 import type { Pax } from './types';
 
+/** 協尋（線索、派機邊同事找人）、娃娃車由同事推到機邊：維持紐約限定（Issue #45 不推廣協尋） */
 export const NO_SHOW_ROUTES: readonly string[] = ['nyc'];
 export const isNoShowRoute = (destId: string) => NO_SHOW_ROUTES.includes(destId);
+/**
+ * Issue #45（Iris 2026-12-16）：關艙行李核對推廣到所有航線。
+ * 這些航線的旅客都有托運資料；停止登機（含延長登機）後還有未登機旅客，就進關艙面板：查托運 → 卸載或拉掉 → 全部處理完才結算。
+ * 沒有未登機旅客的班次不出現面板，直接結算。
+ */
+export const GATE_CHECK_ROUTES: readonly string[] = ['tyo', 'sel', 'bkk', 'par', 'nyc'];
+export const isGateCheckRoute = (destId: string) => GATE_CHECK_ROUTES.includes(destId);
+/**
+ * Issue #45 方案 B（Iris 2026-12-16）：紐約以外的關艙航線，每班有機率多 1 位「叫不來的未到旅客」：
+ * 一直沒到登機門、廣播也不會回應（紐約以外沒有協尋），停止登機後一定要在關艙面板查托運處理。
+ * 和遲到旅客事件同時解鎖（職級還沒解鎖遲到旅客時不出現，新手不會一開始就遇到）。
+ */
+export const UNREACHABLE_ROUTES: readonly string[] = GATE_CHECK_ROUTES.filter((id) => !NO_SHOW_ROUTES.includes(id));
+/** Issue #45：30% → 50%，而且一定有 1～2 件托運（Iris 2026-12-16 選「選項 2＋倒數縮短 15 秒」） */
+export const UNREACHABLE_CHANCE = 0.5;
+export const rollUnreachable = (destId: string, lateUnlocked: boolean, rand: () => number = Math.random) =>
+  lateUnlocked && UNREACHABLE_ROUTES.includes(destId) && rand() < UNREACHABLE_CHANCE;
+/** 叫不來的旅客永遠不會走到登機門（邏輯時鐘上的「無限遠」；不用 Infinity，避免序列化問題） */
+export const NEVER = 1e9;
 
 /** 數值集中在這裡（★＝Issue 未寫明、Claude 暫定，Draft PR 標示待確認） */
 export const NO_SHOW = {
@@ -45,7 +65,7 @@ export const CLUES: readonly string[] = [
 ];
 
 // ---- 托運行李 ----
-/** 產生托運件數與行李條號碼（FM＋6 位數字）。只在 NO_SHOW_ROUTES 生成 */
+/** 產生托運件數與行李條號碼（FM＋6 位數字）。Issue #45：所有 GATE_CHECK_ROUTES 都生成 */
 export function makeCheckedBags(rand: () => number = Math.random): string[] {
   const r = rand();
   const [p0, p1] = NO_SHOW.BAG_ODDS;

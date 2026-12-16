@@ -74,6 +74,8 @@ export interface Pax {
   scanned: boolean;
   scanFailedOnce?: boolean;
   returnAt?: number; // 遊戲經過秒數 之後回到隊伍
+  /** Issue #45 方案 B：叫不來的未到旅客（一直不會到登機門、廣播不回應；停止登機後在關艙面板核對托運） */
+  unreachable?: boolean;
   /** Issue #40：延長登機到上限時還沒登機的在場旅客，改搭下一班（仍算未完成登機） */
   rebooked?: boolean;
   holdCount: number;
@@ -91,7 +93,7 @@ export interface Pax {
   wcBoarded?: boolean;
   /** 自有輪椅已交給機邊同事托運（與登機分開判定，只會發生一次） */
   wcChairDone?: boolean;
-  /** V6.5（Issue #15）：托運行李的行李條號碼（件數＝長度）；只在紐約航班生成，只在關門後的未登機名單顯示 */
+  /** V6.5（Issue #15）：托運行李的行李條號碼（件數＝長度）；Issue #45 起所有航線都生成，只在關門後的未登機名單顯示 */
   checkedBags?: string[];
 }
 
@@ -181,6 +183,7 @@ export interface FlightResult {
   redirected: number;
   waitingLeft: number; // 結束時仍在等候／未處理
   noShow?: number;      // Final Call：其中停止登機時仍未抵達登機門的人數（已含在 waitingLeft）
+  unreachable?: number; // Issue #45 方案 B：叫不來的未到旅客人數（不含在 noShow／waitingLeft／total，只在關艙核對與延誤）
   manualCalls?: number; // Final Call：本班手動再次廣播次數
   total: number;
   correct: number;
@@ -214,7 +217,7 @@ export interface FlightResult {
   wheelchairPending?: number;
   /** 航班中途已解鎖並寫入存檔的成就（例：第一次交接娃娃車），結算畫面一起顯示 */
   midAch?: string[];
-  /** V6.5 未到旅客處理（紐約）：派人找人的結果、關門後的延誤（實際秒）與扣分、卸下的行李件數、拉掉的旅客數 */
+  /** V6.5 未到旅客處理（Issue #45 起關門核對適用所有航線；找人只在紐約）：派人找人的結果、關門後的延誤（實際秒）與扣分、卸下的行李件數、拉掉的旅客數 */
   search?: 'found' | 'notFound' | null;
   closeDelay?: number;
   delayPenalty?: number;

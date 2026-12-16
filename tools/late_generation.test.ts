@@ -15,7 +15,9 @@ for (const rank of [0, 1, 4]) {
     for (const d of DESTS) {
       let late = 0, story = 0, multi = 0;
       for (let i = 0; i < N; i++) {
-        const f = generateFlight(d, save, rank, challenge);
+        const f0 = generateFlight(d, save, rank, challenge);
+        // Issue #45 方案 B：叫不來的未到旅客（紐約以外 30%）是另一種旅客，另外在 noshow.test 測；這裡只看遲到旅客事件
+        const f = { ...f0, late: f0.late.filter((p) => !p.unreachable) };
         if (f.late.length) late++;
         if (f.late.length > 1) multi++;
         if (f.late.some((p) => p.featured)) story++;

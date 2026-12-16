@@ -3,6 +3,7 @@
 使用 ?speed= 測試模式開放的 window.__fmb 操作遊戲狀態；按鈕一律透過畫面上的 .fc-call 觸發。
 """
 import asyncio, json, sys
+AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
 from playwright.async_api import async_playwright
 
 FILE, OUT = sys.argv[1], sys.argv[2].rstrip('/') + '/'
@@ -13,6 +14,7 @@ def check(name, cond, info=''):
 
 # 確保本班有 1 位可控制的遲到旅客；t 設在 Final Call 前一點點
 SETUP = """(o) => { const g = __fmb;
+  g.late = g.late.filter((l) => !l.unreachable); // Issue #45：叫不來的未到旅客（紐約以外 30%）另外在 gate_close_all 測；這支只測遲到旅客
   if (!g.late.length) { const src = g.pax[g.pax.length - 1]; const p = JSON.parse(JSON.stringify(src));
     Object.assign(p, { id: 9001, name: '測試遲到旅客', state: 'waiting', status: 'pending', issue: 'late', origIssue: 'late', boarded: false, scanned: false, line: undefined });
     g.late.push(p); }
@@ -145,7 +147,7 @@ async def main():
         await click_call(pg)
         s = await pg.evaluate(STATE)
         check('第 2 次仍不回應（固定條件，不重骰）', s['calls'] == 2 and s['late'] and not s['late'][0]['c'], s['late'])
-        await pg.wait_for_function("() => !!window.__fmb_result", timeout=60000)
+        await pg.evaluate(AUTO_CLOSE); await pg.wait_for_function("() => !!window.__fmb_result", timeout=120000)
         await pg.wait_for_timeout(300)
         res = await pg.evaluate("() => { const r = window.__fmb_result; return r ? { total: r.total, boarded: r.boarded, boardable: r.boardable, notBoarded: r.waitingLeft, playerDenied: r.playerDenied, otherFlight: r.redirected, deniedDocs: r.validDenied, noShow: r.noShow, early: r.early, calls: r.manualCalls, sceneN: __fmb.pax.length } : null; }")
         ok_identity = res and res['boarded'] + res['notBoarded'] + res['playerDenied'] == res['boardable'] and res['boardable'] + res['otherFlight'] + res['deniedDocs'] == res['total']
@@ -168,9 +170,9 @@ async def main():
         ctx, pg, errs = await start(b, speed='3')
         await pg.evaluate(SETUP, {'respond': 0, 'travel': 12}); await pg.wait_for_timeout(200)
         await pg.evaluate("() => { const g = __fmb; g.manualCalls = 2; g.pax.forEach((p) => { if (['queue','counter','waiting'].includes(p.state)) { p.state = 'done'; p.boarded = true; p.status = 'boarded'; } }); }")
-        await pg.wait_for_function("() => __fmb.ended", timeout=15000)
-        check('只剩不會抵達、也不能再廣播的旅客：提早結束登機', await pg.evaluate("__fmb.ended && __fmb.t < __fmb.total"))
-        await pg.wait_for_function("() => !!window.__fmb_result", timeout=15000)
+        await pg.wait_for_function("() => __fmb.ended || !!__fmb.gateClose", timeout=15000)  # Issue #45：未抵達的旅客先進關門名單
+        check('只剩不會抵達、也不能再廣播的旅客：提早停止登機（進關門名單）', await pg.evaluate("(__fmb.ended || !!__fmb.gateClose) && __fmb.t < __fmb.total"))
+        await pg.evaluate(AUTO_CLOSE); await pg.wait_for_function("() => !!window.__fmb_result", timeout=120000)
         r5 = await pg.evaluate("() => ({ early: __fmb_result.early, noShow: __fmb_result.noShow, score: __fmb_result.score, timeLeft: __fmb_result.timeLeft })")
         check('有旅客未抵達時：不算提前完成、沒有提前完成獎勵', r5['early'] is False and r5['noShow'] == 1, r5)
         await ctx.close()
@@ -213,12 +215,12 @@ async def main():
         # ---- 7. 時間平衡（PR #7 玩家實測回饋）：倒數 3:30、場內清空提早進入 Final Call、停止登機 ----
         ctx, pg, errs = await start(b)
         tm = await pg.evaluate("() => ({ txt: document.querySelector('.htime')?.textContent, sec: __fmb.flightSec, total: __fmb.total, rpg: __fmb.rpg })")
-        check('每班倒數 3:30（210 遊戲秒＝126 真實秒，1 遊戲秒＝0.6 真實秒不變）', tm['txt'] in ('03:30', '03:29') and tm['sec'] == 210 and abs(tm['total'] - 126) < 1e-9 and tm['rpg'] == 0.6, tm)
+        check('東京倒數 3:15（Issue #45 由 3:30 縮短；195 遊戲秒＝117 真實秒，1 遊戲秒＝0.6 真實秒不變）', tm['txt'] in ('03:15', '03:14') and tm['sec'] == 195 and abs(tm['total'] - 117) < 1e-9 and tm['rpg'] == 0.6, tm)
         await ctx.close()
 
         # 7a. 場內在 60% 前清空、仍有遲到旅客 → 提早進入最後登機（只一次），不瞬移；廣播後抵達、處理完正常結算
         CLEAR = "() => { const g = __fmb; g.globals.forEach((x) => x.fired = true); g.pax.forEach((p) => { if (['queue','counter','waiting'].includes(p.state)) { p.state = 'done'; p.boarded = true; p.status = 'boarded'; p.returnAt = undefined; p.denyAt = undefined; } }); }"
-        EARLY = "(o) => { const g = __fmb; if (!g.late.length) { const src = g.pax[g.pax.length - 1]; const p = JSON.parse(JSON.stringify(src)); Object.assign(p, { id: 9001, name: '測試遲到旅客', state: 'waiting', status: 'pending', issue: 'late', origIssue: 'late', need: null, boarded: false, scanned: false, line: undefined }); g.late.push(p); } g.late.forEach((l) => Object.assign(l, { spawnAt: g.total * 2, respondOnCall: o.respond, callTravel: o.travel, contacted: false, need: null })); g.t = g.baseTotal * o.at; }"
+        EARLY = "(o) => { const g = __fmb; g.late = g.late.filter((l) => !l.unreachable); if (!g.late.length) { const src = g.pax[g.pax.length - 1]; const p = JSON.parse(JSON.stringify(src)); Object.assign(p, { id: 9001, name: '測試遲到旅客', state: 'waiting', status: 'pending', issue: 'late', origIssue: 'late', need: null, boarded: false, scanned: false, line: undefined }); g.late.push(p); } g.late.forEach((l) => Object.assign(l, { spawnAt: g.total * 2, respondOnCall: o.respond, callTravel: o.travel, contacted: false, need: null })); g.t = g.baseTotal * o.at; }"
         ctx, pg, errs = await start(b)
         await pg.evaluate(EARLY, {'respond': 1, 'travel': 12, 'at': 0.45}); await pg.evaluate(CLEAR); await pg.wait_for_timeout(400)
         s = await pg.evaluate(STATE)
@@ -254,7 +256,7 @@ async def main():
                 await pg.click('.act2 .u-scan')
             elif await pg.locator('.act-grid .u-board').count(): await pg.click('.act-grid .u-board')
             await pg.wait_for_timeout(250)
-        await pg.wait_for_function("() => !!window.__fmb_result", timeout=20000)
+        await pg.evaluate(AUTO_CLOSE); await pg.wait_for_function("() => !!window.__fmb_result", timeout=120000)
         r7 = await pg.evaluate("() => { const r = __fmb_result; return { early: r.early, noShow: r.noShow, boarded: r.boarded, boardable: r.boardable, notBoarded: r.waitingLeft, playerDenied: r.playerDenied, total: r.total, otherFlight: r.redirected, deniedDocs: r.validDenied }; }")
         check('遲到旅客最後到場並完成登機：未抵達 0、人數恆等式成立', r7['noShow'] == 0 and r7['boarded'] + r7['notBoarded'] + r7['playerDenied'] == r7['boardable'] and r7['boardable'] + r7['otherFlight'] + r7['deniedDocs'] == r7['total'], r7)
         check('沒有程式錯誤（提早進入最後登機）', not errs, errs)
@@ -269,7 +271,7 @@ async def main():
         await pg.screenshot(path=OUT + 'desktop_stop_boarding.png')
         t_before = await pg.evaluate("__fmb.t")
         await pg.click('.u-stop')
-        await pg.wait_for_function("() => !!window.__fmb_result", timeout=15000)
+        await pg.evaluate(AUTO_CLOSE); await pg.wait_for_function("() => !!window.__fmb_result", timeout=120000)
         r = await pg.evaluate("() => { const r = __fmb_result; return { early: r.early, noShow: r.noShow, boarded: r.boarded, boardable: r.boardable, notBoarded: r.waitingLeft, playerDenied: r.playerDenied, total: r.total, otherFlight: r.redirected, deniedDocs: r.validDenied, timeLeft: r.timeLeft, log: r.log.filter((x) => x.includes('停止登機')) }; }")
         check('按「停止登機」立即結算一次', r['log'] and r['timeLeft'] > 0, r)
         check('停止登機：未抵達 1 位、不算提前完成（沒有提前完成獎勵）', r['noShow'] == 1 and r['early'] is False, r)
@@ -280,7 +282,7 @@ async def main():
         # 7c. 沒有遲到旅客、場內在 60% 前清空 → 正常提早結算，不強制廣播
         ctx, pg, errs = await start(b)
         await pg.evaluate("() => { const g = __fmb; g.late.length = 0; g.t = g.baseTotal * 0.45; }"); await pg.evaluate(CLEAR)
-        await pg.wait_for_function("() => !!window.__fmb_result", timeout=15000)
+        await pg.evaluate(AUTO_CLOSE); await pg.wait_for_function("() => !!window.__fmb_result", timeout=120000)
         r = await pg.evaluate("() => ({ early: __fmb_result.early, fc: !!__fmb.finalCalled, noShow: __fmb_result.noShow, timeLeft: __fmb_result.timeLeft })")
         check('沒有遲到旅客：場內清空即提前完成（有提前完成獎勵），不觸發最後登機', r['early'] is True and not r['fc'] and r['noShow'] == 0 and r['timeLeft'] > 0, r)
         await ctx.close()
