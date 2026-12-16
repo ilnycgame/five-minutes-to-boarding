@@ -33,7 +33,8 @@ export const rankOf = (xp: number) => {
 export const DESTS: Destination[] = [
   {
     id: 'tyo', city: '東京', cityEn: 'TOKYO', code: 'NRT', flightNo: 'FM 102', minRank: 0,
-    pax: 10, flightSec: 210, groups: 3, issueRate: 0.3, color: '#F6C6C6',
+    pax: 10, flightSec: 195, groups: 3, // Issue #45：3:30 → 3:15（Iris 2026-12-16）
+    issueRate: 0.3, color: '#F6C6C6',
     weights: { scanFail: 3, bigBag: 2, seatChange: 2, wrongGate: 2, wheelchair: 1 },
     globals: [], reward: 60,
     kinds: ['business', 'vacation', 'student', 'family', 'rush'],
@@ -41,7 +42,8 @@ export const DESTS: Destination[] = [
   },
   {
     id: 'sel', city: '首爾', cityEn: 'SEOUL', code: 'ICN', flightNo: 'FM 218', minRank: 0,
-    pax: 12, flightSec: 240, groups: 3, issueRate: 0.38, color: '#B8E0D2',
+    pax: 12, flightSec: 225, groups: 3, // Issue #45：4:00 → 3:45
+    issueRate: 0.38, color: '#B8E0D2',
     weights: { dupSeat: 3, seatChange: 3, bigBag: 2, scanFail: 2, late: 1 },
     globals: ['gateChange'], reward: 75,
     kinds: ['student', 'vacation', 'business', 'rush', 'family'],
@@ -49,7 +51,8 @@ export const DESTS: Destination[] = [
   },
   {
     id: 'bkk', city: '曼谷', cityEn: 'BANGKOK', code: 'BKK', flightNo: 'FM 365', minRank: 1,
-    pax: 13, flightSec: 240, groups: 4, issueRate: 0.42, color: '#FFE6A7',
+    pax: 13, flightSec: 225, groups: 4, // Issue #45：4:00 → 3:45
+    issueRate: 0.42, color: '#FFE6A7',
     weights: { bigBag: 4, wrongGate: 2, late: 2, seatChange: 1, passport: 1, wheelchair: 1 },
     globals: ['gateChange'], reward: 95,
     kinds: ['vacation', 'family', 'vacation', 'rush', 'elder'],
@@ -57,7 +60,8 @@ export const DESTS: Destination[] = [
   },
   {
     id: 'par', city: '巴黎', cityEn: 'PARIS', code: 'CDG', flightNo: 'FM 470', minRank: 2,
-    pax: 14, flightSec: 300, groups: 4, issueRate: 0.48, color: '#D9CBEF',
+    pax: 14, flightSec: 285, groups: 4, // Issue #45：5:00 → 4:45
+    issueRate: 0.48, color: '#D9CBEF',
     weights: { passport: 3, wheelchair: 2, scanFail: 2, dupSeat: 2, wrongGate: 1, late: 1 },
     globals: ['gateChange', 'captain'], reward: 120, challenge: '特殊挑戰：本航班可能接獲「停止登機時間提前 30 秒」的通知，屆時會以航班事件告知。',
     kinds: ['business', 'elder', 'vacation', 'special', 'family'],
@@ -65,7 +69,7 @@ export const DESTS: Destination[] = [
   },
   {
     id: 'nyc', city: '紐約', cityEn: 'NEW YORK', code: 'JFK', flightNo: 'FM 588', minRank: 3,
-    pax: 16, flightSec: 330, groups: 4, issueRate: 0.55, color: '#A8D8EA', // Issue #40：5:00 → 5:30（Iris 2026-12-15）
+    pax: 16, flightSec: 315, groups: 4, issueRate: 0.55, color: '#A8D8EA', // Issue #40：5:00 → 5:30（Iris 2026-12-15）；Issue #45：5:30 → 5:15（Iris 2026-12-16）
     weights: { passport: 3, late: 3, scanFail: 2, dupSeat: 2, bigBag: 2, wrongGate: 2, wheelchair: 1, seatChange: 1 },
     globals: ['gateChange', 'captain'], reward: 150, challenge: '特殊挑戰：本航班可能接獲「停止登機時間提前 30 秒」的通知，屆時會以航班事件告知。',
     kinds: ['business', 'rush', 'business', 'vacation', 'special', 'family'],

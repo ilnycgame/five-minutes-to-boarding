@@ -92,7 +92,7 @@ async def main():
         # ===== 4. 紐約（QA 固定情境）：時間到還有人排隊 → 先延長登機；上限到 → 關門，在場沒登機的改搭下一班、查托運 =====
         ctx, pg, errs = await ctx_with(b, QA, 'qa=noshow&bags=1', speed=SPEED)
         await start(pg, '紐約')
-        check('紐約：倒數 5:30（330 遊戲秒）', await ev(pg, "Math.round(__fmb.total / __fmb.rpg)") == 330, await ev(pg, "__fmb.total / __fmb.rpg"))
+        check('紐約：倒數 5:15（315 遊戲秒；Issue #45 由 5:30 縮短）', await ev(pg, "Math.round(__fmb.total / __fmb.rpg)") == 315, await ev(pg, "__fmb.total / __fmb.rpg"))
         await to_time_up(pg, 2)
         await wait(pg, "() => !!__fmb.ot", 5000)
         check('紐約：時間到先延長登機，不立刻關門拉行李', await ev(pg, "!!__fmb.ot && !__fmb.gateClose"))

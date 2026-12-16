@@ -215,12 +215,12 @@ async def main():
         # ---- 7. 時間平衡（PR #7 玩家實測回饋）：倒數 3:30、場內清空提早進入 Final Call、停止登機 ----
         ctx, pg, errs = await start(b)
         tm = await pg.evaluate("() => ({ txt: document.querySelector('.htime')?.textContent, sec: __fmb.flightSec, total: __fmb.total, rpg: __fmb.rpg })")
-        check('每班倒數 3:30（210 遊戲秒＝126 真實秒，1 遊戲秒＝0.6 真實秒不變）', tm['txt'] in ('03:30', '03:29') and tm['sec'] == 210 and abs(tm['total'] - 126) < 1e-9 and tm['rpg'] == 0.6, tm)
+        check('東京倒數 3:15（Issue #45 由 3:30 縮短；195 遊戲秒＝117 真實秒，1 遊戲秒＝0.6 真實秒不變）', tm['txt'] in ('03:15', '03:14') and tm['sec'] == 195 and abs(tm['total'] - 117) < 1e-9 and tm['rpg'] == 0.6, tm)
         await ctx.close()
 
         # 7a. 場內在 60% 前清空、仍有遲到旅客 → 提早進入最後登機（只一次），不瞬移；廣播後抵達、處理完正常結算
         CLEAR = "() => { const g = __fmb; g.globals.forEach((x) => x.fired = true); g.pax.forEach((p) => { if (['queue','counter','waiting'].includes(p.state)) { p.state = 'done'; p.boarded = true; p.status = 'boarded'; p.returnAt = undefined; p.denyAt = undefined; } }); }"
-        EARLY = "(o) => { const g = __fmb; if (!g.late.length) { const src = g.pax[g.pax.length - 1]; const p = JSON.parse(JSON.stringify(src)); Object.assign(p, { id: 9001, name: '測試遲到旅客', state: 'waiting', status: 'pending', issue: 'late', origIssue: 'late', need: null, boarded: false, scanned: false, line: undefined }); g.late.push(p); } g.late.forEach((l) => Object.assign(l, { spawnAt: g.total * 2, respondOnCall: o.respond, callTravel: o.travel, contacted: false, need: null })); g.t = g.baseTotal * o.at; }"
+        EARLY = "(o) => { const g = __fmb; g.late = g.late.filter((l) => !l.unreachable); if (!g.late.length) { const src = g.pax[g.pax.length - 1]; const p = JSON.parse(JSON.stringify(src)); Object.assign(p, { id: 9001, name: '測試遲到旅客', state: 'waiting', status: 'pending', issue: 'late', origIssue: 'late', need: null, boarded: false, scanned: false, line: undefined }); g.late.push(p); } g.late.forEach((l) => Object.assign(l, { spawnAt: g.total * 2, respondOnCall: o.respond, callTravel: o.travel, contacted: false, need: null })); g.t = g.baseTotal * o.at; }"
         ctx, pg, errs = await start(b)
         await pg.evaluate(EARLY, {'respond': 1, 'travel': 12, 'at': 0.45}); await pg.evaluate(CLEAR); await pg.wait_for_timeout(400)
         s = await pg.evaluate(STATE)

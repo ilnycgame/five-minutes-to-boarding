@@ -178,6 +178,8 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
   }
   // V6.5（Issue #15）：每位旅客都有托運資料（0～2 件），關門後查未登機名單時使用。Issue #45：由紐約推廣到所有航線
   if (isGateCheckRoute(dest.id)) [...pax, ...late].forEach((p) => { p.checkedBags = makeCheckedBags(); });
+  // Issue #45：叫不來的旅客一定有托運（1～2 件，沿用 1 件與 2 件的相對比例），停止登機後一定要拉行李
+  late.forEach((p) => { if (p.unreachable) while (!p.checkedBags || !p.checkedBags.length) p.checkedBags = makeCheckedBags(); });
   return { pax, late };
 }
 
