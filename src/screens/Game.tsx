@@ -15,7 +15,7 @@ import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, clas
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk, talkableCount } from '../talk';
 import { useFocusTrap } from '../focusTrap';
-import { GROUP_BANNER_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, groupBannerText, groupCardText, hudCards, stepTag, speakerId } from '../mainHud';
+import { GROUP_BANNER_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, groupBannerText, groupCardText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
@@ -1159,8 +1159,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {/* 設計檢查第 9 項：組別開放時 1 秒橫幅 */}
       {groupBanner && !T && !closing && !g.gateClose && !g.stroller && !g.wc && <div key={groupBanner.id} className="grp-banner" role="status">{groupBannerText(groupBanner.n)}</div>}
 
-      {/* ===== Final Call Phase 1：最後登機卡片（只在進入最後登機後出現） ===== */}
-      {g.finalCalled && !closing && !g.gateClose && (() => {
+      {/* ===== Final Call Phase 1：最後登機卡片（只在進入最後登機後出現；延長登機時收起，見 mainHud.showFinalCallCard） ===== */}
+      {showFinalCallCard({ finalCalled: !!g.finalCalled, overtime: !!g.ot, closing, gateClose: !!g.gateClose }) && (() => {
         const sum = finalCallSummary(g.pax, g.late);
         const can = canReannounce(callState());
         const left = FC.MAX_MANUAL - g.manualCalls;
@@ -1301,7 +1301,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           crewBusy={crewIdle(g.crew) ? null : CREW_STATUS[g.crew.kind]} crewEta={crewEta(g.crew, g.t, RPG)}
           onTag={wcTag} onTransfer={wcTransfer} onReceive={() => wcReceive(wp.id)} /> : null;
       })()}
-      {wcPend && !closing && !g.gateClose && !g.finalCalled && <div className="wc-row-wrap">{wcRow}</div>}
+      {showStandaloneWcRow({ pending: !!wcPend, finalCalled: !!g.finalCalled, overtime: !!g.ot, closing, gateClose: !!g.gateClose }) && <div className="wc-row-wrap">{wcRow}</div>}
       {wcPend && !g.gateClose && <Img k="wc_personal_tagged" className="wc-scene-chair" alt="已貼行李條的自有輪椅，等機邊同事交接" />}
       {toast && <div key={toast.id} className="st-toast" role="status"><b>{toast.title}</b><span>{toast.sub}</span></div>}
 

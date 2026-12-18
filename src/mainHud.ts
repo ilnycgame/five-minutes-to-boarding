@@ -57,3 +57,21 @@ export function speakerId(o: { counter?: { id: number; line?: string }; waiting:
   if (w) return w.id;
   return o.queueSpeaker;
 }
+
+/**
+ * 最後登機廣播卡（含紐約手機橫向的 calm 版）要不要顯示。
+ * 設計檢查第 8 項：延長登機時已經不能再廣播（倒數已歸零）、也不能再派人找，廣播卡收起；
+ * 停止登機（closing）與關門核對（gateClose）時本來就不顯示。
+ */
+export function showFinalCallCard(o: { finalCalled: boolean; overtime: boolean; closing: boolean; gateClose: boolean }): boolean {
+  return o.finalCalled && !o.overtime && !o.closing && !o.gateClose;
+}
+
+/**
+ * 輪椅待交接列平常獨立顯示在左上；廣播卡出現時併進卡片裡。
+ * 延長登機時廣播卡收起，但交接輪椅仍可操作，所以改回獨立顯示，不讓按鈕跟著消失。
+ */
+export function showStandaloneWcRow(o: { pending: boolean; finalCalled: boolean; overtime: boolean; closing: boolean; gateClose: boolean }): boolean {
+  if (!o.pending || o.closing || o.gateClose) return false;
+  return !showFinalCallCard(o);
+}
