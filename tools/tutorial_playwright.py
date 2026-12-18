@@ -195,7 +195,8 @@ async def main():
         check('教學完成：存檔只記錄教學完成（班數、經驗、遊戲幣、紀錄、成就都沒有增加）', before['tutorial'] == 'done' and before['tutorialSeen'] and before['flights'] == 0 and before['xp'] == 0 and before['coins'] == 0 and before['records'] == [] and before['achievements'] == [] and before['best'] == {}, before)
         await pg.click('.tut-done .tut-go'); await wait(pg, "() => window.__fmb && !__fmb.tut && __fmb.pax.some((p) => p.state === 'counter')"); await pg.wait_for_timeout(400)
         n = await pg.evaluate("() => ({ n: __fmb.pax.length + __fmb.late.length, sec: __fmb.flightSec, t: document.querySelector('.hcard.timer .htime').textContent, coach: !!document.querySelector('.dlg.coach'), score: !!document.querySelector('.hcard.score:not(.tut-prog)'), flight: document.querySelector('.hflight b').textContent })")
-        check('完成後開始正式值勤：全新的東京 10 位旅客航班、倒數從 3:15 開始（Issue #45）、沒有前輩提示', n['n'] == 10 and n['sec'] == 195 and n['t'] in ('03:15', '03:14') and not n['coach'] and n['score'] and n['flight'] == 'FM 102', n)
+        # 設計檢查第 3 項：值勤中頂部不再顯示「評分」（結算才出現），所以正式值勤也沒有評分卡
+        check('完成後開始正式值勤：全新的東京 10 位旅客航班、倒數從 3:15 開始（Issue #45）、沒有前輩提示、頂部沒有評分卡', n['n'] == 10 and n['sec'] == 195 and n['t'] in ('03:15', '03:14') and not n['coach'] and not n['score'] and n['flight'] == 'FM 102', n)
         await pg.screenshot(path=OUT + 'desktop_real_flight.png')
         t0 = await pg.evaluate("__fmb.t"); await pg.wait_for_timeout(1500)
         check('正式航班的倒數會前進', await pg.evaluate("__fmb.t") > t0)

@@ -229,7 +229,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .fb-row.locked .fb-state { font-size: 15px; color: #fff; }
 .sd { flex: 1; padding: 18px; display: flex; flex-direction: column; }
 .sd-top { height: 150px; border-radius: 18px; position: relative; overflow: hidden; }
-.sd-plane2 { position: absolute; left: 24px; top: 26px; width: 170px; animation: bob 3s ease-in-out infinite; }
+.sd-plane2 { position: absolute; left: 24px; top: 14px; width: 150px; animation: bob 3s ease-in-out infinite; } /* 和左下角航線膠囊上下分開（間距約 27px） */
 .sd-pax { position: absolute; right: 16px; bottom: -4px; height: 150px; }
 .sd-route { position: absolute; left: 16px; bottom: 12px; background: rgba(255,255,255,.9); font-weight: 900; padding: 3px 14px; border-radius: 999px; color: #45556C; }
 .sd-stats .dim { opacity: .25; }
@@ -806,7 +806,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .m960 .sd { flex: 1; padding: 10px; display: flex; flex-direction: column; min-height: 0; }
 .m960 .sd-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-right: 2px; }
 .m960 .sd-top { height: 92px; }
-.m960 .sd-plane2 { width: 120px; top: 14px; }
+.m960 .sd-plane2 { left: 160px; top: 12px; width: 110px; } /* 手機橫幅只有 92px 高，上下放不開：飛機移到航線膠囊右側、旅客插圖左側 */
 .m960 .sd-pax { height: 98px; }
 .m960 .sd-route { font-size: var(--fmin); }
 .m960 .sd-title { font-size: 28px; margin-top: 6px; }
@@ -1448,3 +1448,90 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 @keyframes stucktop { 0% { opacity: 0; } 6% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stuck-hint.side { animation: none; } .stuck-hint.top { animation-duration: 6s; animation-name: stuckfade; } }
 @keyframes stuckfade { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ==============================================================   設計檢查（Iris 2026-12-16）第 3、4、9 項：主畫面資訊分層
+   原則：同一時間最多注意三樣東西。頂部：倒數（最大）＋目前登機組別為主，已登機為次，航班資訊縮成左上一行小字；
+   評分不在值勤中顯示；「最後登機」只留廣播卡一處（手機是頂部下方的細長條）；組別開放有 1 秒橫幅；步驟併進大按鈕。
+   ===================================================================== */
+/* 航班資訊：左上一行小字（不再是一張卡） */
+/* 資訊列容器橫跨整個頂部，空白處不能攔點擊（手機的最後登機細長條、輪椅待交接列就在左上小字下方） */
+.hud2 { align-items: flex-start; pointer-events: none; }
+.hud2 > * { pointer-events: auto; }
+.hcard.flight { align-self: flex-start; min-width: 0; padding: 5px 14px; border-radius: 999px; background: rgba(255,255,255,.88); box-shadow: 0 3px 10px rgba(80,60,90,.12); }
+.hcard.flight .hflight { gap: 7px; font-size: 15px; }
+.hcard.flight .hflight b { font-size: 17px; }
+.hcard.flight .hcity { font-size: 15px; }
+.hcard.flight .harrow { font-size: 13px; }
+.hcard.flight .hgate { font-size: 13px; padding: 1px 8px; border-radius: 8px; }
+.hcard.flight .hstate { font-size: 14px; }
+/* 主要：目前登機、倒數（最大）；次要：已登機（較小、較淡） */
+.hcard.primary { align-self: stretch; }
+.hcard.group.primary { min-width: 132px; }
+.hcard.group.primary .hval { font-size: 28px; }
+.hcard.timer.primary { min-width: 188px; }
+.hcard.timer.primary .htime { font-size: 48px; }
+.hcard.secondary { align-self: flex-start; min-width: 96px; padding: 18px 12px 7px; background: rgba(255,255,255,.9); box-shadow: 0 3px 10px rgba(80,60,90,.12); }
+.hcard.secondary .hval { font-size: 18px; }
+.hcard.secondary .hval small { font-size: 12.5px; }
+.hcard.secondary .htag { font-size: 13px; }
+.hcard.secondary .hprog { min-width: 70px; height: 5px; }
+.hpause { align-self: stretch; }
+/* 最後登機卡（電腦版）：航班資訊變成一行後往上移，貼在左上那行小字下方 */
+.fc-card { top: 58px; }
+.wc-row-wrap { top: 62px; }
+/* 組別開放橫幅（1 秒） */
+.grp-banner { position: absolute; left: 38%; top: 58px; z-index: 57; transform: translateX(-50%); padding: 8px 28px; border-radius: 999px; background: linear-gradient(#8ED1B2, #66B893); color: #fff; font-size: 26px; font-weight: 900; white-space: nowrap; box-shadow: 0 0 0 4px #fff, 0 8px 20px rgba(60,120,90,.28); pointer-events: none; animation: grpban 1s ease forwards; }
+@keyframes grpban { 0% { opacity: 0; transform: translate(-50%, -8px) scale(.94); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .grp-banner { animation: grpfade 1s steps(1, end) forwards; } }
+@keyframes grpfade { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+/* 步驟小字併進大按鈕（取代獨立步驟列） */
+.step-tag { position: absolute; right: 18px; top: -11px; z-index: 2; padding: 1px 10px; border-radius: 999px; background: linear-gradient(#7FB2E6, #5B92CF); color: #fff; font-size: 13px; font-weight: 900; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 2px #fff; }
+
+/* ---- 手機橫向 ---- */
+.m960 .hcard.flight { padding: 2px 12px; }
+.m960 .hcard.flight .hflight { gap: 5px; }
+.m960 .hcard.flight .hflight b { font-size: max(16px, var(--fmin)); }
+.m960 .hcard.flight .hcity, .m960 .hcard.flight .hgate { font-size: var(--fmin); }
+.m960 .hcard.flight .harrow { font-size: var(--fmin); }
+.m960 .hcard.flight .hgate { padding: 0 6px; }
+.m960 .hcard.group.primary { min-width: 0; }
+.m960 .hcard.group.primary .hval { font-size: 24px; }
+.m960 .hcard.timer.primary { min-width: 128px; }
+.m960 .hcard.timer.primary .htime { font-size: 36px; }
+.m960 .hcard.secondary { padding: 2px 8px 4px; }
+.m960 .hcard.secondary .hval { font-size: max(16px, var(--fmin)); }
+.m960 .hcard.secondary .hval small, .m960 .hcard.secondary .htag { font-size: var(--fmin); }
+.m960 .hcard.secondary .hprog { min-width: 56px; }
+.m960 .wc-row-wrap { top: 46px; }
+/* 最後登機：手機改成貼在頂部下方的細長條（一列：標籤＋人數＋再次廣播＋詳情），不蓋住場景中的「還有 N 位排隊」。
+   名單、協尋線索等展開內容排在細長條下一列 */
+.m960 .fc-card, .m960 .fc-card.calm { top: 46px; width: min(620px, calc(var(--fw) - 450px - var(--safe-l) - var(--safe-r))); flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 4px; padding: 2px 8px; border-radius: 14px; }
+.m960 .fc-card > * { order: 2; flex-basis: 100%; }
+.m960 .fc-card > .fc-head { order: 0; flex: 0 0 auto; }
+.m960 .fc-card > .fc-bar { order: 0; flex: 1 1 0; min-width: 0; }
+.m960 .fc-card > .fc-foot { order: 1; flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
+.m960 .fc-card > .fc-foot .fc-why { flex: 0 1 auto; min-width: 0; }
+.m960 .fc-card.calm > .fc-foot { flex: 0 0 300px; }
+.m960 .fc-card.calm > .fc-foot > .fc-cluebtn span { white-space: nowrap; }
+.m960 .grp-banner { top: 46px; font-size: max(20px, var(--fbody)); padding: 4px 20px; }
+.m960 .step-tag { right: 12px; top: -12px; font-size: var(--fmin); padding: 0 8px; }
+/* 細長條放不下「詳情」兩字：改成 ▾／▴ 小箭頭（和極小螢幕相同），按鈕仍是 44px 觸控區 */
+.m960 .fc-card .fc-head i { font-size: 0; }
+.m960 .fc-card .fc-head i::after { content: '▾'; font-size: var(--fmin); }
+.m960 .fc-card.open .fc-head i::after { content: '▴'; }
+.m960 .fc-card .fc-head { gap: 6px; }
+.m960 .fc-card > .fc-foot .fc-call { padding: 2px 12px; }
+.fc-why-in { display: none; }
+/* 手機細長條：不能廣播的原因改寫在按鈕裡（取代「剩 N 次」），不另外佔一欄 */
+.m960 .fc-card:not(.calm) > .fc-foot .fc-why { display: none; }
+.m960 .fc-card:not(.calm) .fc-call:disabled { flex-direction: column; gap: 0; line-height: 1.15; }
+.m960 .fc-card:not(.calm) .fc-call:disabled .fc-left { display: none; }
+.m960 .fc-card:not(.calm) .fc-call:disabled .fc-why-in { display: block; font-size: var(--fmin); }
+/* 極小螢幕（.tiny）：頂部資訊卡較寬，細長條縮窄、只留「未抵達」人數（場內人數在「詳情」裡） */
+.m960.tiny .fc-card, .m960.tiny .fc-card.calm { top: 46px; width: calc(var(--fw) - 500px - var(--safe-l) - var(--safe-r)); }
+.m960.tiny .fc-card .fc-head > span:nth-of-type(2) { display: none; }
+.m960.tiny .fc-card.calm > .fc-foot { flex: 0 1 280px; }
+.m960.tiny .fc-card.calm .fc-chip { display: none; } /* 頂部「目前登機」卡已寫「最後登機」，極小螢幕把位置讓給狀態文字 */
+.m960.tiny .fc-card.calm .fc-more { font-size: 0; min-width: var(--tap); }
+.m960.tiny .fc-card.calm .fc-more::after { content: '▾'; font-size: var(--fmin); }
+.m960.tiny .fc-card.calm.open .fc-more::after { content: '▴'; }
