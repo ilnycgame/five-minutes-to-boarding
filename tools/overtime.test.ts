@@ -10,7 +10,7 @@ const P = (o: Record<string, unknown>) => ({ state: 'queue', boarded: false, sta
 const L = (o: Record<string, unknown>) => ({ id: 1, name: 'x', state: 'waiting', spawnAt: 999, contacted: false, origIssue: null, validDenial: false, ...o });
 
 ok('上限 30 實際秒（Iris 2026-12-15）', OVERTIME.MAX_SEC === 30);
-ok('Issue #45：五條航線倒數各縮短 15 秒（3:15／3:45／3:45／4:45／5:15）', DESTS.find((d) => d.id === 'nyc')!.flightSec === 315 && DESTS.filter((d) => d.id !== 'nyc').map((d) => d.flightSec).join() === '195,225,225,285', DESTS.map((d) => [d.id, d.flightSec]));
+ok('Issue #45＋設計檢查方案 A：五條航線 Lv.0 倒數（3:00／3:35／3:45／4:45／5:15）', DESTS.find((d) => d.id === 'nyc')!.flightSec === 315 && DESTS.filter((d) => d.id !== 'nyc').map((d) => d.flightSec).join() === '180,215,225,285', DESTS.map((d) => [d.id, d.flightSec]));
 
 // 場內待處理
 const scene = [P({ state: 'queue' }), P({ state: 'counter' }), P({ state: 'waiting', returnAt: 10 }), P({ state: 'waiting', denyAt: 10 }), P({ state: 'waiting' }),

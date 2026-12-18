@@ -33,7 +33,7 @@ export const rankOf = (xp: number) => {
 export const DESTS: Destination[] = [
   {
     id: 'tyo', city: '東京', cityEn: 'TOKYO', code: 'NRT', flightNo: 'FM 102', minRank: 0,
-    pax: 10, flightSec: 195, groups: 3, // Issue #45：3:30 → 3:15（Iris 2026-12-16）
+    pax: 10, flightSec: 180, groups: 3, // Issue #45：3:30 → 3:15（Iris 2026-12-16）；設計檢查方案 A：3:15 → 3:00（Iris 2026-12-18）
     issueRate: 0.3, color: '#F6C6C6',
     weights: { scanFail: 3, bigBag: 2, seatChange: 2, wrongGate: 2, wheelchair: 1 },
     globals: [], reward: 60,
@@ -42,7 +42,7 @@ export const DESTS: Destination[] = [
   },
   {
     id: 'sel', city: '首爾', cityEn: 'SEOUL', code: 'ICN', flightNo: 'FM 218', minRank: 0,
-    pax: 12, flightSec: 225, groups: 3, // Issue #45：4:00 → 3:45
+    pax: 12, flightSec: 215, groups: 3, // Issue #45：4:00 → 3:45；設計檢查方案 A：3:45 → 3:35（Iris 2026-12-18）
     issueRate: 0.38, color: '#B8E0D2',
     weights: { dupSeat: 3, seatChange: 3, bigBag: 2, scanFail: 2, late: 1 },
     globals: ['gateChange'], reward: 75,
