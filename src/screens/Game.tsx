@@ -60,6 +60,8 @@ interface G {
   ot: Overtime | null; otSec?: number; pendingCloseMsg?: string;
   /** QA 固定情境（只在 VITE_FMB_QA 建置） */
   fx?: NoShowFixture | null;
+  /** 模擬分支（設計檢查 #1）：晚到排隊的一般旅客（?latefrac=&latewin=），到時間才進隊伍，不算遲到 */
+  pend?: (Pax & { arriveAt: number })[];
 }
 
 /** V6.5 關門名單全部處理完後，停留多久才進結算（實際毫秒；暫停時不計） */
@@ -141,6 +143,17 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (WC) applyWheelchairFlow(dest, pax);
     const flightSec = flightGameSeconds(dest); // 依航線 3:30～5:00（見 timing.ts）
     const total = flightSec * REAL_PER_GAME_SEC;
+    // 模擬分支（設計檢查 #1）：一部分一般旅客改在倒數 A～B% 才來排隊（總人數不變、不算遲到）
+    const SIMQ = new URLSearchParams(location.search);
+    const lateFrac = Number(SIMQ.get('latefrac')) || 0;
+    const [winA, winB] = (SIMQ.get('latewin') || '45-80').split('-').map((x) => Number(x) / 100);
+    let pend: (Pax & { arriveAt: number })[] = [];
+    if (lateFrac > 0) {
+      const cand = pax.filter((p) => p.group >= 2 && !p.featured && !p.stroller && !p.wcFlow).sort(() => Math.random() - 0.5);
+      const pick = cand.slice(0, Math.round(lateFrac * pax.length));
+      pend = pick.map((p) => ({ ...p, arriveAt: (winA + Math.random() * (winB - winA)) * total }));
+      pax = pax.filter((p) => !pick.includes(p));
+    }
     const order = new Map<number, number>();
     pax.forEach((p, i) => order.set(p.id, i));
     const globals: G['globals'] = [];
@@ -156,7 +169,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
-      noShow: isNoShowRoute(dest.id), gateCheck: isGateCheckRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
+      noShow: isNoShowRoute(dest.id), gateCheck: isGateCheckRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX, pend,
     };
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
@@ -191,7 +204,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 60% 時間（或場內提早清空、仍有旅客尚未抵達時）發布「最後登機廣播」，候機區旅客全部請回櫃檯；
   // 最後 1 分鐘提醒尚未登機人數。
   const groupOpenAt = (grp: number) => grp <= 1 ? 0 : g.tut ? (grp <= g.tut.open ? 0 : Infinity) : ((grp - 1) / dest.groups) * 0.6 * g.baseTotal; // 教學：組別由前輩引導開放
-  const FINAL_CALL = AUTO_FINAL_CALL;
+  const FINAL_CALL = Number(new URLSearchParams(location.search).get('fc')) || AUTO_FINAL_CALL; // 模擬分支：?fc=0.75 調整自動最後登機時間點
   const groupOpen = (grp: number) => grp === 0 || g.t >= groupOpenAt(grp);
   const allGroupsOpen = () => g.t >= groupOpenAt(dest.groups);
   const finalCall = () => g.t >= FINAL_CALL * g.baseTotal;
@@ -679,6 +692,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         p.line = p.issue ? undefined : p.wasResolved ? '問題處理好了，謝謝！' : '輪到我們這組了！';
       }
     }
+    // 模擬分支：晚到排隊的一般旅客
+    if (g.pend && g.pend.length) {
+      for (const np of g.pend) if (g.t >= np.arriveAt) { np.state = 'queue'; g.order.set(np.id, g.nextOrder++); g.pax.push(np); }
+      g.pend = g.pend.filter((np) => !g.pax.includes(np));
+    }
     // 趕到登機門的旅客
     for (const lp of g.late) {
       if (canArriveNow(lp, g.t, g.total, RPG, g.ot)) { // Issue #40：已聯繫上的旅客在延長登機期間趕到仍可登機
@@ -728,7 +746,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       else closeOrEnd(false);
       return;
     }
-    if (sceneEmpty()) {
+    if (sceneEmpty() && !(g.pend && g.pend.length)) {
       // Final Call Phase 1：場內清空但仍有旅客未抵達 → 提早進入最後登機（不再讓遲到旅客瞬間出現）；
       // 已在最後登機則等待或結束（見 finalCall.ts emptySceneAction）
       const act = emptySceneAction(callState());
