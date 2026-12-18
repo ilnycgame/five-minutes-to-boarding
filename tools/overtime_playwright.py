@@ -31,7 +31,17 @@ async def main():
             await wait(pg, "() => !!__fmb.ot", 5000)
             h = await ev(pg, HUD)
             check(f'{tag} 東京：時間到還有人排隊 → 進入延長登機（不直接結算）', h['ot'] and h['state'] == '延長登機' and not await ev(pg, '__fmb.ended'), h)
-            check(f'{tag} 東京：計時改顯示已延誤秒數（+0:xx）與上限', h['time'].startswith('+0:') and '30' in h['tag'], h)
+            check(f'{tag} 東京：計時改顯示已延誤秒數（+0:xx）與上限（／0:30）', h['time'].startswith('+0:') and '／0:30' in h['time'] and '延長登機' in h['tag'], h)
+            # 設計檢查第 7 項：計時卡的標籤不被右邊「評分」卡（或其標籤）蓋住；狀態字不是綠色
+            ov = await ev(pg, """(() => { const t = document.querySelector('.hcard.timer.overtime'); const tg = t.querySelector('.htag'); const r = tg.getBoundingClientRect();
+              const others = [...document.querySelectorAll('.hcard')].filter((c) => c !== t);
+              const hit = others.some((c) => { for (const el of [c, ...c.querySelectorAll('.htag')]) { const o = el.getBoundingClientRect(); if (o.width && r.right > o.left + 1 && r.left < o.right - 1 && r.bottom > o.top + 1 && r.top < o.bottom - 1) return true; } return false; });
+              const inCard = r.right <= t.getBoundingClientRect().right + 1 || getComputedStyle(tg).position === 'static';
+              const st = document.querySelector('.hstate'); const shown = st && getComputedStyle(st).display !== 'none';
+              return { hit, inCard, tagW: Math.round(r.width), text: tg.textContent, color: shown ? getComputedStyle(st).color : null, stText: st ? st.textContent : null }; })()""")
+            check(f'{tag} 東京：延長登機標籤沒有被「評分」等其他資訊卡蓋住（設計檢查第 7 項）', not ov['hit'] and ov['inCard'], ov)
+            if ov['color'] is not None:
+                check(f'{tag} 東京：航班狀態「延長登機」改用橘色、不是綠色（設計檢查第 7 項）', ov['stText'] == '延長登機' and ov['color'] == 'rgb(224, 129, 46)', ov)
             await pg.screenshot(path=OUT + f'{tag}_tyo_overtime.png')
             if not mob:  # 手機的櫃檯操作另有回歸（fullscreen／stroller）；這裡只看延長登機的畫面與結算
                 # 櫃檯旅客照一般流程處理（對話 → 掃描 → 確認登機；需要協助的旅客改按協助登機）
