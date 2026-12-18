@@ -15,7 +15,7 @@ import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, clas
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk, talkableCount } from '../talk';
 import { useFocusTrap } from '../focusTrap';
-import { GROUP_BANNER_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, groupBannerText, groupCardText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
+import { COUNTER_LED_MARQUEE_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, counterLedMarquee, counterLedText, groupCardText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
@@ -173,11 +173,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     setFeedback({ id: uiId('fb'), text, tone, who });
     fbTimer.current = window.setTimeout(() => setFeedback(null), ms);
   };
-  // 設計檢查第 9 項：組別開放時的 1 秒橫幅「第 N 組開始登機」（取代「目前登機」卡的靜默變化）
-  const [groupBanner, setGroupBanner] = useState<{ n: number; id: string } | null>(null);
-  const bannerTimer = useRef<number>();
-  const showGroupBanner = (n: number) => { window.clearTimeout(bannerTimer.current); setGroupBanner({ n, id: uiId('grp') }); bannerTimer.current = window.setTimeout(() => setGroupBanner(null), GROUP_BANNER_MS); };
-  useEffect(() => () => window.clearTimeout(bannerTimer.current), []);
+  // 櫃檯正面 LED：換組／最後登機時跑一次跑馬燈（約 2.5 秒），之後停回常駐靜態文字（取代舊的 1 秒浮動橫幅）
+  const [ledFx, setLedFx] = useState<{ text: string; id: string } | null>(null);
+  const ledTimer = useRef<number>();
+  const playLed = (text: string) => { window.clearTimeout(ledTimer.current); setLedFx({ text, id: uiId('led') }); ledTimer.current = window.setTimeout(() => setLedFx(null), COUNTER_LED_MARQUEE_MS); };
+  useEffect(() => () => window.clearTimeout(ledTimer.current), []);
   const [act, setAct] = useState<{ mood: StaffMood; id: string } | null>(null);
   const actTimer = useRef<number>();
   const staffAct = (mood: StaffMood, ms = 1400) => { window.clearTimeout(actTimer.current); setAct({ mood, id: uiId('act') }); actTimer.current = window.setTimeout(() => setAct(null), ms); };
@@ -629,7 +629,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 最後登機廣播（自動，每班只有一次；finalCalled 旗標保證時間門檻與場內清空不會重複觸發）
   function startFinalCall(reason: 'time' | 'early') {
     if (g.finalCalled) return;
-    g.finalCalled = true; g.fcReason = reason; g.fcAt = g.t; audio.play('pa');
+    g.finalCalled = true; g.fcReason = reason; g.fcAt = g.t; audio.play('pa'); playLed(counterLedMarquee({ kind: 'final' }));
     g.pax.forEach((p) => { if (p.state === 'waiting' && p.returnAt !== undefined && p.returnAt > g.t) p.returnAt = g.t + rnd(0.5, 3) * RPG; });
     // 設計檢查第 4 項：「最後登機」的細節（未抵達、場內人數、再次廣播）只放在廣播卡；地勤泡泡縮成一句話，2 秒後收起
     showFb(finalCallLine(reason), 'info', 'staff', FINAL_CALL_BUBBLE_MS);
@@ -712,8 +712,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     // 倒數警示
     const remainGame = (g.total - g.t) / RPG;
     if (!g.finalCalled && finalCall() && !g.stroller && !g.wc) startFinalCall('time');
-    // 設計檢查第 9 項：新組別開放時跳 1 秒橫幅（最後登機之後不再公告組別）
-    { const cg = currentGroup(); if (cg > (g.bannerGroup ?? 1)) { g.bannerGroup = cg; if (!g.finalCalled) showGroupBanner(cg); } } // 托運畫面關閉後才發布，不和托運搶畫面
+    // 新組別開放時櫃檯 LED 跑一次跑馬燈（最後登機之後不再公告組別）；托運／輪椅畫面關閉後才發布，不和它們搶畫面
+    { const cg = currentGroup(); if (cg > (g.bannerGroup ?? 1) && !g.stroller && !g.wc) { g.bannerGroup = cg; if (!g.finalCalled) playLed(counterLedMarquee({ kind: 'group', n: cg, allOpen: cg >= dest.groups })); } }
     if (!g.warned && remainGame <= 60 && !g.stroller && !g.wc) {
       g.warned = true; audio.play('warn');
       const inScene = g.pax.filter((p) => classifyPax(p) === 'notBoarded').length;
@@ -1021,6 +1021,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
 
   // 場景座標（背景圖放大倍率 S，與設定稿背景對齊）
   const S = 520 / 256, OX = 200, OY = 0;
+  // 櫃檯 LED（場景座標）：放在櫃檯正面、檯面下緣與飛機圖案之間的桃粉色帶上
+  // 正面範圍：圖 x 7–163（x 164 起為右側轉角接縫與 3D 側面）；左右各留約 6 圖 px → 圖 x 13–157
+  // 上下：檯面下緣約圖 y 46.5，飛機圖案頂端約圖 y 66；LED 高 34 → 自圖 y 47.5 起，底緣約在場景 383，飛機完整露出
+  const LED = { x: Math.round((514 + 13) * S - OX), y: Math.round((124 + 47.5) * S - OY), w: Math.round(144 * S) };
   const FEET = 506;
   const q = queue();
   const waiting = g.pax.filter((p) => p.state === 'waiting');
@@ -1048,6 +1052,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
 
   // ===== 教學：目前應該做的操作（依遊戲實際狀態推導）與前輩提示 =====
   const T = g.tut;
+  const ledText = counterLedText({ tutorialOpen: T?.open, finalCall: finalCall(), allOpen: allGroupsOpen(), current: currentGroup(), overtime: !!g.ot, closing, gateClose: !!g.gateClose });
+  const ledRun = ledFx && !closing && !g.gateClose ? ledFx : null;
   const tutCur = T ? g.pax[T.idx] : undefined;
   const tutFinished = !!tutCur && (tutCur.state === 'boarding' || tutCur.state === 'leaving');
   const tx: TutorialAction | null = T && tutCur && !tutFinished ? tutorialExpected({
@@ -1082,6 +1088,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         {/* 地勤（玩家角色，依狀態切換表情） */}
         <StaffImg key={act?.id || 'act-0'} g={save.staff} mood={mood} className="staff3" style={{ left: 1016, top: 150 }} />
         <Img k="fg_counter" className="counter2" style={{ left: 514 * S - OX, top: 124 * S - OY, width: 182 * S }} />
+        {/* 櫃檯正面 LED 燈箱：常駐顯示目前組別（靜態），換組／最後登機時跑一次跑馬燈。放在正面上半段，手機也在下方操作列之上 */}
+        <div className={`counter-led${ledRun ? ' fx' : ''}`} style={{ left: LED.x, top: LED.y, width: LED.w, ['--led-w' as any]: `${LED.w}px` }}>
+          <div className="cled-screen" role="status" aria-live="polite">
+            {ledRun && <span key={`${ledRun.id}-run`} className="cled-run" aria-hidden="true">{ledRun.text}</span>}
+            <span key={ledRun ? ledRun.id : 'still'} className="cled-text">{(() => { const [lab, val] = ledText.includes(' · ') ? ledText.split(' · ') : ['', ledText]; return <>{lab && <span className="cled-lab">{lab} ·</span>}<span>{val}</span></>; })()}</span>
+          </div>
+        </div>
         <Img k="p_scanner" className={`scanner3 ${g.scanning ? 'on' : ''} ${g.scanOk === true ? 'ok' : g.scanOk === false ? 'bad' : ''}`} style={{ left: 870, top: 262 }} />
         {scanTip && <div key={scanTip.id} className={`scan-tip ${scanTip.ok ? '' : 'fail'}`}>{scanTip.ok ? '✓ 登機證確認' : '✕ 無法讀取，請改用其他方式核對'}</div>}
         <div className={`wait-zone ${waiting.length ? 'on' : ''}`}><span>候機區{waiting.length ? ` ${waiting.length} 位` : ''}</span></div>
@@ -1164,7 +1177,6 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         <button className="hpause" disabled={closing} onClick={() => { if (g.ended) return; audio.play('click'); setPaused(true); }} aria-label="暫停"><Glyph name="pause" size={26} /></button>
       </div>
       {/* 設計檢查第 9 項：組別開放時 1 秒橫幅 */}
-      {groupBanner && !T && !closing && !g.gateClose && !g.stroller && !g.wc && <div key={groupBanner.id} className="grp-banner" role="status">{groupBannerText(groupBanner.n)}</div>}
 
       {/* ===== Final Call Phase 1：最後登機卡片（只在進入最後登機後出現；延長登機時收起，見 mainHud.showFinalCallCard） ===== */}
       {showFinalCallCard({ finalCalled: !!g.finalCalled, overtime: !!g.ot, closing, gateClose: !!g.gateClose }) && (() => {
