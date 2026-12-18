@@ -1100,7 +1100,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {wcExit && <Img key={wcExit} k="wc_ramp_handoff" className="wc-exit" alt="" />}
 
       {/* ===== HUD ===== */}
-      <div className={`hud2${T ? ' tut' : g.ot && !g.gateClose ? ' ot' : ''}`}>
+      <div className={`hud2${T ? ' tut' : g.ot && !g.gateClose ? ' ot' : ''}${g.gateClose ? ' closed' : ''}`}>
         {/* 設計檢查第 3 項：航班資訊縮成左上一行小字（開場看一次就夠），不再是一張和倒數一樣重的卡 */}
         <div className="hcard flight" aria-label="航班資訊">
           <div className="hflight">
@@ -1144,6 +1144,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               {/* 設計檢查第 7 項：標籤只寫「延長登機」，上限放在時間旁的小字，標籤不會被旁邊的卡蓋住 */}
               <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />延長登機</div>
               <div className="htime">+0:{String(otNow).padStart(2, '0')}<small className="hcap">／0:{String(OVERTIME.MAX_SEC).padStart(2, '0')}</small></div>
+            </div>
+          );
+          // 設計檢查 #5：關門後倒數已經沒有意義，不再顯示紅色 00:00，只寫「已關門」（整列也一起調暗）
+          if (g.gateClose) return (
+            <div key={k} className="hcard timer primary t-closed">
+              <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />停止登機</div>
+              <div className="htime">已關門</div>
             </div>
           );
           return (

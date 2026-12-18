@@ -63,24 +63,32 @@ export const ACHIEVEMENTS: AchDef[] = [
 ];
 
 // ===== 結算評語（依實際結果產生） =====
-export function makeComment(r: FlightResult): string[] {
+/** 評語的種類：結算畫面只顯示 1 句最重要的（設計檢查 #6），其餘收進「本班細節」 */
+export type CommentKind = 'violation' | 'pace' | 'sat' | 'events' | 'playerDenied' | 'noShow' | 'unreachable' | 'story' | 'default';
+export interface CommentLine { kind: CommentKind; text: string }
+/** 全部評語（依產生順序、不截斷）；文字與判斷條件和原本 makeComment 相同 */
+export function commentLines(r: FlightResult): CommentLine[] {
   const ratio = r.boardable ? r.boarded / r.boardable : 1;
-  const lines: string[] = [];
-  if (r.violations >= 2) lines.push('今天有幾次處理不符合規定，督導特別提醒：安全和規定永遠排在第一位。');
-  else if (r.violations === 1) lines.push('有一次處理不符合規定，還好督導及時攔下。下一班再仔細一點！');
-  if (r.early && r.waitingLeft === 0 && r.violations === 0) lines.push(pick(['旅客都處理完了還有時間喝口咖啡，效率滿分！', '所有旅客都處理完畢，登機門提前安靜下來，連督導都忍不住點頭。']));
-  else if (r.early && r.waitingLeft === 0) lines.push('旅客都處理完了，速度很快——下一班試著每一步都照規定來！');
-  else if (ratio >= 0.9 && r.violations === 0) lines.push(pick(['今天的登機門依然忙碌，但你成功讓大多數旅客順利出發！', '隊伍一個接一個前進，你的節奏穩得像機場廣播一樣準時。']));
-  else if (r.waitingLeft >= 3) lines.push(`停止登機時還有 ${r.waitingLeft} 位旅客沒處理到，下一班試著先處理已開放組別的旅客吧。`);
-  else if (ratio < 0.7) lines.push('今天的隊伍有點難纏，別灰心，熟悉流程後會越來越順。');
-  if (r.sat >= 85 && r.violations === 0) lines.push(pick(['好幾位旅客離開前特地回頭道謝，你的服務讓人印象深刻。', '旅客服務滿意度很高，今天的你是登機門的小太陽。']));
-  else if (r.sat < 60) lines.push('有些旅客等得有點久，試著多和旅客說明狀況，能讓大家安心不少。');
-  if (r.eventsTotal >= 3 && r.eventsGood / r.eventsTotal >= 0.8) lines.push('突發狀況一個接一個，你都沉著應對。');
-  if (r.playerDenied > 0) lines.push('有旅客其實還來得及登機，下次別太快請他改搭下一班喔。');
-  if (r.noShow) lines.push(r.manualCalls ? '已經再次廣播，但仍有旅客沒能趕到登機門。' : '有旅客最後沒有抵達登機門，下次最後登機時可以試試「再次廣播」。');
+  const lines: CommentLine[] = [];
+  const add = (kind: CommentKind, text: string) => { lines.push({ kind, text }); };
+  if (r.violations >= 2) add('violation', '今天有幾次處理不符合規定，督導特別提醒：安全和規定永遠排在第一位。');
+  else if (r.violations === 1) add('violation', '有一次處理不符合規定，還好督導及時攔下。下一班再仔細一點！');
+  if (r.early && r.waitingLeft === 0 && r.violations === 0) add('pace', pick(['旅客都處理完了還有時間喝口咖啡，效率滿分！', '所有旅客都處理完畢，登機門提前安靜下來，連督導都忍不住點頭。']));
+  else if (r.early && r.waitingLeft === 0) add('pace', '旅客都處理完了，速度很快——下一班試著每一步都照規定來！');
+  else if (ratio >= 0.9 && r.violations === 0) add('pace', pick(['今天的登機門依然忙碌，但你成功讓大多數旅客順利出發！', '隊伍一個接一個前進，你的節奏穩得像機場廣播一樣準時。']));
+  else if (r.waitingLeft >= 3) add('pace', `停止登機時還有 ${r.waitingLeft} 位旅客沒處理到，下一班試著先處理已開放組別的旅客吧。`);
+  else if (ratio < 0.7) add('pace', '今天的隊伍有點難纏，別灰心，熟悉流程後會越來越順。');
+  if (r.sat >= 85 && r.violations === 0) add('sat', pick(['好幾位旅客離開前特地回頭道謝，你的服務讓人印象深刻。', '旅客服務滿意度很高，今天的你是登機門的小太陽。']));
+  else if (r.sat < 60) add('sat', '有些旅客等得有點久，試著多和旅客說明狀況，能讓大家安心不少。');
+  if (r.eventsTotal >= 3 && r.eventsGood / r.eventsTotal >= 0.8) add('events', '突發狀況一個接一個，你都沉著應對。');
+  if (r.playerDenied > 0) add('playerDenied', '有旅客其實還來得及登機，下次別太快請他改搭下一班喔。');
+  if (r.noShow) add('noShow', r.manualCalls ? '已經再次廣播，但仍有旅客沒能趕到登機門。' : '有旅客最後沒有抵達登機門，下次最後登機時可以試試「再次廣播」。');
   // Issue #45 方案 B：叫不來的未到旅客（廣播本來就叫不到，不提示再次廣播）
-  if (r.unreachable) lines.push('有旅客一直聯絡不上、沒有到登機門；關門時已核對他的托運行李。');
-  if (r.stories.some((s) => s.good)) lines.push(`今日故事：${r.stories.filter((s) => s.good)[0].text}`);
-  if (lines.length === 0) lines.push('本次登機作業順利結束，辛苦了！');
-  return lines.slice(0, 3);
+  if (r.unreachable) add('unreachable', '有旅客一直聯絡不上、沒有到登機門；關門時已核對他的托運行李。');
+  if (r.stories.some((s) => s.good)) add('story', `今日故事：${r.stories.filter((s) => s.good)[0].text}`);
+  if (lines.length === 0) add('default', '本次登機作業順利結束，辛苦了！');
+  return lines;
+}
+export function makeComment(r: FlightResult): string[] {
+  return commentLines(r).map((l) => l.text).slice(0, 3);
 }

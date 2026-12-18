@@ -3,7 +3,8 @@ import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
 import type { Save, FlightResult, Destination } from '../types';
 import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
-import { ACHIEVEMENTS, RANK_REWARDS, makeComment } from '../progress';
+import { ACHIEVEMENTS, RANK_REWARDS, commentLines } from '../progress';
+import { splitComment, boardableNote, delayText } from '../resultView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
@@ -388,7 +389,11 @@ export function Settings({ save, setSave, onBack, onReset, onReplayTutorial }: {
 export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: FlightResult; save: Save; rankUp: string | null; onAgain: () => void; onHome: () => void; onUpgrade: () => void }) {
   const [shown, setShown] = useState(0);
   const [count, setCount] = useState(0);
-  const [comment] = useState(() => makeComment(r));
+  const [comment] = useState(() => splitComment(commentLines(r)));
+  const detailRef = useRef<HTMLDetailsElement>(null);
+  // 總分旁的「延誤 −N」：打開細節看延誤明細與公式
+  const openDetail = () => { const d = detailRef.current; if (!d) return; audio.play('click'); d.open = true; d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  const delay = delayText(r);
   useEffect(() => {
     audio.play('pa');
     const ts: number[] = [];
@@ -411,37 +416,25 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
       <div className="scene-grade" />
       <div className="card res4">
         <div className="res4-scroll">
-          {/* 上：本次航班評價與星級 */}
+          {/* 設計檢查 #6（Iris 2026-12-16）：成績 → 收穫 → 細節。第一層：星等＋評價、總分、一句評語 */}
           <section className="r4-top">
             <div className="res-staff"><StaffImg g={save.staff} mood={mood} pose="welcome" /></div>
             <div className="r4-title">
               <div className="sheet-tag">{r.dest.flightNo} 臺北 → {r.dest.city} · {r.early ? '旅客皆已處理完畢' : '已停止登機'}{r.challenge ? ' · 主管挑戰' : ''}</div>
               <div className="ev2-title">本次登機作業結束！</div>
-              <div className="res-comment">{comment.map((c, i) => <p key={i}>{c}</p>)}</div>
+              <p className="res-comment r4-headline">{comment.headline}</p>
             </div>
             <div className="r4-grade">
               <div className="res-stars">{[1, 2, 3].map((n) => <div key={n} className={`rstar ${shown >= n ? 'pop' : ''}`}><StarImg on={shown >= n && n <= r.stars} size={n === 2 ? 72 : 58} /></div>)}</div>
               <div className={`r4-gradetxt g${r.stars}`}>本班評價：{grade}</div>
             </div>
+            <div className="r4-score">
+              <label>總分</label>
+              <b>{r.score}</b>
+              {delay?.hint && <button type="button" className="r4-delayhint" onClick={openDetail} aria-label={`${delay.hint} 分，看延誤明細`}>{delay.hint}</button>}
+            </div>
           </section>
-          {/* 中：登機人數、正確處理率、服務滿意度 */}
-          <section className="r4-main">
-            <div className="big"><label>成功登機</label><b>{r.boarded}<small> / {r.boardable} 位</small></b><em>{r.referred > 0 ? `含協助登機 ${r.referred} 位` : ' '}</em></div>
-            <div className="big"><label>正確處理率</label><b>{rate}<small>%</small></b><em>{r.decisions} 次判斷</em></div>
-            <div className="big"><label>旅客服務滿意度</label><b>{r.sat}<small>%</small></b><em>{r.sat >= 85 ? '旅客都很滿意' : r.sat >= 65 ? '大致滿意' : '有些旅客不太滿意'}</em></div>
-          </section>
-          <section className="r4-sub">
-            <span title="停止登機時仍在排隊、等候、待確認，或尚未抵達登機門">未完成登機 <b>{r.waitingLeft}</b>{r.noShow ? <small className="noshow">（其中未抵達登機門 {r.noShow}）</small> : null}</span>
-            {r.unreachable ? <span title="一直聯絡不上、沒有到登機門的旅客（廣播也叫不來），只在關門時核對托運；不計入本班登機表現">聯絡不上 <b>{r.unreachable}</b><small>（已核對托運，不計入登機率）</small></span> : null}
-            <span title="證件或登機資格問題，依規定無法登機">證件問題無法登機 <b>{r.validDenied}</b></span>
-            <span className={r.playerDenied ? 'bad' : ''} title="處理不當而未能登機">處理失誤未登機 <b>{r.playerDenied}</b></span>
-            <span title="走錯登機門，已引導前往正確登機門">非本航班旅客 <b>{r.redirected}</b></span>
-            <span className={r.violations ? 'bad' : ''}>規範遵循 <b>{r.violations ? `${r.violations} 次缺失` : '零缺失'}</b></span>
-            {r.wheelchairPending ? <span className="bad" title="旅客已由協助人員推往空橋（已登機），自己的輪椅還沒交給機邊同事">自有輪椅未交接 <b>{r.wheelchairPending} 位</b></span> : null}
-            {r.closeDelay !== undefined && <span className={r.delayPenalty ? 'bad' : ''} title="停止登機時間到之後的延誤：延長登機讓在場旅客登機，加上關門後查托運、拉掉未到旅客或卸行李（前 5 秒不扣分）">{r.overtimeSec ? '延誤' : '關門後延誤'} <b>{Math.round(r.closeDelay)} 秒</b>{r.overtimeSec ? <small>（延長登機 {Math.round(r.overtimeSec)} 秒{r.closeDelay - r.overtimeSec >= 0.5 ? `＋關門後 ${Math.round(r.closeDelay - r.overtimeSec)} 秒` : ''}）</small> : null}{r.delayPenalty ? <small>（−{r.delayPenalty} 分）</small> : null}{r.offloadedBags ? <small>・卸下行李 {r.offloadedBags} 件</small> : null}{r.rebooked ? <small>・改搭下一班 {r.rebooked} 位</small> : null}</span>}
-            <span>總分 <b>{r.score}</b></span>
-          </section>
-          {/* 下：遊戲幣、經驗值、成就 */}
+          {/* 第二層：收穫（遊戲幣、EXP、升職、新成就） */}
           <section className="r4-reward">
             <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{[doneMissions.length > 0 ? `任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}` : '', r.strollerCoins ? `機邊托運 +${r.strollerCoins}` : '', r.wheelchairCoins ? `輪椅交接 +${r.wheelchairCoins}` : ''].filter(Boolean).map((x, i, a) => (i === 0 ? '（含' : '') + x + (i === a.length - 1 ? '）' : '、')).join('')}</small></div>
             <div className="rw-xp"><b>EXP +{r.xp}</b>{rankUp && <span className="rankup2">升職！{rankUp}</span>}</div>
@@ -453,6 +446,27 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
             <div className="col-title pink">升職獎勵</div>
             <div className="rank-unlocks">{[...reward.routes.map((x) => `新航線：${x}`), ...reward.events.map((x) => `新事件：${x}`), ...reward.scenes.map((x) => `新場景：${x}`), ...reward.features].map((x) => <span key={x}>{x}</span>)}</div>
           </section>)}
+          {/* 第三層：細節（預設收合）：成績卡、分類人數、延誤明細與公式、其餘評語 */}
+          <details className="r4-more r4-detail" ref={detailRef}>
+            <summary>本班細節<small>成功登機 {r.boarded}／應登機 {r.boardable} 位・正確處理率 {rate}%・滿意度 {r.sat}%</small></summary>
+            <section className="r4-main">
+              <div className="big"><label>成功登機</label><b>{r.boarded}<small> / {r.boardable} 位</small></b><em>{boardableNote(r)}{r.referred > 0 ? `・含協助登機 ${r.referred} 位` : ''}</em></div>
+              <div className="big"><label>正確處理率</label><b>{rate}<small>%</small></b><em>{r.decisions} 次判斷</em></div>
+              <div className="big"><label>旅客服務滿意度</label><b>{r.sat}<small>%</small></b><em>{r.sat >= 85 ? '旅客都很滿意' : r.sat >= 65 ? '大致滿意' : '有些旅客不太滿意'}</em></div>
+            </section>
+            <section className="r4-sub">
+              <span title="停止登機時仍在排隊、等候、待確認，或尚未抵達登機門">未完成登機 <b>{r.waitingLeft}</b>{r.noShow ? <small className="noshow">（其中未抵達登機門 {r.noShow}）</small> : null}</span>
+              {r.unreachable ? <span title="一直聯絡不上、沒有到登機門的旅客（廣播也叫不來），只在關門時核對托運；不計入本班登機表現">聯絡不上 <b>{r.unreachable}</b><small>（已核對托運，不計入應登機）</small></span> : null}
+              <span title="證件或登機資格問題，依規定無法登機">證件問題無法登機 <b>{r.validDenied}</b></span>
+              <span className={r.playerDenied ? 'bad' : ''} title="處理不當而未能登機">處理失誤未登機 <b>{r.playerDenied}</b></span>
+              <span title="走錯登機門，已引導前往正確登機門">非本航班旅客 <b>{r.redirected}</b></span>
+              <span className={r.violations ? 'bad' : ''}>規範遵循 <b>{r.violations ? `${r.violations} 次缺失` : '零缺失'}</b></span>
+              {r.wheelchairPending ? <span className="bad" title="旅客已由協助人員推往空橋（已登機），自己的輪椅還沒交給機邊同事">自有輪椅未交接 <b>{r.wheelchairPending} 位</b></span> : null}
+              {delay && <span className="r4-delay" title="停止登機時間到之後的延誤：延長登機讓在場旅客登機，加上關門後查托運、拉掉未到旅客或卸行李">{delay.label}{delay.detail ? <small>（{delay.detail}）</small> : null}{delay.extra ? <small>・{delay.extra}</small> : null}</span>}
+            </section>
+            {delay && <p className="r4-formula">延誤扣分：{delay.formula}</p>}
+            {comment.more.length > 0 && <div className="r4-notes">{comment.more.map((c, i) => <p key={i}>{c}</p>)}</div>}
+          </details>
           {r.missions.length > 0 && (
             <details className="r4-more">
               <summary>每班任務（完成 {doneMissions.length} / {r.missions.length}）</summary>
@@ -474,7 +488,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
         </div>
         <div className="r4-actions">
           <button className="ubtn u-ghost" onClick={() => { audio.play('click'); onHome(); }}>回到首頁</button>
-          <button className="ubtn u-blue" onClick={() => { audio.play('click'); onUpgrade(); }}>升級設備</button>
+          <button className="ubtn u-ghost" onClick={() => { audio.play('click'); onUpgrade(); }}>升級設備</button>
           <button className="ubtn u-start big r4-again" onClick={() => { audio.play('ok'); onAgain(); }}><Glyph name="plane" size={32} />再飛一班</button>
         </div>
       </div>

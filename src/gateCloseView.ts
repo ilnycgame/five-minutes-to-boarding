@@ -1,0 +1,58 @@
+// 設計檢查 #5（Iris 2026-12-16：同一時間最多注意三樣東西）：關艙面板「一次一位」的顯示邏輯。
+// 只決定畫面要強調誰、進度行怎麼寫；不改任何關艙規則、操作結果、計分或延誤計算（規則都在 noShow.ts）。
+import { NO_SHOW, rowDone, bagProgress, delayPenalty, type CloseRow, type CrewTask, type GateClose } from './noShow';
+
+/**
+ * 目前要處理的那位旅客（主焦點，同一時間只有一位）：
+ * 1. 玩家點開的那位（還沒處理完）
+ * 2. 否則：名單上第一位還沒處理的旅客（還沒查托運，或查完還沒拉掉／通知卸載）
+ * 3. 都處理過了：第一位還在排隊或卸載中的旅客（顯示行李卸載進度）
+ * 4. 全部完成：沒有主焦點
+ */
+export function focusRowId(rows: readonly CloseRow[], openId: number | null): number | null {
+  const picked = openId === null ? undefined : rows.find((r) => r.paxId === openId && !rowDone(r));
+  if (picked) return picked.paxId;
+  const open = rows.find((r) => r.status === 'open');
+  if (open) return open.paxId;
+  const busy = rows.find((r) => r.status === 'offloading' || r.status === 'queued');
+  return busy ? busy.paxId : null;
+}
+
+/** 收成一行時的狀態文字（名字後面那一小段） */
+export function rowStatusText(r: CloseRow): string {
+  const done = r.bagState.filter((b) => b === 'done').length;
+  switch (r.status) {
+    case 'open': return !r.checked ? '待查托運' : r.bags.length ? `托運 ${r.bags.length} 件・待通知卸載` : '沒有托運・待拉掉';
+    case 'queued': return '排隊等卸載';
+    case 'offloading': return `卸載中・已卸載 ${done}／${r.bags.length}`;
+    case 'offloaded': return rowDone(r) ? '已卸載・完成拉客' : `卸載中・已卸載 ${done}／${r.bags.length}`;
+    case 'pulled': return '已從名單拉掉';
+  }
+}
+
+/**
+ * 進度行（一行）：還有幾位待處理＋機邊同事卸載進度。原本分散在同事狀態列、底部進度列、最下面訊息三處。
+ * 同事有空時不顯示同事（只有忙碌時才有用）。
+ */
+export function closeProgress(c: GateClose, crew: CrewTask): { left: number; main: string; crew: string | null } {
+  const left = c.rows.filter((r) => r.status === 'open').length; // 還沒派卸載、也還沒拉掉的旅客
+  const prog = bagProgress(c);
+  const waiting = prog.total > 0 && prog.done < prog.total;
+  const queued = c.rows.filter((r) => r.status === 'queued').length;
+  const main = left ? `還有 ${left} 位待處理` : waiting ? '卸完自動結算，不用再按' : '全部處理完成';
+  const crewText = waiting || crew.kind === 'offload'
+    ? `機邊同事卸載中・已回報 ${prog.done}／${prog.total} 件${queued ? `・${queued} 位排隊` : ''}`
+    : null;
+  return { left, main, crew: crewText };
+}
+
+/** 延誤小字（放在進度行右邊，不顯示扣分；扣分只在結算畫面） */
+export function delayHint(c: GateClose, now: number, overtimeSec = 0): { text: string; over: boolean; label: string } {
+  const end = c.doneAt ?? now;
+  const sec = (end - c.at) / 1000 + overtimeSec;
+  const d = delayPenalty(sec);
+  const grace = Math.max(0, Math.ceil(NO_SHOW.DELAY_GRACE_S - sec));
+  const label = overtimeSec ? '延誤（含延長登機）' : '關門後延誤';
+  if (!c.doneAt && grace > 0) return { text: `寬限 ${grace} 秒`, over: false, label };
+  return { text: `延誤 ${Math.floor(d.delaySec)} 秒`, over: d.penalty > 0, label };
+}
