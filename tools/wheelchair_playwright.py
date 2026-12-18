@@ -243,6 +243,8 @@ async def main():
         await ev(pg, "(() => { __fmb.t = __fmb.total - 0.01; const iv = setInterval(() => { if (__fmb.ot && !__fmb.gateClose && __fmb.t < __fmb.ot.cap - 0.02) __fmb.t = __fmb.ot.cap - 0.01; if (__fmb.ended || __fmb.gateClose) clearInterval(iv); }, 50); })()"); await ev(pg, AUTO_CLOSE); await wait(pg, "() => !!window.__fmb_result", 120000)  # Issue #40：場內有人時會先延長登機，這裡直接跳到上限
         r = await ev(pg, "window.__fmb_result")
         check('已推往空橋、輪椅未交接：保留登機、另記未交接 1 位、不發交接獎勵', await ev(pg, WC + ".boarded") is True and r.get('wheelchairPending') == 1 and not r.get('wheelchairs') and not r.get('wheelchairCoins'), {k: r.get(k) for k in ['wheelchairPending', 'wheelchairs', 'wheelchairCoins']})
+        # 設計檢查 #6：分類人數與延誤明細在「本班細節」（預設收合），先點開再讀
+        if await pg.locator('.r4-detail:not([open]) > summary').count(): await pg.click('.r4-detail > summary'); await pg.wait_for_timeout(200)
         sub = await pg.inner_text('.r4-sub') if await pg.locator('.r4-sub').count() else ''
         check('結算畫面：顯示「自有輪椅未交接 1 位」', '自有輪椅未交接' in sub, sub)
         await pg.screenshot(path=OUT + 'desktop_1280x720_result_pending.png')

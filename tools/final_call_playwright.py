@@ -154,6 +154,8 @@ async def main():
         check('倒數歸零：正常結算一次，人數恆等式成立', bool(ok_identity), res)
         check('未抵達旅客列入結算：未抵達 1 位、含在未完成登機與應登機人數', res and res['noShow'] == 1 and res['total'] == res['sceneN'] + 1 and res['notBoarded'] >= 1, res)
         await pg.wait_for_timeout(1500)
+        # 設計檢查 #6：分類人數在「本班細節」（預設收合），先點開再讀
+        if await pg.locator('.r4-detail:not([open]) > summary').count(): await pg.click('.r4-detail > summary'); await pg.wait_for_timeout(200)
         page_txt = await pg.evaluate("document.body.innerText")
         check('結算畫面顯示「其中未抵達登機門 1」', '未抵達登機門 1' in page_txt)
         await pg.screenshot(path=OUT + 'desktop_result_noshow.png')

@@ -207,18 +207,21 @@ async def main():
         await pg.click('.gc-row >> nth=0 >> .gc-who'); await pg.wait_for_timeout(200)
         r0 = await pg.inner_text('.gc-row >> nth=0')
         tags = await pg.locator('.gc-row >> nth=0 >> .gc-tagno').all_inner_texts()
-        check('2 件：每件行李條號碼與「待卸載」', tags == ['行李條 FM 004121', '行李條 FM 004122'] and r0.count('待卸載') == 2 and '托運 2 件' in r0, (tags, r0))
+        labels = [await pg.locator('.gc-row >> nth=0 >> .gc-bag').nth(k).get_attribute('aria-label') for k in range(await pg.locator('.gc-row >> nth=0 >> .gc-bag').count())]
+        # 設計檢查 #5：行李條收成一行（號碼＋圖示），每件的狀態寫在 aria-label，整列一個「待卸載」
+        check('2 件：每件行李條號碼與「待卸載」', tags == ['FM 004121', 'FM 004122'] and labels == ['行李條 FM 004121：待卸載', '行李條 FM 004122：待卸載'] and '待卸載' in r0 and '托運 2 件' in r0, (tags, labels, r0))
         check('2 件：只有「通知卸載 2 件」，沒有拉客按鈕', await pg.locator('.gc-row >> nth=0 >> .gc-pull').count() == 0 and '通知卸載 2 件' in await pg.inner_text('.gc-row >> nth=0 >> .gc-off'))
         await pg.screenshot(path=OUT + 'desktop_1280x720_6_ready.png')
         t_off = await ev(pg, "() => { const b = document.querySelector('.gc-row .gc-off'); const t = performance.now(); b.click(); b.click(); return t; }")
         await pg.wait_for_timeout(250)
         check('連點通知卸載：只派一次，兩件都變「卸載中」', await ev(pg, "__fmb.crew.kind") == 'offload' and await ev(pg, "__fmb.gateClose.rows[0].bagState.join()") == 'unloading,unloading' and await ev(pg, "__fmb.log.filter((x) => x.includes('通知機邊同事卸載')).length") == 1)
-        check('等待中：顯示「已關門・等待卸載 已回報 0／2 件」與自動結算說明', '已回報 0／2 件' in await pg.inner_text('.gc-wait') and '自動結算' in await pg.inner_text('.gc-wait'))
-        check('同事狀態：卸載中', '機邊同事：卸載中' in await pg.inner_text('.gc-crew'))
+        # 設計檢查 #5：等待卸載、同事狀態、還有幾位合成一行進度（.gc-prog）
+        check('等待中：進度行顯示「已回報 0／2 件」與自動結算說明', '已回報 0／2 件' in await pg.inner_text('.gc-prog') and '自動結算' in await pg.inner_text('.gc-prog'), await pg.inner_text('.gc-prog'))
+        check('同事狀態：卸載中（同一行）', '機邊同事卸載中' in await pg.inner_text('.gc-prog .gc-crew'))
         await wait(pg, "() => __fmb.gateClose.rows[0].bagState[0] === 'done'", 4000)
         el1 = (await ev(pg, "performance.now()") - t_off) / 1000
         r0 = await pg.inner_text('.gc-row >> nth=0')
-        check('第 1 件先回報（混合狀態：已卸載＋卸載中）', 2.0 <= el1 <= 3.5 and '已卸載' in r0 and '卸載中' in r0 and '已回報 1／2 件' in await pg.inner_text('.gc-wait'), (el1, r0))
+        check('第 1 件先回報（混合狀態：已卸載＋卸載中）', 2.0 <= el1 <= 3.5 and '已卸載' in r0 and '卸載中' in r0 and '已回報 1／2 件' in await pg.inner_text('.gc-prog'), (el1, r0))
         check('混合狀態：已卸載那件換成完成圖示', await pg.locator('.gc-bag.done img').count() == 1)
         await pg.screenshot(path=OUT + 'desktop_1280x720_7_partial.png')
         check('第 2 件還沒回報：不能結算', not await ev(pg, "!!window.__fmb_result") and not await ev(pg, "!!__fmb.gateClose.doneAt"))
@@ -236,6 +239,8 @@ async def main():
         # 重複回呼：結算後再跑卸載回報、再呼叫一次，不會重複結算
         await pg.wait_for_timeout(2500)
         check('結算只發生一次（完成訊息與結果各一次）', await ev(pg, "__fmb.log.filter((x) => x.startsWith('未登機旅客處理完成')).length") == 1 and await pg.locator('.res4').count() <= 1)
+        # 設計檢查 #6：分類人數與延誤明細在「本班細節」（預設收合），先點開再讀
+        if await pg.locator('.r4-detail:not([open]) > summary').count(): await pg.click('.r4-detail > summary'); await pg.wait_for_timeout(200)
         sub = await pg.inner_text('.r4-sub') if await pg.locator('.r4-sub').count() else ''
         check('結算畫面：顯示關門後延誤與卸下件數', '關門後延誤' in sub and '卸下行李 2 件' in sub, sub)
         await pg.screenshot(path=OUT + 'desktop_1280x720_8_result.png')
@@ -350,9 +355,9 @@ async def main():
                     await wait(pg, "() => __fmb.gateClose.rows[0].bagState[0] === 'done'", 4000); await pg.wait_for_timeout(100)
                     fs = await ev(pg, MIN_FONT, '.gc-sheet')
                     check(f'{tag}：名單文字 ≥ 12px', fs >= 11.9, fs)
-                    v = await in_view(pg, '.gc-wait')
-                    check(f'{tag}：「等待卸載 已回報」在畫面內', v and v['ok'], v)
-                    check(f'{tag}：還有人沒處理：提示「還有 N 位待處理」，不是只要等', '還有 2 位待處理' in await pg.inner_text('.gc-wait'), await pg.inner_text('.gc-wait'))
+                    v = await in_view(pg, '.gc-prog')
+                    check(f'{tag}：進度行（已回報幾件）在畫面內', v and v['ok'] and '已回報' in await pg.inner_text('.gc-prog'), v)
+                    check(f'{tag}：還有人沒處理：提示「還有 N 位待處理」，不是只要等', '還有 2 位待處理' in await pg.inner_text('.gc-prog'), await pg.inner_text('.gc-prog'))
                     await pg.screenshot(path=OUT + f'{pre}_close_partial.png')
                 check(f'沒有程式錯誤（{tag} {staff}）', not errs, errs)
                 await ctx.close()
@@ -369,7 +374,7 @@ async def main():
             check(f'{tag}：收起的那位仍看得到卸載進度', '已卸載' in await pg.inner_text('.gc-row >> nth=0'), await pg.inner_text('.gc-row >> nth=0'))
             await wait(pg, "() => __fmb.gateClose.rows[0].status === 'offloaded'", 7000); await pg.wait_for_timeout(1600)
             check(f'{tag}：2 件都卸完、還有 {n - 1} 位 0 件沒處理：不能結算', not await ev(pg, "!!window.__fmb_result") and not await ev(pg, "!!__fmb.gateClose.doneAt"))
-            check(f'{tag}：提示還有幾位待處理', f'還有 {n - 1} 位待處理' in await pg.inner_text('.gc-msg'), await pg.inner_text('.gc-msg'))
+            check(f'{tag}：提示還有幾位待處理（進度行）', f'還有 {n - 1} 位待處理' in await pg.inner_text('.gc-prog'), await pg.inner_text('.gc-prog'))
             await pg.click('.gc-row >> nth=1 >> .gc-pull'); await pg.wait_for_timeout(150)
             for i in range(2, n):
                 await pg.click(f'.gc-row >> nth={i} >> .gc-who'); await pg.click(f'.gc-row >> nth={i} >> .gc-pull'); await pg.wait_for_timeout(150)
