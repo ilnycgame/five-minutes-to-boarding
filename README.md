@@ -4,7 +4,7 @@ A browser-based airport ground staff simulation game.
 
 機場登機門地勤模擬網頁小遊戲。韓系可愛插畫風，16:9 橫向畫面，可在電腦與手機瀏覽器遊玩。
 
-**目前正式版：v6.8.0**（2026-12-16 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
+**目前正式版：v6.8.1**（2026-12-18 發布）。正式網站 https://ilnycgame.github.io/five-minutes-to-boarding/ 使用 `docs/index.html`。
 版本號、更新紀錄與發布紀錄見第 13、14 節；各階段修改內容見第 6～12 節。
 
 ---

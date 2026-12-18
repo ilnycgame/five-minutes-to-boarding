@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.8.1', date: '2026-12-18', channel: 'stable',
+    items: [
+      '延長登機的計時卡標籤不再被右邊的「評分」卡蓋住，上限改顯示在時間旁（例如 +0:12／0:30）。',
+      '航班狀態「延長登機」改成橘色，不再用看起來像正常登機中的綠色；「停止登機／已關門」維持綠色。',
+    ],
+  },
+  {
     version: '6.8.0', date: '2026-12-16', channel: 'stable',
     items: [
       '關艙行李核對推廣到所有航線：停止登機後還有未登機旅客，就要查托運、逐件卸載或拉掉，全部處理完才結算。',
