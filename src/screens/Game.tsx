@@ -15,6 +15,7 @@ import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, clas
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk, talkableCount } from '../talk';
 import { useFocusTrap } from '../focusTrap';
+import { GROUP_BANNER_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, groupBannerText, groupCardText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
@@ -60,6 +61,8 @@ interface G {
   ot: Overtime | null; otSec?: number; pendingCloseMsg?: string;
   /** QA 固定情境（只在 VITE_FMB_QA 建置） */
   fx?: NoShowFixture | null;
+  /** 設計檢查第 9 項：已用橫幅公告到第幾組（只影響畫面，不影響組別開放時間） */
+  bannerGroup?: number;
 }
 
 /** V6.5 關門名單全部處理完後，停留多久才進結算（實際毫秒；暫停時不計） */
@@ -170,7 +173,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     setFeedback({ id: uiId('fb'), text, tone, who });
     fbTimer.current = window.setTimeout(() => setFeedback(null), ms);
   };
-  const greetFor = useRef<number>(0);
+  // 設計檢查第 9 項：組別開放時的 1 秒橫幅「第 N 組開始登機」（取代「目前登機」卡的靜默變化）
+  const [groupBanner, setGroupBanner] = useState<{ n: number; id: string } | null>(null);
+  const bannerTimer = useRef<number>();
+  const showGroupBanner = (n: number) => { window.clearTimeout(bannerTimer.current); setGroupBanner({ n, id: uiId('grp') }); bannerTimer.current = window.setTimeout(() => setGroupBanner(null), GROUP_BANNER_MS); };
+  useEffect(() => () => window.clearTimeout(bannerTimer.current), []);
   const [act, setAct] = useState<{ mood: StaffMood; id: string } | null>(null);
   const actTimer = useRef<number>();
   const staffAct = (mood: StaffMood, ms = 1400) => { window.clearTimeout(actTimer.current); setAct({ mood, id: uiId('act') }); actTimer.current = window.setTimeout(() => setAct(null), ms); };
@@ -623,11 +630,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   function startFinalCall(reason: 'time' | 'early') {
     if (g.finalCalled) return;
     g.finalCalled = true; g.fcReason = reason; g.fcAt = g.t; audio.play('pa');
-    let back = 0;
-    g.pax.forEach((p) => { if (p.state === 'waiting' && p.returnAt !== undefined && p.returnAt > g.t) { p.returnAt = g.t + rnd(0.5, 3) * RPG; back++; } });
-    const miss = missingPassengers(g.late).length;
-    const lead = reason === 'early' ? '場內旅客已處理完畢，提早發布最後登機廣播：' : '最後登機廣播：';
-    showFb(`${lead}${dest.flightNo} 飛往${dest.city}的旅客，請盡速前往 ${g.gate} 登機門。${back ? `已請候機區 ${back} 位旅客回到櫃檯。` : ''}${miss ? `尚未抵達登機門 ${miss} 位，可以再次廣播聯繫。` : ''}`, 'info', 'staff', 3400);
+    g.pax.forEach((p) => { if (p.state === 'waiting' && p.returnAt !== undefined && p.returnAt > g.t) p.returnAt = g.t + rnd(0.5, 3) * RPG; });
+    // 設計檢查第 4 項：「最後登機」的細節（未抵達、場內人數、再次廣播）只放在廣播卡；地勤泡泡縮成一句話，2 秒後收起
+    showFb(finalCallLine(reason), 'info', 'staff', FINAL_CALL_BUBBLE_MS);
     g.log.push(reason === 'early' ? '最後登機廣播（場內已清空）' : '最後登機廣播');
     // V6.5（紐約）：第一次廣播後仍有旅客沒到 → 同事提供線索，玩家可以派機邊同事去找（每班最多一位）
     if (g.noShow && !g.clue) {
@@ -702,15 +707,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       if (g.scanning.prog >= 1) finishScan();
     }
     promote();
-    const cNow = counterPax();
-    if (cNow && greetFor.current !== cNow.id) {
-      greetFor.current = cNow.id; const cid = cNow.id;
-      window.setTimeout(() => { const c2 = counterPax(); if (c2 && c2.id === cid && !c2.scanned && !g.modal) showFb('您好，請出示您的登機證與護照，謝謝！', 'info', 'staff', 2200); }, 1000);
-    }
+    // 設計檢查第 9 項：地勤不再自動打招呼（「請出示登機證」和大按鈕「掃描登機證」重複），地勤台詞只在對話與處理結果時出現
     if (g.tut) { tutorialStep(); return; } // 教學：沒有倒數、最後登機與結束判定，由教學進度推進
     // 倒數警示
     const remainGame = (g.total - g.t) / RPG;
-    if (!g.finalCalled && finalCall() && !g.stroller && !g.wc) startFinalCall('time'); // 托運畫面關閉後才發布，不和托運搶畫面
+    if (!g.finalCalled && finalCall() && !g.stroller && !g.wc) startFinalCall('time');
+    // 設計檢查第 9 項：新組別開放時跳 1 秒橫幅（最後登機之後不再公告組別）
+    { const cg = currentGroup(); if (cg > (g.bannerGroup ?? 1)) { g.bannerGroup = cg; if (!g.finalCalled) showGroupBanner(cg); } } // 托運畫面關閉後才發布，不和托運搶畫面
     if (!g.warned && remainGame <= 60 && !g.stroller && !g.wc) {
       g.warned = true; audio.play('warn');
       const inScene = g.pax.filter((p) => classifyPax(p) === 'notBoarded').length;
@@ -1014,6 +1017,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     ...(cp.hadIssue ? [{ t: '處理異常狀況', done: !cp.issue, cur: cp.scanned && !!cp.issue }] : []),
     { t: cp.need ? '安排登機協助' : '確認組別・完成登機', done: false, cur: cp.scanned && !cp.issue },
   ] : [];
+  const stepNo = stepTag(steps);
 
   // 場景座標（背景圖放大倍率 S，與設定稿背景對齊）
   const S = 520 / 256, OX = 200, OY = 0;
@@ -1039,6 +1043,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   };
   const overflowQ = Math.max(0, q.length - 1 - VISIBLE_Q);
   const bubbleId = q.slice(1, 6).find((p) => p.line)?.id;
+  // 設計檢查第 9 項：同時最多一個「需要你做事」的旅客泡泡（櫃檯這位優先）
+  const sayId = speakerId({ counter: cp, waiting, queueSpeaker: bubbleId, now: performance.now(), counterOnly: calm });
 
   // ===== 教學：目前應該做的操作（依遊戲實際狀態推導）與前輩提示 =====
   const T = g.tut;
@@ -1082,7 +1088,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         {cp && <div className="spot" style={{ left: COUNTER_X - 30, top: FEET - 34 }} />}
         {overflowQ > 0 && <div className="q-more">還有 <b>{overflowQ}</b> 位旅客排隊中</div>}
         {g.pax.map((p) => (
-          <PaxSprite key={p.id} p={p} pos={posOf(p)} active={p.state === 'counter'} showLine={calm ? p.state === 'counter' || p.state === 'boarding' : p.state !== 'queue' || p.id === bubbleId} onTap={() => { if (p.state === 'counter') { setInspectId(null); doScan(); } else if (!T && (p.state === 'queue' || p.state === 'waiting')) { audio.play('pop'); setInspectId(p.id); } }} inspected={vp === p && p.state !== 'counter'} />
+          <PaxSprite key={p.id} p={p} pos={posOf(p)} active={p.state === 'counter'} showLine={p.state === 'boarding' || p.id === sayId} onTap={() => { if (p.state === 'counter') { setInspectId(null); doScan(); } else if (!T && (p.state === 'queue' || p.state === 'waiting')) { audio.play('pop'); setInspectId(p.id); } }} inspected={vp === p && p.state !== 'counter'} />
         ))}
         {!T && <div className="popups">{popups.map((pp) => <div key={pp.id} className={`popup ${pp.good ? 'pg' : 'pb'}`}>{pp.text}</div>)}</div>}
         {lastMinute && !T && <div className="lastmin" />}
@@ -1094,59 +1100,67 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {wcExit && <Img key={wcExit} k="wc_ramp_handoff" className="wc-exit" alt="" />}
 
       {/* ===== HUD ===== */}
-      <div className="hud2">
-        <div className="hcard flight">
-          <div className="htag blue"><Glyph name="plane" size={18} />航班資訊</div>
+      <div className={`hud2${T ? ' tut' : g.ot && !g.gateClose ? ' ot' : ''}`}>
+        {/* 設計檢查第 3 項：航班資訊縮成左上一行小字（開場看一次就夠），不再是一張和倒數一樣重的卡 */}
+        <div className="hcard flight" aria-label="航班資訊">
           <div className="hflight">
-            <b>{dest.flightNo}</b><i />
-            <span className="hcity">臺北<small>(TPE)</small></span>
+            <b>{dest.flightNo}</b>
+            <span className="hcity">臺北</span>
             <span className="harrow">✈</span>
-            <span className="hcity">{dest.city}<small>({dest.code})</small></span>
+            <span className="hcity">{dest.city}</span>
             <span className="hgate">{g.gate}</span>
             <span className={`hstate${g.ot && !g.gateClose && !closing ? ' warn' : ''}`}>{closing ? '停止登機' : g.gateClose ? '已關門' : g.ot ? '延長登機' : '登機中'}</span>
           </div>
         </div>
-        <div className={`hcard group ${finalCall() ? 'final' : allGroupsOpen() ? 'all' : ''}`}>
-          <div className="htag mint">目前登機</div>
-          <div className="hval">{T ? (T.open <= 1 ? '第 1 組' : `第 1–${T.open} 組`) : finalCall() ? '最後登機' : allGroupsOpen() ? '全部組別' : currentGroup() === 1 ? '第 1 組' : `第 1–${currentGroup()} 組`}</div>
-        </div>
-        <div className="hcard small">
-          <div className="htag navy">已登機</div>
-          <div className="hval">{boardedN}<small> / {totalPlanned} 位</small></div>
-          <div className="hprog"><i style={{ width: `${totalPlanned ? boardedN / totalPlanned * 100 : 0}%` }} /></div>
-        </div>
-        {T ? (<>
-          <div className="hcard timer t-blue tut-clock">
-            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />教學中</div>
-            <div className="htime">不計時</div>
-          </div>
-          <div className="hcard score tut-prog">
-            <div className="htag yellow">第一天上班</div>
-            <div className="hval">{Math.min(TUTORIAL_PAX_N, T.idx + (tutFinished || T.done ? 1 : 0))}<small> / {TUTORIAL_PAX_N} 位</small></div>
-          </div>
-        </>) : (<>
-          {g.ot && !g.gateClose ? (
-            <div className="hcard timer t-red overtime" role="timer" aria-label={`延長登機，已延誤 ${otNow} 秒，最多 ${OVERTIME.MAX_SEC} 秒`}>
-              {/* 設計檢查第 7 項：標籤只寫「延長登機」，上限改放在時間旁的小字，避免被右邊的「評分」標籤蓋住 */}
+        {hudCards({ tutorial: !!T, overtime: !!g.ot && !g.gateClose }).map((k) => {
+          if (k === 'group') return (
+            // 第 4 項：最後登機時只把文字換成「最後登機」，卡片維持「目前登機」的樣式（不變紅）；細節只放在廣播卡
+            <div key={k} className={`hcard group primary ${!T && !finalCall() && allGroupsOpen() ? 'all' : ''}`}>
+              <div className="htag mint">目前登機</div>
+              <div className="hval">{groupCardText({ tutorialOpen: T?.open, finalCall: finalCall(), allOpen: allGroupsOpen(), current: currentGroup() })}</div>
+            </div>
+          );
+          if (k === 'boarded') return (
+            <div key={k} className="hcard small secondary">
+              <div className="htag navy">已登機</div>
+              <div className="hval">{boardedN}<small> / {totalPlanned} 位</small></div>
+              <div className="hprog"><i style={{ width: `${totalPlanned ? boardedN / totalPlanned * 100 : 0}%` }} /></div>
+            </div>
+          );
+          if (k === 'tutorial') return (
+            <div key={k} className="hcard score tut-prog">
+              <div className="htag yellow">第一天上班</div>
+              <div className="hval">{Math.min(TUTORIAL_PAX_N, T!.idx + (tutFinished || T!.done ? 1 : 0))}<small> / {TUTORIAL_PAX_N} 位</small></div>
+            </div>
+          );
+          if (T) return (
+            <div key={k} className="hcard timer t-blue tut-clock">
+              <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />教學中</div>
+              <div className="htime">不計時</div>
+            </div>
+          );
+          if (g.ot && !g.gateClose) return (
+            <div key={k} className="hcard timer t-red overtime primary" role="timer" aria-label={`延長登機，已延誤 ${otNow} 秒，最多 ${OVERTIME.MAX_SEC} 秒`}>
+              {/* 設計檢查第 7 項：標籤只寫「延長登機」，上限放在時間旁的小字，標籤不會被旁邊的卡蓋住 */}
               <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />延長登機</div>
               <div className="htime">+0:{String(otNow).padStart(2, '0')}<small className="hcap">／0:{String(OVERTIME.MAX_SEC).padStart(2, '0')}</small></div>
             </div>
-          ) : (
-          <div className={`hcard timer t-${tColor} ${g.stroller?.teach || g.wc?.teach ? 'st-paused' : ''}`}>
-            <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach || g.wc?.teach ? '教學中・倒數暫停' : '距離停止登機'}</div>
-            <div className="htime">{mm}:{ss}</div>
-          </div>
-          )}
-          <div className="hcard score">
-            <div className="htag yellow"><Img k="ic_score" style={{ height: 18 }} />評分</div>
-            <div className="hval">{g.score}</div>
-          </div>
-        </>)}
+          );
+          return (
+            // 評分不在值勤中顯示（計分不變，結算才出現）
+            <div key={k} className={`hcard timer primary t-${tColor} ${g.stroller?.teach || g.wc?.teach ? 'st-paused' : ''}`}>
+              <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach || g.wc?.teach ? '教學中・倒數暫停' : '距離停止登機'}</div>
+              <div className="htime">{mm}:{ss}</div>
+            </div>
+          );
+        })}
         <button className="hpause" disabled={closing} onClick={() => { if (g.ended) return; audio.play('click'); setPaused(true); }} aria-label="暫停"><Glyph name="pause" size={26} /></button>
       </div>
+      {/* 設計檢查第 9 項：組別開放時 1 秒橫幅 */}
+      {groupBanner && !T && !closing && !g.gateClose && !g.stroller && !g.wc && <div key={groupBanner.id} className="grp-banner" role="status">{groupBannerText(groupBanner.n)}</div>}
 
-      {/* ===== Final Call Phase 1：最後登機卡片（只在進入最後登機後出現） ===== */}
-      {g.finalCalled && !closing && !g.gateClose && (() => {
+      {/* ===== Final Call Phase 1：最後登機卡片（只在進入最後登機後出現；延長登機時收起，見 mainHud.showFinalCallCard） ===== */}
+      {showFinalCallCard({ finalCalled: !!g.finalCalled, overtime: !!g.ot, closing, gateClose: !!g.gateClose }) && (() => {
         const sum = finalCallSummary(g.pax, g.late);
         const can = canReannounce(callState());
         const left = FC.MAX_MANUAL - g.manualCalls;
@@ -1256,7 +1270,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               );
             })()}
             <div className="fc-foot">
-              <button className="fc-call" disabled={!can.ok} onClick={reannounce}>再次廣播<small>剩 {left} 次</small></button>
+              <button className="fc-call" disabled={!can.ok} onClick={reannounce}>再次廣播<small className="fc-left">剩 {left} 次</small>{!can.ok && <small className="fc-why-in">{g.ot ? '延長登機中' : can.text}{can.waitSec ? `（${can.waitSec} 秒）` : ''}</small>}</button>
               {g.clue && !g.clue.used && clueLate() && !clueLate()!.contacted && (() => {
                 const ds = dispatchState();
                 return <button className="fc-send" disabled={!ds.ok} onClick={dispatch} aria-describedby="fc-send-why">{ds.ok ? '請同事協尋' : '目前無法派遣'}<small id="fc-send-why">{ds.ok ? `約 ${NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒` : ds.reason === 'busy' ? `同事${CREW_STATUS[g.crew.kind]}` : ds.text}</small></button>;
@@ -1287,7 +1301,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           crewBusy={crewIdle(g.crew) ? null : CREW_STATUS[g.crew.kind]} crewEta={crewEta(g.crew, g.t, RPG)}
           onTag={wcTag} onTransfer={wcTransfer} onReceive={() => wcReceive(wp.id)} /> : null;
       })()}
-      {wcPend && !closing && !g.gateClose && !g.finalCalled && <div className="wc-row-wrap">{wcRow}</div>}
+      {showStandaloneWcRow({ pending: !!wcPend, finalCalled: !!g.finalCalled, overtime: !!g.ot, closing, gateClose: !!g.gateClose }) && <div className="wc-row-wrap">{wcRow}</div>}
       {wcPend && !g.gateClose && <Img k="wc_personal_tagged" className="wc-scene-chair" alt="已貼行李條的自有輪椅，等機邊同事交接" />}
       {toast && <div key={toast.id} className="st-toast" role="status"><b>{toast.title}</b><span>{toast.sub}</span></div>}
 
@@ -1311,7 +1325,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         </div>
       )}
 
-      {steps.length > 0 && !modal && !g.stroller && !g.wc && (
+      {/* 設計檢查第 9 項：步驟列只在教學時顯示；值勤中改成大按鈕上的小字（例如「1/2」） */}
+      {T && steps.length > 0 && !modal && !g.stroller && !g.wc && (
         <div className="stepper">{steps.map((st, i) => <span key={i} className={`step ${st.done ? 'done' : ''} ${st.cur ? 'cur' : ''}`}><i>{st.done ? '✓' : i + 1}</i>{st.t}</span>)}</div>
       )}
       {/* ===== 下方操作區 ===== */}
@@ -1343,6 +1358,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           </div>
           <div className="act2">
             {calm && cp && vp === cp && <div className="next-tag" role="note">先處理眼前旅客</div>}
+            {!T && !calm && vp === cp && stepNo && <div className="step-tag" aria-label={`步驟 ${stepNo}`}>步驟 {stepNo}</div>}
             {vp !== cp ? (<>
               <div className="peek-note">{vp.state === 'waiting' ? '這位旅客正在候機區等待，回到櫃檯後再處理。' : `這位旅客還在排隊（第 ${q.indexOf(vp)} 位），輪到他時才能處理。`}</div>
               <button className="ubtn u-blue" onClick={() => setInspectId(null)}><Glyph name="back" />回到櫃檯旅客</button>

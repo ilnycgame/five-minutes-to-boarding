@@ -19,7 +19,7 @@ UI = """() => { const g = __fmb; const p = g.pax.find((x) => x.state === 'counte
   const txt = (q) => [...document.querySelectorAll(q)].map((e) => e.textContent.trim());
   return { id: p && p.id, talked: p && !!p.talked, scanned: p && p.scanned, issue: p && p.issue, status: p && p.status, state: p && p.state,
     scanBtn: !!document.querySelector('.act2 .u-scan'), talkBtn: !!document.querySelector('.u-talk'), talkFirst: !!document.querySelector('.talk-first'),
-    grid: txt('.act-grid .ubtn'), note: document.querySelector('.ps-note')?.textContent || '', steps: txt('.stepper .step'), cur: txt('.stepper .step.cur'),
+    grid: txt('.act-grid .ubtn'), note: document.querySelector('.ps-note')?.textContent || '', steps: txt('.stepper .step'), cur: txt('.stepper .step.cur'), tag: document.querySelector('.step-tag')?.textContent || '',
     modal: g.modal ? { kind: g.modal.kind, phase: g.modal.phase } : null, score: g.score, talkTotal: g.talkTotal, talkGood: g.talkGood, scanning: !!g.scanning }; }"""
 
 # 把目前櫃檯旅客改成指定情境（只改這位旅客的資料，不動其他旅客）
@@ -75,7 +75,8 @@ async def main():
         await pg.wait_for_timeout(200)
         s = await pg.evaluate(UI)
         check('一般旅客：只顯示「掃描登機證」', s['scanBtn'] and not s['talkBtn'] and not s['talkFirst'], s)
-        check('一般旅客：步驟只有掃描與完成登機（沒有對話步驟）', '與旅客對話' not in ''.join(s['steps']) and '掃描登機證' in ''.join(s['cur']), s['steps'])
+        # 設計檢查第 9 項：值勤中不再有獨立步驟列，步驟併進大按鈕的小字（例如「步驟 1/2」）
+        check('一般旅客：步驟只有掃描與完成登機（沒有對話步驟）＝按鈕小字「步驟 1/2」、沒有獨立步驟列', not s['steps'] and s['tag'] == '步驟 1/2', [s['steps'], s['tag']])
         check('一般旅客：登機證提示「請先掃描登機證」', '請先掃描登機證' in s['note'], s['note'])
         await pg.screenshot(path=OUT + 'desktop_plain_before.png')
         score0 = s['score']
@@ -110,7 +111,7 @@ async def main():
             s = await pg.evaluate(UI)
             check(f'{name}：進櫃檯只顯示「與旅客對話」，掃描暫時不出現', s['talkFirst'] and not s['scanBtn'] and not s['grid'], s)
             check(f'{name}：提示「旅客有話想說」', '旅客有話想說' in s['note'] and '旅客有話想說' in await pg.evaluate("document.querySelector('.talk-first')?.textContent || ''"), s['note'])
-            check(f'{name}：步驟先「與旅客對話」', s['steps'][0].endswith('與旅客對話') and s['cur'] and s['cur'][0].endswith('與旅客對話'), s['steps'])
+            check(f'{name}：步驟先「與旅客對話」（大按鈕是「與旅客對話」，小字「步驟 1/3」以上）', s['talkFirst'] and not s['steps'] and s['tag'].startswith('步驟 1/') and int(s['tag'].split('/')[1]) >= 3, [s['steps'], s['tag']])
             # 直接呼叫掃描也不會開始（防止繞過）
             await pg.keyboard.press('Space'); await pg.wait_for_timeout(100)
             check(f'{name}：對話前無法開始掃描', not (await pg.evaluate(UI))['scanning'] and not (await pg.evaluate(UI))['scanned'])
@@ -165,7 +166,7 @@ async def main():
         await pg.wait_for_function("(id) => __fmb.pax.find((x) => x.id === id).state === 'counter'", arg=pid, timeout=15000)
         s = await pg.evaluate(UI)
         check('回到櫃檯：不需要重做同一段對話，直接顯示「掃描登機證」', s['id'] == pid and s['scanBtn'] and not s['talkFirst'] and s['talkTotal'] == 1, s)
-        check('回到櫃檯：步驟顯示對話已完成', s['steps'] and s['steps'][0].startswith('✓'), s['steps'])
+        check('回到櫃檯：步驟顯示對話已完成（小字「步驟 2/…」）', s['tag'].startswith('步驟 2/'), [s['steps'], s['tag']])
         r = await finish_pax(pg)
         check('回到櫃檯後：掃描、確認登機完成', r['boarded'], r)
         check('沒有程式錯誤（稍候後回到櫃檯）', not errs, errs)

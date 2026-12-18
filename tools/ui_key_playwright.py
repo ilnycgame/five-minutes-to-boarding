@@ -2,10 +2,12 @@
 # Issue #32：成就提示（toast）與對話框（feedback）在「同一毫秒」觸發時，都能正常顯示、結束後被移除
 # 用法：npx vite build && python3 tools/ui_key_playwright.py dist/index.html <截圖資料夾>
 # 做法：把 Date.now() 固定成同一個值（等於所有元素都在同一毫秒產生），用計時版輪椅交接（?wc=1）
-#       讓地勤招呼框還在畫面上時跳出成就提示，期間每 100ms 記錄兩者的數量與內容。
+#       交接時同時發布最後登機廣播，讓地勤一句話泡泡還在畫面上時跳出成就提示，期間每 100ms 記錄兩者的數量與內容。
 import asyncio, sys, os, json
 sys.argv = [sys.argv[0], 'dist-qa/index.html', sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html', sys.argv[2] if len(sys.argv) > 2 else '/tmp/uk_qa']
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wheelchair_playwright.py'), encoding='utf-8').read().split('async def main():')[0])
+# 設計檢查第 9 項：地勤不再自動打招呼，改用「最後登機廣播」的一句話地勤泡泡（2 秒）製造「提示與對話框同時出現」的情境
+FINAL_NOW = "() => { const g = __fmb; g.globals.forEach((x) => x.fired = true); g.t = Math.max(g.t, g.baseTotal * 0.6); }"
 FREEZE = "(() => { const fixed = 1797000000000; Date.now = () => fixed; })()"
 SNAP = """() => ({ toasts: [...document.querySelectorAll('.st-toast')].map((e) => e.innerText.replace(/\\s+/g, ' ')),
   dlgs: [...document.querySelectorAll('.dlg')].map((e) => e.innerText.replace(/\\s+/g, ' ')), dlgStale: [...document.querySelectorAll('.dlg')].length > 1 })"""
@@ -21,11 +23,11 @@ async def run():
                 check(f'{tag}#{rep + 1}：Date.now() 已固定（模擬同一毫秒）', await ev(pg, 'Date.now() === Date.now() && Date.now() === 1797000000000'))
                 await start(pg, '東京'); await to_wc_counter(pg); await talk_and_scan(pg)
                 await pg.click('.wc-chair'); await pg.wait_for_timeout(150); await pg.click('.wc-pax'); await pg.wait_for_timeout(900)
+                await pg.click('.wc-row-btn'); await ev(pg, FINAL_NOW)
                 for _ in range(30):
                     if await pg.locator('.dlg.who-staff').count(): break
                     await pg.wait_for_timeout(100)
                 had_dlg = await pg.locator('.dlg.who-staff').count() == 1
-                await pg.click('.wc-row-btn')
                 both, max_t, max_d = False, 0, 0
                 for k in range(45):
                     s = await ev(pg, SNAP)

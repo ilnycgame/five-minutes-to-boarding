@@ -43,6 +43,8 @@ async def main():
             if ov['color'] is not None:
                 check(f'{tag} 東京：航班狀態「延長登機」改用橘色、不是綠色（設計檢查第 7 項）', ov['stText'] == '延長登機' and ov['color'] == 'rgb(224, 129, 46)', ov)
             await pg.screenshot(path=OUT + f'{tag}_tyo_overtime.png')
+            # 設計檢查第 8 項：延長登機時已經不能再廣播、不能派人找 → 最後登機廣播卡（含 calm 版）收起，頂部只留計時與已登機
+            check(f'{tag} 東京：延長登機時廣播卡收起（已進入最後登機，但畫面上沒有 .fc-card）', await ev(pg, "!!__fmb.finalCalled && !!__fmb.ot") and await pg.locator('.fc-card').count() == 0)
             if not mob:  # 手機的櫃檯操作另有回歸（fullscreen／stroller）；這裡只看延長登機的畫面與結算
                 # 櫃檯旅客照一般流程處理（對話 → 掃描 → 確認登機；需要協助的旅客改按協助登機）
                 b0 = await ev(pg, "__fmb.pax.filter((p) => p.boarded).length")
@@ -60,8 +62,7 @@ async def main():
                     await pg.wait_for_timeout(250)
                 b1 = await ev(pg, "__fmb.pax.filter((p) => p.boarded).length")
                 check(f'{tag} 東京：延長登機期間可以照常掃證、登機', b1 >= b0 + 1 and not await ev(pg, '__fmb.ended'), {'before': b0, 'after': b1})
-                fc = await pg.inner_text('body')
-                check(f'{tag} 東京：最後登機卡說明「延長登機中，不再廣播」', '延長登機中，不再廣播' in fc)
+                check(f'{tag} 東京：處理旅客後廣播卡仍然收起（延長登機中不再廣播）', await ev(pg, "!!__fmb.ot") and await pg.locator('.fc-card').count() == 0)
             check(f'{tag} 東京：延長登機期間不能派人找人、不能再廣播', await ev(pg, "!!__fmb.ot") and await pg.locator('.fc-call:not([disabled]), .fc-btn.call:not([disabled])').count() == 0)
             await ev(pg, "__fmb.t = __fmb.ot.cap - 0.05")
             # Issue #45：東京也有關艙核對——改搭下一班的旅客進關門名單（查托運、卸載或拉掉）處理完才結算
