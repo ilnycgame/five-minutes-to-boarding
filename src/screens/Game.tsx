@@ -1021,8 +1021,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
 
   // 場景座標（背景圖放大倍率 S，與設定稿背景對齊）
   const S = 520 / 256, OX = 200, OY = 0;
-  // 櫃檯 LED（場景座標）：fg_counter 正面約在圖 x 8–174、y 61–106；LED 取正面上半段（圖 x 14–168、自 y 63 起），左右各內縮一點
-  const LED = { x: Math.round((514 + 14) * S - OX), y: Math.round((124 + 63) * S - OY), w: Math.round(154 * S) };
+  // 櫃檯 LED（場景座標）：放在櫃檯正面、檯面下緣與飛機圖案之間的桃粉色帶上
+  // 正面範圍：圖 x 7–163（x 164 起為右側轉角接縫與 3D 側面）；左右各留約 6 圖 px → 圖 x 13–157
+  // 上下：檯面下緣約圖 y 46.5，飛機圖案頂端約圖 y 66；LED 高 34 → 自圖 y 47.5 起，底緣約在場景 383，飛機完整露出
+  const LED = { x: Math.round((514 + 13) * S - OX), y: Math.round((124 + 47.5) * S - OY), w: Math.round(144 * S) };
   const FEET = 506;
   const q = queue();
   const waiting = g.pax.filter((p) => p.state === 'waiting');
