@@ -139,7 +139,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     // V6.7（Issue #22）：巴黎、紐約每班 50% 自然出現（QA 固定情境不抽，保持可重現）
     const WC = readWheelchairFlag() || !!FX?.wc || (!FX && rollWheelchairFlow(dest.id, unlocked));
     if (WC) applyWheelchairFlow(dest, pax);
-    const flightSec = flightGameSeconds(dest); // 依航線 3:30～5:00（見 timing.ts）
+    const flightSec = flightGameSeconds(dest, save.upgrades); // 依航線設定，設備每升一級少 2 秒（方案 A，見 timing.ts）
     const total = flightSec * REAL_PER_GAME_SEC;
     const order = new Map<number, number>();
     pax.forEach((p, i) => order.set(p.id, i));
