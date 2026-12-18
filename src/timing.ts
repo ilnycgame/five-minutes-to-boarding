@@ -8,8 +8,8 @@ import { UPGRADES } from './data';
 export const REAL_PER_GAME_SEC = 0.6;
 /**
  * 每班倒數依航線而定（Destination.flightSec，v6.0 全部為 5:00）：
- * 東京 3:00／首爾 3:35／曼谷 3:45／巴黎 4:45／紐約 5:15（Issue #40 紐約由 5:00 放寬到 5:30；Issue #45 五條航線各縮短 15 秒，Iris 2026-12-16；
- * 設計檢查方案 A 東京再縮短 15 秒、首爾 10 秒，Iris 2026-12-18）。以上是設備 Lv.0 的倒數，升級後見 equipmentTimeCut。
+ * 東京 3:00／首爾 3:40／曼谷 3:45／巴黎 4:45／紐約 5:15（Issue #40 紐約由 5:00 放寬到 5:30；Issue #45 五條航線各縮短 15 秒，Iris 2026-12-16；
+ * 設計檢查方案 A 東京再縮短 15 秒、首爾 5 秒，Iris 2026-12-18）。以上是設備 Lv.0 的倒數，升級後見 equipmentTimeCut。
  * 依自動遊玩模擬（tools/pacing_sim.py，qa/final_call/PACING.md）調整：短程不再常剩 2 分鐘以上；
  * 巴黎、紐約旅客多且有機長提前停止登機事件，縮短到 4:00 以下會經常無法完成，維持 5:00。
  */

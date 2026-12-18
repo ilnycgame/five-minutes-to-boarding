@@ -9,7 +9,7 @@ const FULL = { scanner: 3, monitor: 2, seats: 2, mic: 2 };
 
 // 航線 Lv.0 倒數
 ok('東京 3:15 → 3:00（縮短 15 秒）', sec('tyo') === 180, sec('tyo'));
-ok('首爾 3:45 → 3:35（縮短 10 秒）', sec('sel') === 215, sec('sel'));
+ok('首爾 3:45 → 3:40（縮短 5 秒）', sec('sel') === 220, sec('sel'));
 ok('曼谷、巴黎、紐約 Lv.0 不動（225／285／315）', sec('bkk') === 225 && sec('par') === 285 && sec('nyc') === 315, DESTS.map((d) => [d.id, d.flightSec]));
 ok('最後登機觸發點維持 60%', AUTO_FINAL_CALL === 0.6, AUTO_FINAL_CALL);
 
@@ -27,7 +27,7 @@ ok('每多一級剛好少 2 秒（單調）', [0, 1, 2, 3].every((s) => equipmen
 const tyo = DESTS.find((d) => d.id === 'tyo')!, nyc = DESTS.find((d) => d.id === 'nyc')!;
 ok('未傳設備時與航線設定相同（向下相容）', DESTS.every((d) => flightGameSeconds(d) === d.flightSec));
 ok('Lv.0 時五條航線倒數＝航線設定', DESTS.every((d) => flightGameSeconds(d, LV0) === d.flightSec));
-ok('全滿：東京 162、首爾 197、曼谷 207、巴黎 267、紐約 297', DESTS.map((d) => flightGameSeconds(d, FULL)).join() === '162,197,207,267,297', DESTS.map((d) => flightGameSeconds(d, FULL)));
+ok('全滿：東京 162、首爾 202、曼谷 207、巴黎 267、紐約 297', DESTS.map((d) => flightGameSeconds(d, FULL)).join() === '162,202,207,267,297', DESTS.map((d) => flightGameSeconds(d, FULL)));
 ok('東京掃描器 1 級 → 178 秒；紐約麥克風 2 級 → 311 秒', flightGameSeconds(tyo, { scanner: 1 }) === 178 && flightGameSeconds(nyc, { mic: 2 }) === 311);
 
 // ?fsec QA 覆寫：直接使用指定長度，不再套用設備縮短

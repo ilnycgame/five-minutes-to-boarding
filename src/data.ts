@@ -42,7 +42,7 @@ export const DESTS: Destination[] = [
   },
   {
     id: 'sel', city: '首爾', cityEn: 'SEOUL', code: 'ICN', flightNo: 'FM 218', minRank: 0,
-    pax: 12, flightSec: 215, groups: 3, // Issue #45：4:00 → 3:45；設計檢查方案 A：3:45 → 3:35（Iris 2026-12-18）
+    pax: 12, flightSec: 220, groups: 3, // Issue #45：4:00 → 3:45；設計檢查方案 A：3:45 → 3:40（Iris 2026-12-18）
     issueRate: 0.38, color: '#B8E0D2',
     weights: { dupSeat: 3, seatChange: 3, bigBag: 2, scanFail: 2, late: 1 },
     globals: ['gateChange'], reward: 75,
