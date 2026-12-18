@@ -1,8 +1,8 @@
 // 設計檢查（Iris 2026-12-16）第 3、4、9 項：主畫面資訊分層。
 // 這裡只決定「畫面上顯示什麼」，不碰規則、計分或倒數；Game.tsx 照這些結果畫出頂部資訊列、橫幅與泡泡。
 
-/** 組別開放橫幅停留時間（實際毫秒） */
-export const GROUP_BANNER_MS = 1000;
+/** 櫃檯 LED 換組跑馬燈：跑一次＋輕微亮一下，之後停回靜態文字（實際毫秒）。取代舊的 1 秒浮動橫幅 */
+export const COUNTER_LED_MARQUEE_MS = 2500;
 /** 最後登機時地勤泡泡停留時間（實際毫秒）；細節都在廣播卡 */
 export const FINAL_CALL_BUBBLE_MS = 2000;
 
@@ -11,8 +11,13 @@ export function finalCallLine(reason: 'time' | 'early'): string {
   return reason === 'early' ? '場內旅客已處理完畢，提早發布最後登機廣播。' : '最後登機廣播已發布。';
 }
 
-export function groupBannerText(n: number): string {
-  return `第 ${n} 組開始登機`;
+/**
+ * 櫃檯 LED 跑馬燈訊息（只在換組或最後登機時跑一次）。
+ * 新組別開放：「第 N 組開始登機」；開放後已是全部組別：「全部組別開放登機」；最後登機：「最後登機廣播」。
+ */
+export function counterLedMarquee(o: { kind: 'group'; n: number; allOpen: boolean } | { kind: 'final' }): string {
+  if (o.kind === 'final') return '最後登機廣播';
+  return o.allOpen ? '全部組別開放登機' : `第 ${o.n} 組開始登機`;
 }
 
 /** 頂部「目前登機」卡的文字。最後登機時只把文字換成「最後登機」，卡片樣式不變（第 4 項） */
@@ -21,6 +26,19 @@ export function groupCardText(o: { tutorialOpen?: number; finalCall: boolean; al
   if (o.finalCall) return '最後登機';
   if (o.allOpen) return '全部組別';
   return o.current === 1 ? '第 1 組' : `第 1–${o.current} 組`;
+}
+
+/**
+ * 登機門櫃檯正面 LED 的常駐靜態文字（不捲動、不閃爍）。
+ * 組別部分和頂部「目前登機」卡（groupCardText）一致，教學也一樣；
+ * 最後登機、延長登機、停止登機、已關門時直接顯示狀態。
+ */
+export function counterLedText(o: { tutorialOpen?: number; finalCall: boolean; allOpen: boolean; current: number; overtime?: boolean; closing?: boolean; gateClose?: boolean }): string {
+  if (o.gateClose) return '已關門';
+  if (o.closing) return '停止登機';
+  if (o.tutorialOpen === undefined && o.overtime) return '延長登機';
+  const g = groupCardText(o);
+  return g === '最後登機' ? g : `目前登機 · ${g}`;
 }
 
 export type HudCard = 'group' | 'timer' | 'boarded' | 'tutorial';
