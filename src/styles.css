@@ -579,6 +579,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .r4-main b { font-size: 40px; font-weight: 900; color: #45556C; line-height: 1.1; }
 .r4-main b small { font-size: 18px; color: #9AA6B8; }
 .r4-main em { display: block; font-style: normal; font-weight: 800; font-size: 13px; color: #8C97AA; }
+/* PR #51 留下的細節：分母說明換行時，收尾的「）」不單獨掉到下一行 */
+.r4-main em .nb-close { white-space: nowrap; }
 .r4-sub { display: flex; flex-wrap: wrap; gap: 8px; }
 .r4-sub span { background: #F6F9FE; border-radius: 999px; padding: 5px 14px; font-weight: 800; font-size: 15px; color: #5B6A86; }
 .r4-sub span b { color: #45556C; margin-left: 4px; }
@@ -1299,7 +1301,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .gc-sheet { position: absolute; left: 196px; right: 150px; top: 104px; bottom: 18px; z-index: 59; display: flex; flex-direction: column; gap: 8px;
   background: rgba(253,251,255,.97); border-radius: 30px; padding: 16px 24px 14px; box-shadow: 0 0 0 4px #fff, 0 16px 40px rgba(60,40,80,.28); animation: cardin .3s cubic-bezier(.2,1.4,.4,1); }
 /* 設計檢查 #5：關門後背後的頂部資訊列調暗，倒數改成「已關門」（不再是紅色 00:00） */
-.hud2.closed { opacity: .5; filter: saturate(.35); }
+/* PR #51 留下的細節：暫停鍵不跟著變淡，維持原本清楚可辨（暫停鍵仍可按） */
+.hud2.closed > :not(.hpause) { opacity: .5; filter: saturate(.35); }
 .hcard.timer.t-closed { background: rgba(244,242,248,.97); animation: none; }
 .hud2 .hcard.timer.t-closed .htime { color: #6F6385; font-size: 30px; letter-spacing: 2px; }
 .m960 .hud2 .hcard.timer.t-closed .htime { font-size: 24px; }

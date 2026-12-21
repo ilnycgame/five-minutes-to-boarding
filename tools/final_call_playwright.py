@@ -217,7 +217,7 @@ async def main():
         # ---- 7. 時間平衡（PR #7 玩家實測回饋）：倒數 3:30、場內清空提早進入 Final Call、停止登機 ----
         ctx, pg, errs = await start(b)
         tm = await pg.evaluate("() => ({ txt: document.querySelector('.htime')?.textContent, sec: __fmb.flightSec, total: __fmb.total, rpg: __fmb.rpg })")
-        check('東京倒數 3:15（Issue #45 由 3:30 縮短；195 遊戲秒＝117 真實秒，1 遊戲秒＝0.6 真實秒不變）', tm['txt'] in ('03:15', '03:14') and tm['sec'] == 195 and abs(tm['total'] - 117) < 1e-9 and tm['rpg'] == 0.6, tm)
+        check('東京倒數 3:00（Issue #45 由 3:30 縮短為 3:15；設計檢查方案 A 再縮短為 3:00；180 遊戲秒＝108 真實秒，1 遊戲秒＝0.6 真實秒不變）', tm['txt'] in ('03:00', '02:59') and tm['sec'] == 180 and abs(tm['total'] - 108) < 1e-9 and tm['rpg'] == 0.6, tm)
         await ctx.close()
 
         # 7a. 場內在 60% 前清空、仍有遲到旅客 → 提早進入最後登機（只一次），不瞬移；廣播後抵達、處理完正常結算
