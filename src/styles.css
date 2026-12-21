@@ -1838,3 +1838,16 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .sp-clue-sub { display: none; }
 .m960.tiny .sp-opt { min-height: var(--tap); padding: 6px 10px; }
 .m960.tiny .sp-opt-hint { display: none; }
+
+/* ===== 手機橫向：最後登機細長條（左上）與地勤廣播／對話泡泡（右側）重疊，泡泡開頭「最後登機通知：」被蓋住 =====
+   最後登機卡出現時，把對話泡泡的左緣移到卡片右緣之後，右緣離畫面右緣 10px；卡片展開（名單）時只往下長、寬度不變，同樣不會重疊。
+   預設用卡片的寬度公式算出右緣（所有瀏覽器都適用）；支援 anchor positioning 的瀏覽器改讀卡片實際右緣，公式改了也不會失準。 */
+.m960 .game2:has(.fc-card) .dlg { --fc-right: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)));
+  left: calc(var(--fc-right) + 8px); right: calc(10px + var(--safe-r, 0px));
+  width: fit-content; max-width: none; margin-left: 0; margin-right: auto; transform: none; }
+.m960.tiny .game2:has(.fc-card) .dlg { --fc-right: calc(8px + var(--fw) - 500px - var(--safe-r, 0px)); }
+.m960 .game2:has(.fc-card) .dlg .dlg-body { min-width: 0; }
+.fc-card { anchor-name: --fmb-fc-card; }
+@supports (anchor-name: --a) {
+  .m960 .game2:has(.fc-card) .dlg, .m960.tiny .game2:has(.fc-card) .dlg { position-anchor: --fmb-fc-card; left: calc(anchor(right) + 8px); }
+}

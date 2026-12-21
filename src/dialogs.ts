@@ -86,14 +86,19 @@ export function getDialog(p: Pax, ctx: { groupOpen: boolean; group: number }): D
         o({ text: '您可以先看看航班資訊看板。', good: 'ok', reply: '旅客盯著看板，表情越來越困惑。', action: 'none', patience: -5, sat: -3, time: 1 }),
       ],
     };
-    case 'wheelchair': return {
-      line: '奶奶走不太遠，等一下要怎麼上飛機比較好？',
-      options: [
-        o({ text: '我們會安排輪椅與協助人員，讓奶奶優先登機。', good: 'best', reply: '孫子安心地向你道謝。', action: 'prep', patience: 12, sat: 8, time: 2 }),
-        o({ text: '慢慢走進去就好，空橋不會很長。', good: 'bad', reply: '需要協助的旅客應安排協助人員，不能讓旅客自行處理。', action: 'none', patience: -8, sat: -8, time: 1 }),
-        o({ text: '請先在旁邊等，人少一點再說。', good: 'ok', reply: '孫子有點擔心地看著奶奶。', action: 'none', patience: -3, sat: -3, time: 1 }),
-      ],
-    };
+    case 'wheelchair': {
+      // 輪椅旅客有兩種造型：v5 輪椅阿公（王阿公／李爺爺／吳阿公）與需要協助的奶奶（pax_special）。
+      // 稱呼依實際旅客決定，不再一律寫「奶奶」。今日故事陳阿嬤與教學張奶奶走各自的對話，不受影響。
+      const elder = p.sprite === 'v5_pax_accessibility' || /[公爺]/.test(p.name) ? '爺爺' : '奶奶';
+      return {
+        line: `${elder}走不太遠，等一下要怎麼上飛機比較好？`,
+        options: [
+          o({ text: `我們會安排輪椅與協助人員，讓${elder}優先登機。`, good: 'best', reply: '孫子安心地向你道謝。', action: 'prep', patience: 12, sat: 8, time: 2 }),
+          o({ text: '慢慢走進去就好，空橋不會很長。', good: 'bad', reply: '需要協助的旅客應安排協助人員，不能讓旅客自行處理。', action: 'none', patience: -8, sat: -8, time: 1 }),
+          o({ text: '請先在旁邊等，人少一點再說。', good: 'ok', reply: `孫子有點擔心地看著${elder}。`, action: 'none', patience: -3, sat: -3, time: 1 }),
+        ],
+      };
+    }
     case 'late': return {
       line: '對不起！我還來得及嗎？前一班飛機延誤了……',
       options: [
