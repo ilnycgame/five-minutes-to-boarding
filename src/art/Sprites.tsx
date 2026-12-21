@@ -1,6 +1,7 @@
 import React from 'react';
 import { ART, type ArtKey } from '../art';
 import type { Expr } from '../types';
+import { ACCESSORY_ANCHORS, rankAccessoryOf, uniformStyleOf, type UniformStyle } from '../uniforms';
 
 export const brokenAssets = new Set<string>();
 function reportBroken(k: string) { brokenAssets.add(k); try { console.warn('[登機前五分鐘] 素材載入失敗：', k); } catch { /* */ } }
@@ -12,16 +13,7 @@ export function Img({ k, className, style, alt = '' }: { k: ArtKey; className?: 
     onError={() => { if (!broken) { setBroken(true); reportBroken(k); } }} />;
 }
 
-// ===== 地勤動作與表情（V5 增補素材）=====
-// 對照表（不從檔名假設動作，以實際圖片內容為準）：
-//   v5_staff_female_welcome  女地勤・張手歡迎、示意      → 歡迎旅客、請旅客稍候、感謝旅客
-//   v5_staff_female_scan     女地勤・手持掃描器與登機證 → 掃描登機證
-//   v5_staff_female_computer 女地勤・在櫃檯操作電腦     → 處理突發事件、查詢系統
-//   v5_staff_female_guide    女地勤・手指前方指引       → 確認登機、指引前往登機通道
-//   v5_staff_male_welcome    男地勤・張手歡迎、示意      → 歡迎、指引、感謝
-//   v5_staff_male_check      男地勤・雙手拿登機證查看   → 掃描、查驗、處理事件
-//   v6_staff_male_computer   男地勤・操作電腦（V6 第 3 輪驗收通過） → 處理事件、查詢
-// 男地勤沒有「操作電腦」「指引」動作，分別以「查看登機證」「歡迎示意」代替（缺少的素材列在 README）。
+// ===== 地勤動作與表情（V5/V6 基準素材 ＋ Issue #60 三套剪裁新款式）=====
 export type StaffMood = 'happy' | 'focus' | 'confused' | 'nervous' | 'surprised' | 'thankful' | 'success' | 'scan' | 'guide';
 export type StaffPose = 'welcome' | 'scan' | 'computer' | 'guide';
 export const MOOD_MARK: Record<StaffMood, ArtKey | null> = {
@@ -30,18 +22,176 @@ export const MOOD_MARK: Record<StaffMood, ArtKey | null> = {
 const MOOD_POSE: Record<StaffMood, StaffPose> = {
   happy: 'welcome', thankful: 'welcome', focus: 'scan', scan: 'scan', confused: 'computer', nervous: 'computer', surprised: 'computer', success: 'guide', guide: 'guide',
 };
-const POSE_ART: Record<'f' | 'm', Record<StaffPose, ArtKey>> = {
-  f: { welcome: 'v5_staff_female_welcome', scan: 'v5_staff_female_scan', computer: 'v5_staff_female_computer', guide: 'v5_staff_female_guide' },
-  m: { welcome: 'v5_staff_male_welcome', scan: 'v5_staff_male_check', computer: 'v6_staff_male_computer', guide: 'v5_staff_male_welcome' },
+const POSE_ART: Record<UniformStyle, Record<'f' | 'm', Record<StaffPose, ArtKey>>> = {
+  default: {
+    f: { welcome: 'v5_staff_female_welcome', scan: 'v5_staff_female_scan', computer: 'v5_staff_female_computer', guide: 'v5_staff_female_guide' },
+    m: { welcome: 'v5_staff_male_welcome', scan: 'v5_staff_male_check', computer: 'v6_staff_male_computer', guide: 'v5_staff_male_welcome' },
+  },
+  summer: {
+    f: { welcome: 'uni_f_summer_welcome', scan: 'uni_f_summer_scan', computer: 'uni_f_summer_computer', guide: 'uni_f_summer_guide' },
+    m: { welcome: 'uni_m_summer_welcome', scan: 'uni_m_summer_check', computer: 'uni_m_summer_computer', guide: 'uni_m_summer_welcome' },
+  },
+  longhaul: {
+    f: { welcome: 'uni_f_longhaul_welcome', scan: 'uni_f_longhaul_scan', computer: 'uni_f_longhaul_computer', guide: 'uni_f_longhaul_guide' },
+    m: { welcome: 'uni_m_longhaul_welcome', scan: 'uni_m_longhaul_check', computer: 'uni_m_longhaul_computer', guide: 'uni_m_longhaul_welcome' },
+  },
+  vintage: {
+    f: { welcome: 'uni_f_vintage_welcome', scan: 'uni_f_vintage_scan', computer: 'uni_f_vintage_computer', guide: 'uni_f_vintage_guide' },
+    m: { welcome: 'uni_m_vintage_welcome', scan: 'uni_m_vintage_check', computer: 'uni_m_vintage_computer', guide: 'uni_m_vintage_welcome' },
+  },
 };
-export const staffKey = (g: 'f' | 'm' | undefined, pose: StaffPose = 'welcome'): ArtKey => POSE_ART[g === 'm' ? 'm' : 'f'][pose];
-export function StaffImg({ g, mood, pose, className, style }: { g: 'f' | 'm' | undefined; mood?: StaffMood; pose?: StaffPose; className?: string; style?: React.CSSProperties }) {
+
+/** 取得地勤立繪 key；未傳 uniform 時維持預設制服（學長姐／同事固定使用預設制服） */
+export const staffKey = (g: 'f' | 'm' | undefined, pose: StaffPose = 'welcome', uniform?: string): ArtKey => {
+  const style: UniformStyle = uniform === 'default' || uniform === 'summer' || uniform === 'longhaul' || uniform === 'vintage'
+    ? uniform
+    : uniformStyleOf(uniform);
+  return POSE_ART[style][g === 'm' ? 'm' : 'f'][pose];
+};
+
+// ===== 5 階升職配件疊加（Issue #60：韓系深棕描邊，換裝仍保留）=====
+const LINE = '#3E2E2B';
+function RankAccessoryOverlay({ style, g, pose, rank }: { style: UniformStyle; g: 'f' | 'm'; pose: StaffPose; rank: number }) {
+  const acc = rankAccessoryOf(rank);
+  if (acc.tier === 0) return null;
+  const a = ACCESSORY_ANCHORS[style][g][pose];
+  const ns = a.neck.s ?? 1;
+  const scarfFill = acc.scarfColor === 'gold' ? '#F5C14A' : '#5FD0AC';
+  const scarfHi = acc.scarfColor === 'gold' ? '#FFE89B' : '#B2F2DD';
+  const scarfDark = acc.scarfColor === 'gold' ? '#C7891F' : '#33997A';
+
+  const renderEpaulet = (side: { x: number; y: number; rot: number; s?: number }, key: string) => {
+    const es = side.s ?? 1;
+    const isGold = acc.epaulet === 'gold2';
+    const board = isGold ? '#3C4766' : '#455470';
+    const bar = isGold ? '#F8CB56' : '#E7F0FA';
+    const barHi = isGold ? '#FFF1B3' : '#FFFFFF';
+    return (
+      <g key={key} transform={`translate(${side.x} ${side.y}) rotate(${side.rot}) scale(${es})`}>
+        <rect x="-11" y="-5" width="22" height="10" rx="3.2" fill={board} stroke={LINE} strokeWidth="2.1" />
+        {isGold ? (
+          <>
+            <rect x="-7.5" y="-3.2" width="15" height="2.4" rx="1" fill={bar} />
+            <rect x="-7.5" y="0.9" width="15" height="2.4" rx="1" fill={bar} />
+            <line x1="-6" y1="-2.3" x2="6" y2="-2.3" stroke={barHi} strokeWidth="0.9" strokeLinecap="round" />
+          </>
+        ) : (
+          <>
+            <rect x="-7.5" y="-1.5" width="15" height="3.2" rx="1.2" fill={bar} />
+            <line x1="-6" y1="-0.3" x2="6" y2="-0.3" stroke={barHi} strokeWidth="1" strokeLinecap="round" />
+          </>
+        )}
+      </g>
+    );
+  };
+
+  return (
+    <svg
+      className="staff-acc"
+      viewBox={`0 0 ${a.w} ${a.h}`}
+      preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true"
+      data-acc-tier={acc.tier}
+    >
+      {/* 1. 肩章（Tier 3 銀色一槓／Tier 4 金色兩槓） */}
+      {acc.epaulet && (
+        <g data-acc="epaulet">
+          {renderEpaulet(a.ls, 'ls')}
+          {renderEpaulet(a.rs, 'rs')}
+        </g>
+      )}
+
+      {/* 2. 領巾（女）或領帶（男）（Tier 2–3 薄荷綠／Tier 4 金色） */}
+      {acc.scarfColor && (
+        <g data-acc="scarf" transform={`translate(${a.neck.x} ${a.neck.y}) scale(${ns})`}>
+          {g === 'f' ? (
+            <>
+              {/* 女地勤折疊航空領巾 */}
+              <path d="M-16 -4 Q-4 -9 14 -3 Q18 1 13 6 Q0 2 -14 5 Q-19 1 -16 -4 Z" fill={scarfFill} stroke={LINE} strokeWidth="2.2" strokeLinejoin="round" />
+              <path d="M-7 2 L-13 18 Q-8 21 -3 17 L1 4 Z" fill={scarfDark} stroke={LINE} strokeWidth="2.1" strokeLinejoin="round" />
+              <path d="M1 2 L9 17 Q14 19 16 14 L8 1 Z" fill={scarfFill} stroke={LINE} strokeWidth="2.1" strokeLinejoin="round" />
+              <ellipse cx="-2" cy="1" rx="6.2" ry="4.6" fill={scarfHi} stroke={LINE} strokeWidth="2.1" />
+              <path d="M-4 -0.5 Q-1 -2 2 0" stroke="#fff" strokeWidth="1.2" fill="none" strokeLinecap="round" opacity="0.75" />
+            </>
+          ) : (
+            <>
+              {/* 男地勤俐落航空領帶 */}
+              <path d="M-5.5 -2 L5.5 -2 L4 5 L-4 5 Z" fill={scarfHi} stroke={LINE} strokeWidth="2.1" strokeLinejoin="round" />
+              <path d="M-3.8 4.5 L3.8 4.5 L6.2 29 L0 36 L-6.2 29 Z" fill={scarfFill} stroke={LINE} strokeWidth="2.1" strokeLinejoin="round" />
+              <path d="M-1.5 9 L-3 26" stroke={scarfHi} strokeWidth="1.6" strokeLinecap="round" opacity="0.8" />
+              <path d="M1.5 11 L3 25" stroke={scarfDark} strokeWidth="1.2" strokeLinecap="round" opacity="0.55" />
+            </>
+          )}
+        </g>
+      )}
+
+      {/* 3. 名牌銀色細邊（Tier 1+ 皆保留） */}
+      {acc.nameplateSilver && (
+        <g data-acc="nameplate">
+          <rect
+            x={a.badge.x - a.badge.w / 2}
+            y={a.badge.y - a.badge.h / 2}
+            width={a.badge.w}
+            height={a.badge.h}
+            rx="3.2"
+            fill="none"
+            stroke={acc.tier === 4 ? '#E6B84C' : '#C9D8E8'}
+            strokeWidth="3.2"
+          />
+          <rect
+            x={a.badge.x - a.badge.w / 2}
+            y={a.badge.y - a.badge.h / 2}
+            width={a.badge.w}
+            height={a.badge.h}
+            rx="3.2"
+            fill="none"
+            stroke={acc.tier === 4 ? '#FFF2BD' : '#F4F8FD'}
+            strokeWidth="1.3"
+          />
+          <circle
+            cx={a.badge.x + a.badge.w / 2 - 1}
+            cy={a.badge.y - a.badge.h / 2 + 1}
+            r="2.1"
+            fill="#FFFFFF"
+            stroke={acc.tier === 4 ? '#C7891F' : '#7B93AF'}
+            strokeWidth="1"
+          />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export function StaffImg({ g, mood, pose, uniform, rank, className, style }: {
+  g: 'f' | 'm' | undefined;
+  mood?: StaffMood;
+  pose?: StaffPose;
+  uniform?: string;
+  rank?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const gender: 'f' | 'm' = g === 'm' ? 'm' : 'f';
+  const actualPose: StaffPose = pose || (mood ? MOOD_POSE[mood] : 'welcome');
+  const uniStyle: UniformStyle = uniform === 'default' || uniform === 'summer' || uniform === 'longhaul' || uniform === 'vintage'
+    ? uniform
+    : uniformStyleOf(uniform);
   const mk = mood ? MOOD_MARK[mood] : null;
-  const art = staffKey(g, pose || (mood ? MOOD_POSE[mood] : 'welcome'));
-  return (<div className={`staffimg ${mood ? 'act-' + mood : ''} ${className || ''}`} style={style}>
-    <Img k={art} key={art} className="staff-pose" />
-    {mk && <Img k={mk} key={mood} className={`staff-mark m-${mood}`} />}
-  </div>);
+  const art = staffKey(gender, actualPose, uniStyle);
+  return (
+    <div
+      className={`staffimg ${mood ? 'act-' + mood : ''} ${className || ''}`}
+      style={style}
+      data-uniform={uniStyle}
+      data-rank={typeof rank === 'number' ? rank : undefined}
+    >
+      <Img k={art} key={art} className="staff-pose" />
+      {typeof rank === 'number' && rank > 0 && (
+        <RankAccessoryOverlay style={uniStyle} g={gender} pose={actualPose} rank={rank} />
+      )}
+      {mk && <Img k={mk} key={mood} className={`staff-mark m-${mood}`} />}
+    </div>
+  );
 }
 
 // 旅客情緒符號（暫代旅客表情差分）

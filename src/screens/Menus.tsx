@@ -9,6 +9,7 @@ import { missionRows, NO_MISSION_TEXT } from '../missionView';
 import { splitComment, boardableNote, delayText } from '../resultView';
 import { routeBests, achievementProgress } from '../recordsView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
+import { UNIFORMS, getUniformDef, purchaseOrEquipUniform, rankAccessoryOf, resolveUniformId } from '../uniforms';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
 import { VERSION_TEXT, CHANNEL, CHANNEL_LABEL, RELEASE_DATE, COMMIT } from '../version';
@@ -93,7 +94,7 @@ export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
       <div className="home-chars">
         <Img k="pax_family" className="hc hc1" />
         <Img k="pax_vacation" className="hc hc2" />
-        <StaffImg g={save.staff} mood="happy" className="hc hc-staff" />
+        <StaffImg g={save.staff} mood="happy" uniform={save.uniform} rank={rankOf(save.xp)} className="hc hc-staff" />
         <Img k="pax_business" className="hc hc3" />
       </div>
       <div className="home-bubble">每一班飛機都要準時起飛，<br />但每位旅客都有自己的故事。</div>
@@ -216,9 +217,15 @@ const UP_ICON: Record<string, ArtKey> = { scanner: 'p_pass', monitor: 'p_passpor
 const LOUNGE_ICON: Record<string, ArtKey> = { l_plant: 'p_heart', l_coffee: 'p_coffee', l_poster: 'p_plane', l_sofa: 'p_seat' };
 
 export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save) => void; onBack: () => void }) {
-  const [tab, setTab] = useState<'equip' | 'scene' | 'lounge' | 'rank' | 'ach'>('equip');
+  const [tab, setTab] = useState<'equip' | 'uniform' | 'scene' | 'lounge' | 'rank' | 'ach'>('equip');
+  const [previewUni, setPreviewUni] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const r = rankOf(save.xp); const next = RANKS[r + 1];
+  const acc = rankAccessoryOf(r);
+  const equippedUni = resolveUniformId(save.uniform, save.owned);
+  const shownUni = tab === 'uniform' && previewUni ? previewUni : equippedUni;
+  const shownDef = getUniformDef(shownUni);
+  const isPreviewing = tab === 'uniform' && previewUni !== null && previewUni !== equippedUni;
   const prog = next ? (save.xp - RANKS[r].xp) / (next.xp - RANKS[r].xp) : 1;
   const flash = (m: string) => { setMsg(m); window.setTimeout(() => setMsg(''), 1800); };
   const buyUp = (id: string) => {
@@ -236,6 +243,18 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
     if (c.type === 'scene') ns.scene = id;
     setSave(ns); flash(`購買 ${c.name}！`);
   };
+  const buyUni = (id: string) => {
+    const res = purchaseOrEquipUniform(save, id);
+    if (res.status === 'insufficient_coins') { audio.play('err'); flash('遊戲幣不足，再飛幾班吧！'); return; }
+    if (res.status === 'already_equipped' || res.status === 'invalid') return;
+    if (res.status === 'equipped') {
+      audio.play('pop'); setSave(res.save); setPreviewUni(null);
+      flash(`已換穿「${res.uniform!.name}」`);
+      return;
+    }
+    audio.play('coin'); setSave(res.save); setPreviewUni(null);
+    flash(`購買並換穿「${res.uniform!.name}」！`);
+  };
   return (
     <div className="screen paper">
       <TopBar save={save} onBack={onBack} title="我的地勤" />
@@ -245,10 +264,17 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
           <div className="turn">
             {(['f', 'm'] as const).map((gk) => (
               <button key={gk} className={`pick ${save.staff === gk ? 'on' : ''}`} onClick={() => { audio.play('pop'); setSave({ ...save, staff: gk }); }}>
-                <Img k={staffKey(gk)} /><span>{gk === 'f' ? '女地勤' : '男地勤'}</span>
+                <StaffImg g={gk} uniform={shownUni} rank={r} pose="welcome" className="pick-staff" />
+                <span>{gk === 'f' ? '女地勤' : '男地勤'}</span>
               </button>
             ))}
           </div>
+          {tab === 'uniform' && (
+            <div className="uni-preview-bar" role="status">
+              <span className="upb-name">{isPreviewing ? '試穿預覽：' : '目前穿著：'}<b>{shownDef.name}</b></span>
+              <span className="upb-acc">職級配件：{acc.label}</span>
+            </div>
+          )}
           <div className="sl-rank">{RANKS[r].name}<small>{RANKS[r].en}</small></div>
           <div className="xpbar"><div style={{ width: `${prog * 100}%` }} /></div>
           <div className="muted small">{next ? `經驗 ${save.xp} / ${next.xp}　下一階：${next.name}` : '已達最高職級！'}</div>
@@ -256,8 +282,8 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
         </div>
         <div className="staff-right">
           <div className="tabs2">
-            {([['equip', '設備升級'], ['scene', '機場場景'], ['lounge', '休息室'], ['rank', '升職獎勵'], ['ach', '成就']] as const).map(([k, l]) => (
-              <button key={k} className={tab === k ? 'on' : ''} onClick={() => { audio.play('click'); setTab(k); }}>{l}</button>
+            {([['equip', '設備升級'], ['uniform', '制服'], ['scene', '機場場景'], ['lounge', '休息室'], ['rank', '升職獎勵'], ['ach', '成就']] as const).map(([k, l]) => (
+              <button key={k} className={tab === k ? 'on' : ''} onClick={() => { audio.play('click'); setTab(k); if (k !== 'uniform') setPreviewUni(null); }}>{l}</button>
             ))}
           </div>
           {tab === 'equip' && (
@@ -278,6 +304,49 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
               })}
             </div>
           )}
+          {tab === 'uniform' && (
+            <div className="uni-panel">
+              <div className="uni-rank-banner">
+                <span className="urb-tag">免費升職配件</span>
+                <span className="urb-text"><b>{RANKS[r].name}</b>：{acc.detail}（換穿任何款式都會保留）</span>
+              </div>
+              <div className="grid2">
+                {UNIFORMS.map((u) => {
+                  const own = u.cost === 0 || save.owned.includes(u.id);
+                  const using = equippedUni === u.id;
+                  const trying = shownUni === u.id && !using;
+                  return (
+                    <div
+                      key={u.id}
+                      className={`ucard2 uni-card${using ? ' uni-using' : ''}${trying ? ' uni-trying' : ''}`}
+                      data-uniform-card={u.id}
+                      onClick={() => { audio.play('click'); setPreviewUni(u.id === equippedUni ? null : u.id); }}
+                    >
+                      <div className="uc-uni">
+                        <StaffImg g={save.staff} uniform={u.id} rank={r} pose="welcome" className="uc-uni-img" />
+                      </div>
+                      <div className="uc-body">
+                        <div className="uc-name">
+                          {u.name}
+                          {using && <span className="uni-pill on">穿戴中</span>}
+                          {!using && trying && <span className="uni-pill try">試穿中</span>}
+                        </div>
+                        <div className="uc-now">{u.desc}</div>
+                      </div>
+                      <button
+                        className="ubtn u-buy"
+                        disabled={using}
+                        data-uniform-btn={u.id}
+                        onClick={(e) => { e.stopPropagation(); buyUni(u.id); }}
+                      >
+                        {using ? '穿戴中' : own ? '換穿' : <><Coin size={20} /> {u.cost}</>}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {tab === 'scene' && (
             <div className="grid2">
               {COSMETICS.filter((c) => c.type === 'scene').map((c) => {
@@ -290,7 +359,6 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
                   </div>
                 );
               })}
-              <div className="ucard2 note"><div className="uc-body"><div className="uc-name">制服款式</div><div className="uc-now">需要地勤換裝的角色素材，素材到位後開放。</div></div></div>
             </div>
           )}
           {tab === 'rank' && (
@@ -303,7 +371,6 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
                   <div className="ri-items">{items.map((x) => <span key={x}>{x}</span>)}</div>
                 </div>);
               })}
-              <div className="muted small">新制服需要地勤換裝的角色素材，素材到位後會加入升職獎勵。</div>
             </div>
           )}
           {tab === 'ach' && (
@@ -372,7 +439,7 @@ export function Records({ save, onBack }: { save: Save; onBack: () => void }) {
           </div>
         </div>
         <div className="card rec-list">
-          {recs.length === 0 && <div className="empty"><Img k={staffKey(save.staff)} style={{ height: 110 }} /><br />還沒有任何航班紀錄，快去值勤第一班吧！</div>}
+          {recs.length === 0 && <div className="empty"><StaffImg g={save.staff} uniform={save.uniform} rank={rankOf(save.xp)} pose="welcome" style={{ height: 110 }} /><br />還沒有任何航班紀錄，快去值勤第一班吧！</div>}
           {recs.slice(0, 30).map((r, i) => (
             <div key={i} className="rec-row">
               <span className="rr-fl">{r.flightNo}</span><span className="rr-city">{r.dest}</span>
@@ -423,7 +490,7 @@ export function Settings({ save, setSave, onBack, onReset, onReplayTutorial }: {
       {log && <ChangelogDialog mode="log" entries={visibleChangelog()} onClose={() => setLog(false)} />}
       {confirm && (
         <div className="overlay"><div className="pause2">
-          <Img k={staffKey(save.staff)} style={{ height: 110 }} />
+          <StaffImg g={save.staff} uniform={save.uniform} rank={rankOf(save.xp)} pose="welcome" style={{ height: 110 }} />
           <div className="ev2-title">確定要重置嗎？</div>
           <p className="muted">所有遊戲幣、升級與航班紀錄都會被清除。</p>
           <button className="ubtn u-hold wide" onClick={() => setConfirm(false)}>取消</button>
@@ -467,7 +534,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
         <div className="res4-scroll">
           {/* 設計檢查 #6（Iris 2026-12-16）：成績 → 收穫 → 細節。第一層：星等＋評價、總分、一句評語 */}
           <section className="r4-top">
-            <div className="res-staff"><StaffImg g={save.staff} mood={mood} pose="welcome" /></div>
+            <div className="res-staff"><StaffImg g={save.staff} mood={mood} pose="welcome" uniform={save.uniform} rank={newRank} /></div>
             <div className="r4-title">
               <div className="sheet-tag">{r.dest.flightNo} 臺北 → {r.dest.city} · {r.early ? '旅客皆已處理完畢' : '已停止登機'}{r.challenge ? ' · 主管挑戰' : ''}</div>
               <div className="ev2-title">本次登機作業結束！</div>
