@@ -293,8 +293,6 @@ img { -webkit-user-drag: none; user-select: none; }
 .hstate.warn { color: #E0812E; } /* 設計檢查第 7 項：延長登機是延誤狀態，用橘色而不是正常的綠色 */
 .hval { font-size: 24px; font-weight: 900; color: #45556C; white-space: nowrap; }
 .hval small { font-size: 14px; color: #9AA6B8; }
-.hcard.group { background: rgba(240,251,245,.97); }
-.hcard.group.all { background: rgba(255,247,222,.97); }
 .hcard.timer { min-width: 160px; background: rgba(255,240,242,.97); }
 .htime { font-size: 40px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 1px; transition: color .4s; }
 .hcard.t-blue .htime { color: #4F8FCF; }
@@ -961,8 +959,6 @@ img { -webkit-user-drag: none; user-select: none; }
 .wait-zone.on { opacity: 1; }
 .wait-zone span { position: absolute; left: 18px; top: -26px; background: rgba(255,255,255,.92); color: #5B92CF; font-weight: 900; font-size: 15px; padding: 3px 12px; border-radius: 999px; box-shadow: 0 3px 8px rgba(80,100,160,.15); white-space: nowrap; }
 .m960 .wait-zone span { font-size: calc(var(--fmin) / 0.75); }
-.hcard.group.final { background: rgba(255,235,238,.97); }
-.hcard.group.final .hval { color: #D2566B; }
 .m960 .pc-need { font-size: var(--fmin) !important; }
 /* 結算頭像：固定圓框、只顯示頭部與上半身，不超出圓圈 */
 .res-staff, .m960 .res-staff { position: relative; overflow: hidden; border-radius: 50%; flex-shrink: 0; display: block; }
@@ -1482,7 +1478,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 @keyframes stuckfade { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ==============================================================   設計檢查（Iris 2026-12-16）第 3、4、9 項：主畫面資訊分層
-   原則：同一時間最多注意三樣東西。頂部：倒數（最大）＋目前登機組別為主，已登機為次，航班資訊縮成左上一行小字；
+   原則：同一時間最多注意三樣東西。頂部：倒數（最大）為主（目前登機組別改由櫃檯正面 LED 顯示），已登機為次，航班資訊縮成左上一行小字；
    評分不在值勤中顯示；「最後登機」只留廣播卡一處（手機是頂部下方的細長條）；組別開放有 1 秒橫幅；步驟併進大按鈕。
    ===================================================================== */
 /* 航班資訊：左上一行小字（不再是一張卡） */
@@ -1496,10 +1492,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .hcard.flight .harrow { font-size: 13px; }
 .hcard.flight .hgate { font-size: 13px; padding: 1px 8px; border-radius: 8px; }
 .hcard.flight .hstate { font-size: 14px; }
-/* 主要：目前登機、倒數（最大）；次要：已登機（較小、較淡） */
+/* 主要：倒數（最大）；次要：已登機（較小、較淡） */
 .hcard.primary { align-self: stretch; }
-.hcard.group.primary { min-width: 132px; }
-.hcard.group.primary .hval { font-size: 28px; }
 .hcard.timer.primary { min-width: 188px; }
 .hcard.timer.primary .htime { font-size: 48px; }
 .hcard.secondary { align-self: flex-start; min-width: 96px; padding: 18px 12px 7px; background: rgba(255,255,255,.9); box-shadow: 0 3px 10px rgba(80,60,90,.12); }
@@ -1551,8 +1545,6 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .hcard.flight .hcity, .m960 .hcard.flight .hgate { font-size: var(--fmin); }
 .m960 .hcard.flight .harrow { font-size: var(--fmin); }
 .m960 .hcard.flight .hgate { padding: 0 6px; }
-.m960 .hcard.group.primary { min-width: 0; }
-.m960 .hcard.group.primary .hval { font-size: 24px; }
 .m960 .hcard.timer.primary { min-width: 128px; }
 .m960 .hcard.timer.primary .htime { font-size: 36px; }
 .m960 .hcard.secondary { padding: 2px 8px 4px; }
@@ -1591,7 +1583,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .fc-card, .m960.tiny .fc-card.calm { top: 46px; width: calc(var(--fw) - 500px - var(--safe-l) - var(--safe-r)); }
 .m960.tiny .fc-card .fc-head > span:nth-of-type(2) { display: none; }
 .m960.tiny .fc-card.calm > .fc-foot { flex: 0 1 280px; }
-.m960.tiny .fc-card.calm .fc-chip { display: none; } /* 頂部「目前登機」卡已寫「最後登機」，極小螢幕把位置讓給狀態文字 */
+.m960.tiny .fc-card.calm .fc-chip { display: none; } /* 櫃檯正面 LED 已顯示「最後登機」，極小螢幕把位置讓給狀態文字 */
 .m960.tiny .fc-card.calm .fc-more { font-size: 0; min-width: var(--tap); }
 .m960.tiny .fc-card.calm .fc-more::after { content: '▾'; font-size: var(--fmin); }
 .m960.tiny .fc-card.calm.open .fc-more::after { content: '▴'; }
@@ -1662,3 +1654,51 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .pause2:has(.pause-missions) > img { height: 56px !important; }
 .m960 .pause-missions { padding: 5px 10px; }
 .m960 .pause-missions .ms-row { padding: 1px 0; }
+
+/* ==============================================================   Iris 2026-12-21：倒數移到頂部中間的窗格玻璃
+   原本倒數卡在右上，下緣蓋住背景的 Gate B16 看板。中間窗格（背景圖兩根窗框之間，場景 x 約 444–686）
+   的中心在場景 x 565；手機場景縮 0.75、長螢幕再往右平移 --wxl。倒數卡脫離資訊列、以該中心水平置中，
+   右側只留已登機與暫停鍵，Gate B16 看板完整露出。
+   ===================================================================== */
+.hud2 > .hcard.timer { position: absolute; top: 0; left: calc(565px - 14px); translate: -50% 0; } /* 用 translate 而非 transform：最後 60 秒與延長登機的 pulse 動畫會改寫 transform */
+.m960 .hud2 > .hcard.timer { left: calc((var(--wxl, 0px) + 565px) * 0.75 - 8px - var(--safe-l, 0px)); }
+/* 手機：最後登機細長條在頂部下方（原 top 46），會伸到中間的倒數卡下方；倒數移到中間後改排在倒數卡下緣之下 */
+.m960 .fc-card, .m960 .fc-card.calm, .m960.tiny .fc-card, .m960.tiny .fc-card.calm { top: 84px; }
+/* 教學：倒數移到中間後，右側「已登機」＋「第一天上班 n/5」兩張卡會往左伸到 Gate B16 看板上（手機）；
+   把「第一天上班」進度卡改成左上航班小字右邊的小膠囊（與航班小字同一列，不會往下碰到前輩提示），
+   右側只留已登機與暫停鍵，看板完整露出 */
+.hud2.tut > .hcard.flight { order: -2; margin-right: 10px; }
+.m960 .hud2.tut > .hcard.flight { margin-right: 6px; }
+.hud2.tut > .tut-prog { order: -1; margin-right: auto; align-self: flex-start; flex-direction: row; gap: 6px; min-width: 0; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.88); box-shadow: 0 3px 10px rgba(80,60,90,.12); }
+.hud2.tut > .tut-prog .htag { position: static; padding: 0; background: none; color: #C2873A; font-size: 13px; }
+.hud2.tut > .tut-prog .hval { font-size: 15px; }
+.hud2.tut > .tut-prog .hval small { font-size: 12px; }
+.m960 .hud2.tut > .tut-prog { padding: 2px 10px; gap: 5px; }
+.m960 .hud2.tut > .tut-prog .htag { font-size: var(--fmin); }
+.m960 .hud2.tut > .tut-prog .hval { font-size: max(15px, var(--fmin)); }
+.m960 .hud2.tut > .tut-prog .hval small { font-size: var(--fmin); }
+/* 手機：航班小字與中間倒數之間放不下「第一天上班」字樣，只留 n/5 位（完整名稱仍給讀屏） */
+.m960 .hud2.tut > .tut-prog .htag { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* 極小螢幕：航班小字與倒數之間更窄，進度小膠囊改放航班小字下方（前輩提示在更下面） */
+.m960.tiny .hud2.tut > .tut-prog { position: absolute; left: 0; top: 34px; margin: 0; }
+.m960.tiny .hud2.tut > .hcard.flight { margin-right: auto; }
+/* 極小螢幕（tiny，場景上移 36px）：Gate B16 看板跟著上移到頂部右側，「已登機」卡會蓋住看板右半；
+   改成左上航班小字下方的一行小膠囊（教學時排在「第一天上班」進度右邊），右側只留暫停鍵，看板完整露出 */
+.m960.tiny .hud2 > .hcard.small.secondary { position: absolute; left: 0; top: 42px; flex-direction: row; align-items: center; gap: 6px; min-width: 0; padding: 2px 10px; border-radius: 999px; }
+.m960.tiny .hud2 > .hcard.small.secondary .hprog { display: none; }
+.m960.tiny .hud2 > .hcard.small.secondary .htag { position: static; padding: 0; background: none; }
+.m960.tiny .hud2.tut > .hcard.small.secondary { left: 114px; }
+
+/* ===== 合併 PR #54＋#55：任務小標籤（#8）與倒數置中、極小螢幕「已登機」膠囊（#54）並存時的位置調整 ===== */
+/* 桌機：最後登機卡原本從航班小字下緣（top 58）開始，會蓋住下方的任務小標籤（下緣約 71）；有任務標籤時改排在它下方 */
+.frame:not(.m960):has(.ms-chip) .fc-card { top: 79px; }
+/* 極小螢幕：「已登機」小膠囊放在左上航班小字下方（left 0, top 42），會蓋住同一位置的任務小標籤；
+   有任務標籤時改排在標籤右邊（仍在中間倒數左側，不會碰到 Gate B16 看板） */
+.m960.tiny .hud2:has(.ms-chip) > .hcard.small.secondary { left: 126px; }
+/* 極小螢幕：任務清單展開時會伸到右邊移過來的「已登機」小膠囊底下；清單展開期間讓左上區塊疊在膠囊上方 */
+.m960.tiny .hud-left:has(.ms-pop) { z-index: 72; }
+/* 教學：#8 把航班小字包進左上區塊 .hud-left，PR #54 針對「.hud2 直屬航班小字」的教學排序不再命中，
+   航班小字被「第一天上班」膠囊的 margin-right:auto 推到中間、蓋住倒數。改對 .hud-left 套用同樣的排序與間距 */
+.hud2.tut > .hud-left { order: -2; margin-right: 10px; }
+.m960 .hud2.tut > .hud-left { margin-right: 6px; }
+.m960.tiny .hud2.tut > .hud-left { margin-right: auto; }

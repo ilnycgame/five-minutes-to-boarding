@@ -17,7 +17,7 @@ import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, clas
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk } from '../talk';
 import { useFocusTrap } from '../focusTrap';
-import { COUNTER_LED_MARQUEE_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, counterLedMarquee, counterLedText, groupCardText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
+import { COUNTER_LED_MARQUEE_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, counterLedMarquee, counterLedText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
@@ -1158,13 +1158,6 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         )}
         </div>
         {hudCards({ tutorial: !!T, overtime: !!g.ot && !g.gateClose }).map((k) => {
-          if (k === 'group') return (
-            // 第 4 項：最後登機時只把文字換成「最後登機」，卡片維持「目前登機」的樣式（不變紅）；細節只放在廣播卡
-            <div key={k} className={`hcard group primary ${!T && !finalCall() && allGroupsOpen() ? 'all' : ''}`}>
-              <div className="htag mint">目前登機</div>
-              <div className="hval">{groupCardText({ tutorialOpen: T?.open, finalCall: finalCall(), allOpen: allGroupsOpen(), current: currentGroup() })}</div>
-            </div>
-          );
           if (k === 'boarded') return (
             <div key={k} className="hcard small secondary">
               <div className="htag navy">已登機</div>
