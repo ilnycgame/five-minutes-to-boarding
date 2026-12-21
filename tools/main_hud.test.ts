@@ -7,11 +7,12 @@ const ok = (name: string, cond: boolean, info?: unknown) => { console.log(`${con
 // #3 頂部分層
 {
   const duty = hudCards({ tutorial: false, overtime: false });
-  ok('值勤中頂部只有：目前登機、倒數、已登機（不含評分）', JSON.stringify(duty) === JSON.stringify(['group', 'timer', 'boarded']), duty);
+  ok('值勤中頂部只有：倒數、已登機（不含評分；「目前登機」組別卡已移除，改由櫃檯 LED 顯示）', JSON.stringify(duty) === JSON.stringify(['timer', 'boarded']), duty);
   const ot = hudCards({ tutorial: false, overtime: true });
   ok('延長登機時頂部只留「+0:12／0:30」和已登機', JSON.stringify(ot) === JSON.stringify(['timer', 'boarded']), ot);
   const tut = hudCards({ tutorial: true, overtime: false });
-  ok('教學維持原本的四張（不計時、第一天上班 n/5）', JSON.stringify(tut) === JSON.stringify(['group', 'boarded', 'timer', 'tutorial']), tut);
+  ok('教學維持：已登機、不計時、第一天上班 n/5（不含「目前登機」組別卡）', JSON.stringify(tut) === JSON.stringify(['boarded', 'timer', 'tutorial']), tut);
+  ok('任何狀態頂部都不再有「目前登機」組別卡', [duty, ot, tut].every((c) => !(c as string[]).includes('group')));
   for (const o of [{ tutorial: false, overtime: false }, { tutorial: false, overtime: true }, { tutorial: true, overtime: false }]) {
     const c = hudCards(o);
     ok(`頂部資訊卡最多 3 張主要資訊（${JSON.stringify(o)}）`, c.filter((k) => k !== 'tutorial').length <= 3, c);
@@ -19,7 +20,7 @@ const ok = (name: string, cond: boolean, info?: unknown) => { console.log(`${con
 }
 // #4 最後登機只留廣播卡一處
 {
-  ok('最後登機：目前登機卡只換文字', groupCardText({ finalCall: true, allOpen: true, current: 4 }) === '最後登機');
+  ok('最後登機：組別文字（櫃檯 LED 用）換成「最後登機」', groupCardText({ finalCall: true, allOpen: true, current: 4 }) === '最後登機');
   ok('組別文字：第 1 組／第 1–3 組／全部組別', groupCardText({ finalCall: false, allOpen: false, current: 1 }) === '第 1 組' && groupCardText({ finalCall: false, allOpen: false, current: 3 }) === '第 1–3 組' && groupCardText({ finalCall: false, allOpen: true, current: 4 }) === '全部組別');
   ok('教學組別文字不變', groupCardText({ tutorialOpen: 1, finalCall: false, allOpen: false, current: 1 }) === '第 1 組' && groupCardText({ tutorialOpen: 2, finalCall: false, allOpen: false, current: 1 }) === '第 1–2 組');
   for (const r of ['time', 'early'] as const) {
@@ -60,7 +61,7 @@ const ok = (name: string, cond: boolean, info?: unknown) => { console.log(`${con
   ok('候機區回話已過時，換排隊中說話的旅客', speakerId({ counter: { id: 1 }, waiting: [{ id: 2, line: '好', lineUntil: 500 }], queueSpeaker: 3, now }) === 3);
   ok('紐約手機最後登機（calm）：只留櫃檯這位', speakerId({ counter: { id: 1 }, waiting: [{ id: 2, line: '好', lineUntil: 2000 }], queueSpeaker: 3, now, counterOnly: true }) === undefined);
 }
-// 櫃檯正面 LED：常駐靜態文字（與頂部「目前登機」卡一致）
+// 櫃檯正面 LED：常駐靜態文字（組別文字沿用 groupCardText）
 {
   const B = { finalCall: false, allOpen: false, current: 1 };
   ok('LED：目前登機 · 第 1 組', counterLedText(B) === '目前登機 · 第 1 組');
@@ -70,10 +71,10 @@ const ok = (name: string, cond: boolean, info?: unknown) => { console.log(`${con
   ok('LED：延長登機', counterLedText({ finalCall: true, allOpen: true, current: 4, overtime: true }) === '延長登機');
   ok('LED：停止登機', counterLedText({ finalCall: true, allOpen: true, current: 4, overtime: true, closing: true }) === '停止登機');
   ok('LED：已關門（關門核對中，延長登機後也一樣）', counterLedText({ finalCall: true, allOpen: true, current: 4, gateClose: true }) === '已關門' && counterLedText({ finalCall: true, allOpen: true, current: 4, overtime: true, gateClose: true }) === '已關門');
-  ok('LED：教學組別跟頂部卡一致', counterLedText({ tutorialOpen: 1, ...B }) === '目前登機 · 第 1 組' && counterLedText({ tutorialOpen: 2, ...B }) === '目前登機 · 第 1–2 組');
+  ok('LED：教學組別文字不變', counterLedText({ tutorialOpen: 1, ...B }) === '目前登機 · 第 1 組' && counterLedText({ tutorialOpen: 2, ...B }) === '目前登機 · 第 1–2 組');
   for (const o of [B, { ...B, current: 3 }, { ...B, allOpen: true, current: 4 }, { finalCall: true, allOpen: true, current: 4 }, { tutorialOpen: 2, ...B }]) {
     const card = groupCardText(o), led = counterLedText(o);
-    ok(`LED 組別與頂部卡一致（${card}）`, led === card || led === `目前登機 · ${card}`, { card, led });
+    ok(`LED 組別與組別文字一致（${card}）`, led === card || led === `目前登機 · ${card}`, { card, led });
   }
   const all = [counterLedText(B), counterLedText({ ...B, current: 2 }), counterLedText({ ...B, allOpen: true }), counterLedText({ ...B, overtime: true }), counterLedMarquee({ kind: 'group', n: 2, allOpen: false }), counterLedMarquee({ kind: 'group', n: 4, allOpen: true }), counterLedMarquee({ kind: 'final' })];
   ok('LED 文字夠短，放得進櫃檯燈箱（≤ 10 字）', all.every((t) => t.replace(/\s/g, '').length <= 10), all);

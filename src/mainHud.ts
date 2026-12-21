@@ -20,7 +20,7 @@ export function counterLedMarquee(o: { kind: 'group'; n: number; allOpen: boolea
   return o.allOpen ? '全部組別開放登機' : `第 ${o.n} 組開始登機`;
 }
 
-/** 頂部「目前登機」卡的文字。最後登機時只把文字換成「最後登機」，卡片樣式不變（第 4 項） */
+/** 目前登機組別的文字（櫃檯正面 LED 使用；頂部「目前登機」卡已移除）。最後登機時顯示「最後登機」 */
 export function groupCardText(o: { tutorialOpen?: number; finalCall: boolean; allOpen: boolean; current: number }): string {
   if (o.tutorialOpen !== undefined) return o.tutorialOpen <= 1 ? '第 1 組' : `第 1–${o.tutorialOpen} 組`;
   if (o.finalCall) return '最後登機';
@@ -30,7 +30,7 @@ export function groupCardText(o: { tutorialOpen?: number; finalCall: boolean; al
 
 /**
  * 登機門櫃檯正面 LED 的常駐靜態文字（不捲動、不閃爍）。
- * 組別部分和頂部「目前登機」卡（groupCardText）一致，教學也一樣；
+ * 組別部分由 groupCardText 決定，教學也一樣；
  * 最後登機、延長登機、停止登機、已關門時直接顯示狀態。
  */
 export function counterLedText(o: { tutorialOpen?: number; finalCall: boolean; allOpen: boolean; current: number; overtime?: boolean; closing?: boolean; gateClose?: boolean }): string {
@@ -41,17 +41,17 @@ export function counterLedText(o: { tutorialOpen?: number; finalCall: boolean; a
   return g === '最後登機' ? g : `目前登機 · ${g}`;
 }
 
-export type HudCard = 'group' | 'timer' | 'boarded' | 'tutorial';
+export type HudCard = 'timer' | 'boarded' | 'tutorial';
 /**
  * 頂部資訊卡（由左到右；航班資訊另外縮成左上一行小字，不算卡片）。
- * 值勤中：目前登機（主要）、倒數（主要、最大）、已登機（次要、較小）。評分不在值勤中顯示，結算才出現。
+ * 值勤中：倒數（主要、最大）、已登機（次要、較小）。評分不在值勤中顯示，結算才出現。
  * 延長登機：只留「+0:12／0:30」和已登機。
  * 教學：沿用「不計時」與「第一天上班 n/5」。
+ * 目前登機組別改由櫃檯正面 LED 常駐顯示，頂部不再放「目前登機」卡（Iris 2026-12-21）。
  */
 export function hudCards(o: { tutorial: boolean; overtime: boolean }): HudCard[] {
-  if (o.tutorial) return ['group', 'boarded', 'timer', 'tutorial'];
-  if (o.overtime) return ['timer', 'boarded'];
-  return ['group', 'timer', 'boarded'];
+  if (o.tutorial) return ['boarded', 'timer', 'tutorial'];
+  return ['timer', 'boarded'];
 }
 
 /** 大按鈕上的步驟小字（例如「1/2」）：取代獨立的「1 掃描 → 2 確認組別」步驟列 */
