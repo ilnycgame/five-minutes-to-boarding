@@ -1,9 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
 import type { Save, FlightResult, Destination } from '../types';
 import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
 import { ACHIEVEMENTS, RANK_REWARDS, commentLines } from '../progress';
+import { prepareFlight, holdPrepared, plannedCount, plannedPaxText } from '../flightPrep';
+import { missionRows, NO_MISSION_TEXT } from '../missionView';
 import { splitComment, boardableNote, delayText } from '../resultView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import type { ArtKey } from '../art';
@@ -116,6 +118,11 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
   // 第一次正式值勤預選東京（Issue #11）；之後預設最新解鎖的航線，玩家都可以自由選擇
   const [sel, setSel] = useState(save.flights === 0 ? 'tyo' : DESTS.filter((d) => d.minRank <= r).slice(-1)[0].id);
   const d = DESTS.find((x) => x.id === sel)!;
+  // 設計檢查 #8：選好航線時就先準備這一班（旅客與任務），右欄直接顯示本班任務；按開始時 Game 沿用同一班
+  const challengeOn = !!save.challenge && r >= 4;
+  const prep = useMemo(() => prepareFlight(d, save), [d, r, challengeOn, save]);
+  useEffect(() => { holdPrepared(prep); }, [prep]);
+  const missions = missionRows(prep.missions);
   // Issue #30：詳情區下面還有沒捲到的內容時，底部顯示漸層提示
   const sdRef = useRef<HTMLDivElement>(null);
   const [sdMore, setSdMore] = useState(false);
@@ -161,16 +168,28 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
           </div>
           <div className="sd-title">{d.city} <small>{d.cityEn}</small></div>
           <p className="sd-blurb">{d.blurb}</p>
-          <div className="sd-stats">
-            <div><label>旅客</label><b>約 {d.pax} 位</b></div>
-            <div><label>登機組別</label><b>{d.groups} 組</b></div>
-            <div><label>難度</label><b>{'★'.repeat(d.minRank + 1)}<span className="dim">{'★'.repeat(4 - d.minRank)}</span></b></div>
-            <div><label>基本報酬</label><b><Coin size={18} /> {d.reward}</b></div>
+          {/* 設計檢查 #10：旅客數、組別、報酬、倒數收成一行；旅客數和遊戲中「已登機 n／N」用同一個 N（預計旅客） */}
+          <div className="sd-meta" aria-label="航班資訊">
+            <span className="sd-meta-pax" title={plannedPaxText(plannedCount(prep))}><b>{plannedPaxText(plannedCount(prep))}</b></span>
+            <span>{d.groups} 組</span>
+            <span><Coin size={16} /> {d.reward}</span>
+            <span title={`實際約 ${fmtRealTime(flightGameSeconds(d, save.upgrades))}；倒數結束即停止登機`}>倒數 {fmtGameTime(flightGameSeconds(d, save.upgrades))}</span>
           </div>
-          <div className="sd-time">距離停止登機：遊戲時間 {fmtGameTime(flightGameSeconds(d, save.upgrades))}（實際約 {fmtRealTime(flightGameSeconds(d, save.upgrades))}）。倒數結束即停止登機。</div>
-          {d.challenge && r >= 3 && <div className="sd-challenge">{d.challenge}</div>}
-          <div className="sd-events">目前職級會遇到的事件：{RANK_REWARDS.slice(0, r + 1).flatMap((x) => x.events).join('、')}</div>
-          {r >= 4 && <label className="sd-toggle" onClick={() => { audio.play('click'); setSave({ ...save, challenge: !save.challenge }); }}><span className={`switch ${save.challenge ? 'on' : ''}`}><i /></span>主管挑戰模式（旅客 +3、異常增加、報酬 ×1.5）</label>}
+          {/* 設計檢查 #8：本班任務（內容、獎勵和結算畫面相同） */}
+          <section className="sd-missions" aria-label="本班任務">
+            <div className="sd-missions-head">本班任務{missions.length > 0 && <small>完成可得額外遊戲幣</small>}</div>
+            {missions.length ? missions.map((m) => (
+              <div key={m.id} className="sd-mission"><i aria-hidden="true" /><span>{m.title}</span><b>+{m.reward}</b></div>
+            )) : <div className="sd-mission none"><span>{NO_MISSION_TEXT}</span></div>}
+          </section>
+          {/* 設計檢查 #10：難度、特殊挑戰、事件清單、主管挑戰收進「航線細節」，預設收合 */}
+          <details className="sd-more">
+            <summary>航線細節<small>難度 {'★'.repeat(d.minRank + 1)}{'☆'.repeat(4 - d.minRank)}</small></summary>
+            <div className="sd-time">距離停止登機：遊戲時間 {fmtGameTime(flightGameSeconds(d, save.upgrades))}（實際約 {fmtRealTime(flightGameSeconds(d, save.upgrades))}）。倒數結束即停止登機。</div>
+            {d.challenge && r >= 3 && <div className="sd-challenge">{d.challenge}</div>}
+            <div className="sd-events">目前職級會遇到的事件：{RANK_REWARDS.slice(0, r + 1).flatMap((x) => x.events).join('、')}</div>
+            {r >= 4 && <label className="sd-toggle" onClick={() => { audio.play('click'); setSave({ ...save, challenge: !save.challenge }); }}><span className={`switch ${save.challenge ? 'on' : ''}`}><i /></span>主管挑戰模式（旅客 +3、異常增加、報酬 ×1.5）</label>}
+          </details>
           </div>
           <div className={`sd-fade ${sdMore ? 'on' : ''}`} aria-hidden="true" />
           </div>
