@@ -1838,3 +1838,31 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .sp-clue-sub { display: none; }
 .m960.tiny .sp-opt { min-height: var(--tap); padding: 6px 10px; }
 .m960.tiny .sp-opt-hint { display: none; }
+
+/* ===== Issue #60：制服換裝與 5 階升職配件疊加 ===== */
+.staff-acc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pick .pick-staff { height: 170px; }
+.pick .pick-staff > img.staff-pose { height: 100%; width: auto; }
+.uni-preview-bar { width: 100%; margin-top: 8px; padding: 6px 10px; border-radius: 12px; background: #FFF8EE; border: 1.5px solid #F0DFC8; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #52617A; font-weight: 800; }
+.uni-preview-bar b { color: #3D4B63; }
+.uni-preview-bar .upb-acc { font-size: 12px; color: #4A8B75; }
+.uni-panel { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.uni-rank-banner { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 16px; background: linear-gradient(90deg, #EEF7F3, #FFF7E8); border: 2px solid #D9ECE3; font-size: 14px; font-weight: 800; color: #45556C; flex-shrink: 0; }
+.uni-rank-banner .urb-tag { flex-shrink: 0; font-size: 12px; font-weight: 900; padding: 2px 9px; border-radius: 999px; background: #52B696; color: #fff; }
+.uni-card { cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .12s; }
+.uni-card:hover { border-color: #B9D4F0; }
+.uni-card.uni-using { border-color: #7FB2E6; background: #F9FCFF; }
+.uni-card.uni-trying { border-color: #E7B96B; box-shadow: 0 2px 0 #F0DFC0, 0 8px 20px rgba(180,130,60,.14); }
+.uc-uni { width: 70px; height: 86px; border-radius: 16px; background: linear-gradient(#EAF4FF, #FFF6F3); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; flex-shrink: 0; padding-top: 4px; }
+.uc-uni .uc-uni-img { height: 82px; }
+.uc-uni .uc-uni-img > img.staff-pose { height: 100%; width: auto; }
+.uni-pill { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 900; vertical-align: middle; }
+.uni-pill.on { background: #E4F2FF; color: #3D74B3; }
+.uni-pill.try { background: #FFF2D6; color: #B57416; }
+.m960 .pick .pick-staff { height: 112px; }
+.m960 .uni-preview-bar { margin-top: 5px; padding: 4px 8px; font-size: 12px; }
+.m960 .uni-preview-bar .upb-acc { font-size: 11px; }
+.m960 .uni-panel { gap: 8px; }
+.m960 .uni-rank-banner { padding: 6px 10px; font-size: 13px; gap: 6px; }
+.m960 .uc-uni { width: 58px; height: 74px; }
+.m960 .uc-uni .uc-uni-img { height: 70px; }

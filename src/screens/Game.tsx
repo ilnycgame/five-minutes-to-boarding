@@ -1106,7 +1106,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         <div className="scene-grade" />
         <div className="top-veil" />
         {/* 地勤（玩家角色，依狀態切換表情） */}
-        <StaffImg key={act?.id || 'act-0'} g={save.staff} mood={mood} className="staff3" style={{ left: 1016, top: 150 }} />
+        <StaffImg key={act?.id || 'act-0'} g={save.staff} mood={mood} uniform={save.uniform} rank={rankOf(save.xp)} className="staff3" style={{ left: 1016, top: 150 }} />
         <Img k="fg_counter" className="counter2" style={{ left: 514 * S - OX, top: 124 * S - OY, width: 182 * S }} />
         {/* 櫃檯正面 LED 燈箱：常駐顯示目前組別（靜態），換組／最後登機時跑一次跑馬燈。放在正面上半段，手機也在下方操作列之上 */}
         <div className={`counter-led${ledRun ? ' fx' : ''}`} style={{ left: LED.x, top: LED.y, width: LED.w, ['--led-w' as any]: `${LED.w}px` }}>
@@ -1382,7 +1382,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       )}
       {feedback && !modal && !T && !g.stroller && !g.wc && !g.gateClose && !(calm && feedback.who === 'staff' && feedback.tone !== 'bad') && (
         <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
-          <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff)} className="ava-staff" />}</div>
+          <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff, 'welcome', save.uniform)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff, 'welcome', save.uniform)} className="ava-staff" />}</div>
           <div className="dlg-body">
             <div className="dlg-tag">{feedback.who === 'pax' && cp ? cp.name : save.staff === 'm' ? '地勤（你）' : '地勤（你）'}</div>
             <div className="dlg-text">{feedback.text}</div>
@@ -1509,7 +1509,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                 <div className="sheet-tag">{modal.kind === 'global' ? '航班事件' : '突發事件'}{modalPax?.featuredTitle ? `・今日故事：${modalPax.featuredTitle}` : ''}</div>
                 <div className="ev2-title">{EVENTS[modal.ev].title}</div>
               </div>
-              <div className="ev2-pax">{modalPax ? <Img k={paxArt(modalPax)} /> : <Img k={staffKey(save.staff)} />}</div>
+              <div className="ev2-pax">{modalPax ? <Img k={paxArt(modalPax)} /> : <StaffImg g={save.staff} uniform={save.uniform} rank={rankOf(save.xp)} pose="welcome" />}</div>
             </div>
             {T && coachMsg && <div className={`coach-in ${nudge ? 'bad' : ''}`} role="status"><b>前輩：</b>{coachMsg}</div>}
             {modal.phase === 'choose' ? (<>
@@ -1563,7 +1563,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {paused && (
         <div className="overlay">
           <div className="pause2">
-            <Img k={staffKey(save.staff)} style={{ height: 110 }} />
+            <StaffImg g={save.staff} uniform={save.uniform} rank={rankOf(save.xp)} pose="welcome" style={{ height: 110 }} />
             <div className="ev2-title">暫停中</div>
             <p className="muted">{T ? '教學不計時，隨時都可以繼續。' : '倒數已暫停，旅客會乖乖等你回來。'}</p>
             {!T && msLive.length > 0 && (

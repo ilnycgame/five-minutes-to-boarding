@@ -79,5 +79,27 @@ import wc_personal_tagged from './assets/v6/wheelchair/personal_chair_tagged.png
 import wc_airline_empty from './assets/v6/wheelchair/airline_chair_empty.png';
 import wc_to_bridge from './assets/v6/wheelchair/airline_chair_to_bridge.png';
 import wc_ramp_handoff from './assets/v6/wheelchair/ramp_staff_chair_handoff.png';
-export const ART = { bg_gate, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_gateChange, ev_late, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome, v6_pax_businesswoman_angry, v6_pax_businesswoman_worried, v6_staff_male_computer, stroller_empty, stroller_bagged, stroller_bag_tag, stroller_ramp_staff, stroller_family, fc_clue, fc_staff_busy, fc_bag_tag, fc_offload_done, wc_personal_empty, wc_personal_tagged, wc_airline_empty, wc_to_bridge, wc_ramp_handoff };
+// uniforms/：Issue #60 制服換裝系統（3 套剪裁新款式 × 7 動作，WebP 品質 90）
+import uni_f_summer_welcome from './assets/uniforms/staff_female_summer_welcome.webp';
+import uni_f_summer_scan from './assets/uniforms/staff_female_summer_scan.webp';
+import uni_f_summer_computer from './assets/uniforms/staff_female_summer_computer.webp';
+import uni_f_summer_guide from './assets/uniforms/staff_female_summer_guide.webp';
+import uni_m_summer_welcome from './assets/uniforms/staff_male_summer_welcome.webp';
+import uni_m_summer_check from './assets/uniforms/staff_male_summer_check.webp';
+import uni_m_summer_computer from './assets/uniforms/staff_male_summer_computer.webp';
+import uni_f_longhaul_welcome from './assets/uniforms/staff_female_longhaul_welcome.webp';
+import uni_f_longhaul_scan from './assets/uniforms/staff_female_longhaul_scan.webp';
+import uni_f_longhaul_computer from './assets/uniforms/staff_female_longhaul_computer.webp';
+import uni_f_longhaul_guide from './assets/uniforms/staff_female_longhaul_guide.webp';
+import uni_m_longhaul_welcome from './assets/uniforms/staff_male_longhaul_welcome.webp';
+import uni_m_longhaul_check from './assets/uniforms/staff_male_longhaul_check.webp';
+import uni_m_longhaul_computer from './assets/uniforms/staff_male_longhaul_computer.webp';
+import uni_f_vintage_welcome from './assets/uniforms/staff_female_vintage_welcome.webp';
+import uni_f_vintage_scan from './assets/uniforms/staff_female_vintage_scan.webp';
+import uni_f_vintage_computer from './assets/uniforms/staff_female_vintage_computer.webp';
+import uni_f_vintage_guide from './assets/uniforms/staff_female_vintage_guide.webp';
+import uni_m_vintage_welcome from './assets/uniforms/staff_male_vintage_welcome.webp';
+import uni_m_vintage_check from './assets/uniforms/staff_male_vintage_check.webp';
+import uni_m_vintage_computer from './assets/uniforms/staff_male_vintage_computer.webp';
+export const ART = { bg_gate, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_gateChange, ev_late, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome, v6_pax_businesswoman_angry, v6_pax_businesswoman_worried, v6_staff_male_computer, stroller_empty, stroller_bagged, stroller_bag_tag, stroller_ramp_staff, stroller_family, fc_clue, fc_staff_busy, fc_bag_tag, fc_offload_done, wc_personal_empty, wc_personal_tagged, wc_airline_empty, wc_to_bridge, wc_ramp_handoff, uni_f_summer_welcome, uni_f_summer_scan, uni_f_summer_computer, uni_f_summer_guide, uni_m_summer_welcome, uni_m_summer_check, uni_m_summer_computer, uni_f_longhaul_welcome, uni_f_longhaul_scan, uni_f_longhaul_computer, uni_f_longhaul_guide, uni_m_longhaul_welcome, uni_m_longhaul_check, uni_m_longhaul_computer, uni_f_vintage_welcome, uni_f_vintage_scan, uni_f_vintage_computer, uni_f_vintage_guide, uni_m_vintage_welcome, uni_m_vintage_check, uni_m_vintage_computer };
 export type ArtKey = keyof typeof ART;

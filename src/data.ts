@@ -111,10 +111,10 @@ export const UPGRADES: UpgradeDef[] = [
 
 export interface CosmeticDef { id: string; type: 'uniform' | 'scene' | 'lounge'; name: string; cost: number; color?: string; desc: string; }
 export const COSMETICS: CosmeticDef[] = [
-  { id: 'u_navy', type: 'uniform', name: '經典海軍藍制服', cost: 0, color: '#45556C', desc: '入職配發的標準制服' },
-  { id: 'u_mint', type: 'uniform', name: '薄荷春季制服', cost: 160, color: '#7FBFAE', desc: '清爽的春季限定款' },
-  { id: 'u_peach', type: 'uniform', name: '蜜桃週年制服', cost: 220, color: '#E59A9A', desc: '航空公司週年紀念款' },
-  { id: 'u_butter', type: 'uniform', name: '奶油黃夏日制服', cost: 220, color: '#E8B85C', desc: '陽光感十足' },
+  { id: 'u_navy', type: 'uniform', name: '經典海軍藍制服', cost: 0, color: '#45556C', desc: '入職配發的標準海軍藍西裝套裝' },
+  { id: 'u_summer', type: 'uniform', name: '夏季短袖款', cost: 200, color: '#89C4E8', desc: '淺藍短袖襯衫搭海軍藍裙／西褲，清爽俐落' },
+  { id: 'u_longhaul', type: 'uniform', name: '長程線大衣款', cost: 300, color: '#C69D6B', desc: '駝色長風衣／深藍大衣配白襯衫，跨洋航線氣場' },
+  { id: 'u_vintage', type: 'uniform', name: '復古航空風', cost: 300, color: '#7D2F3B', desc: '藥盒帽／船形帽與奶油滾邊套裝，經典黃金年代' },
   { id: 's_day', type: 'scene', name: '晴空白天航廈', cost: 0, desc: '預設場景' },
   { id: 's_sunset', type: 'scene', name: '黃昏蜜桃航廈', cost: 300, desc: '解鎖黃昏時段的登機門' },
   { id: 's_night', type: 'scene', name: '星空夜間航廈', cost: 420, desc: '解鎖夜班的登機門' },
