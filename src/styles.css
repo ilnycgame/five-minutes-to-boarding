@@ -1587,3 +1587,37 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .fc-card.calm .fc-more { font-size: 0; min-width: var(--tap); }
 .m960.tiny .fc-card.calm .fc-more::after { content: '▾'; font-size: var(--fmin); }
 .m960.tiny .fc-card.calm.open .fc-more::after { content: '▴'; }
+
+/* ==============================================================   Iris 2026-12-21：倒數移到頂部中間的窗格玻璃
+   原本倒數卡在右上，下緣蓋住背景的 Gate B16 看板。中間窗格（背景圖兩根窗框之間，場景 x 約 444–686）
+   的中心在場景 x 565；手機場景縮 0.75、長螢幕再往右平移 --wxl。倒數卡脫離資訊列、以該中心水平置中，
+   右側只留已登機與暫停鍵，Gate B16 看板完整露出。
+   ===================================================================== */
+.hud2 > .hcard.timer { position: absolute; top: 0; left: calc(565px - 14px); translate: -50% 0; } /* 用 translate 而非 transform：最後 60 秒與延長登機的 pulse 動畫會改寫 transform */
+.m960 .hud2 > .hcard.timer { left: calc((var(--wxl, 0px) + 565px) * 0.75 - 8px - var(--safe-l, 0px)); }
+/* 手機：最後登機細長條在頂部下方（原 top 46），會伸到中間的倒數卡下方；倒數移到中間後改排在倒數卡下緣之下 */
+.m960 .fc-card, .m960 .fc-card.calm, .m960.tiny .fc-card, .m960.tiny .fc-card.calm { top: 84px; }
+/* 教學：倒數移到中間後，右側「已登機」＋「第一天上班 n/5」兩張卡會往左伸到 Gate B16 看板上（手機）；
+   把「第一天上班」進度卡改成左上航班小字右邊的小膠囊（與航班小字同一列，不會往下碰到前輩提示），
+   右側只留已登機與暫停鍵，看板完整露出 */
+.hud2.tut > .hcard.flight { order: -2; margin-right: 10px; }
+.m960 .hud2.tut > .hcard.flight { margin-right: 6px; }
+.hud2.tut > .tut-prog { order: -1; margin-right: auto; align-self: flex-start; flex-direction: row; gap: 6px; min-width: 0; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.88); box-shadow: 0 3px 10px rgba(80,60,90,.12); }
+.hud2.tut > .tut-prog .htag { position: static; padding: 0; background: none; color: #C2873A; font-size: 13px; }
+.hud2.tut > .tut-prog .hval { font-size: 15px; }
+.hud2.tut > .tut-prog .hval small { font-size: 12px; }
+.m960 .hud2.tut > .tut-prog { padding: 2px 10px; gap: 5px; }
+.m960 .hud2.tut > .tut-prog .htag { font-size: var(--fmin); }
+.m960 .hud2.tut > .tut-prog .hval { font-size: max(15px, var(--fmin)); }
+.m960 .hud2.tut > .tut-prog .hval small { font-size: var(--fmin); }
+/* 手機：航班小字與中間倒數之間放不下「第一天上班」字樣，只留 n/5 位（完整名稱仍給讀屏） */
+.m960 .hud2.tut > .tut-prog .htag { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* 極小螢幕：航班小字與倒數之間更窄，進度小膠囊改放航班小字下方（前輩提示在更下面） */
+.m960.tiny .hud2.tut > .tut-prog { position: absolute; left: 0; top: 34px; margin: 0; }
+.m960.tiny .hud2.tut > .hcard.flight { margin-right: auto; }
+/* 極小螢幕（tiny，場景上移 36px）：Gate B16 看板跟著上移到頂部右側，「已登機」卡會蓋住看板右半；
+   改成左上航班小字下方的一行小膠囊（教學時排在「第一天上班」進度右邊），右側只留暫停鍵，看板完整露出 */
+.m960.tiny .hud2 > .hcard.small.secondary { position: absolute; left: 0; top: 42px; flex-direction: row; align-items: center; gap: 6px; min-width: 0; padding: 2px 10px; border-radius: 999px; }
+.m960.tiny .hud2 > .hcard.small.secondary .hprog { display: none; }
+.m960.tiny .hud2 > .hcard.small.secondary .htag { position: static; padding: 0; background: none; }
+.m960.tiny .hud2.tut > .hcard.small.secondary { left: 114px; }
