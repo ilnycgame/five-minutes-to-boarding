@@ -24,7 +24,8 @@ import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
 import { wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, WC_EXIT_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
-import { isNoShowRoute, isGateCheckRoute, NEVER, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
+import { SearchPanel } from './SearchPanel';
+import { isNoShowRoute, isGateCheckRoute, NEVER, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchMethodInfo, searchFeedbackText, formatClueText, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose, type SearchMethodId } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
 
@@ -447,18 +448,19 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const clueTarget = () => (g.clue ? clueLate() ?? g.pax.find((p) => p.id === g.clue!.paxId) ?? null : null);
   const dispatchState = () => canDispatch({ clue: g.clue, crew: g.crew, finalCalled: !!g.finalCalled, ended: g.ended || !!g.gateClose || !!g.ot,
     busy: pausedRef.current || !!g.modal || !!g.scanning || !!g.stroller || !!g.wc, target: clueLate() });
-  /** 派機邊同事去找人：交代同事花一點時間（DISPATCH_COST），之後同事約 SEARCH_SEC 遊戲秒後回報 */
-  function dispatch() {
+  /** Phase 2 協尋：依所選方法交代同事／執行協尋（交代花 DISPATCH_COST，依是否符合線索決定回報時間與找到率） */
+  function dispatch(method: SearchMethodId) {
     const ok = dispatchState();
     if (!ok.ok || !g.clue) { if (!ok.ok) showFb(ok.text, 'info'); redraw(); return; }
     audio.play('click'); staffAct('focus', 1200);
     const who = clueTarget()?.name ?? '旅客';
     step(NO_SHOW.DISPATCH_COST * RPG); // 交代同事也要時間（與廣播相同，推進同一個邏輯時鐘）
-    if (g.ended || g.gateClose || !g.clue) { redraw(); return; }
-    const d = dispatchSearch(g.clue, g.t, RPG);
+    if (g.ended || g.gateClose || !g.clue) { setClueOpen(false); redraw(); return; }
+    const d = dispatchSearch(g.clue, g.t, RPG, method);
+    const mInfo = searchMethodInfo(method);
     g.clue = d.clue; g.crew = d.crew; setClueOpen(false);
-    g.log.push(`派機邊同事去找 ${who}`);
-    showFb(`已請機邊同事去找 ${who}，約 ${NO_SHOW.SEARCH_SEC} 秒後回報。你可以繼續處理其他旅客。`, 'info', 'staff', 3200);
+    g.log.push(`以「${mInfo.shortLabel}」協尋 ${who}`);
+    showFb(`已採「${mInfo.label}」協尋 ${who}，約 ${d.searchSec} 秒後回報。你可以繼續處理其他旅客。`, 'info', 'staff', 3200);
     redraw();
   }
   /**
@@ -669,8 +671,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         const who = g.late.find((l) => l.id === g.clue!.paxId)?.name ?? '旅客';
         g.crew = res.crew; g.clue = res.clue;
         const late = g.t + dt >= g.total - FC.ARRIVE_CUTOFF * RPG;
-        g.log.push(res.arrivedSoon ? `機邊同事找到 ${who}` : `機邊同事沒找到 ${who}`);
-        showFb(res.arrivedSoon ? (late ? `同事找到 ${who} 了，但已經來不及趕到登機門。` : `同事找到 ${who} 了，正帶他回到登機門，記得照常掃描登機證。`) : `同事回報：沒找到 ${who}，他可能還在路上，也可以再廣播一次。`, res.arrivedSoon && !late ? 'good' : 'info', 'staff', 3400);
+        const mName = searchMethodInfo(res.clue.method ?? res.clue.bestMethod).shortLabel;
+        g.log.push(res.arrivedSoon ? `${mName}找到 ${who}` : `${mName}未找到 ${who}`);
+        showFb(searchFeedbackText(res.clue, who, !!res.arrivedSoon, late), res.arrivedSoon && !late ? 'good' : 'info', 'staff', 3600);
       }
     }
     { const c = resolveCarry(g.crew, g.t + dt); if (c) { g.crew = c; g.log.push('機邊同事推完娃娃車，回到登機門'); } }
@@ -1210,28 +1213,27 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         const left = FC.MAX_MANUAL - g.manualCalls;
         const miss = missingPassengers(g.late);
         if (calm) {
-          // ===== V6.5 手機橫向（紐約）：一條狀態列＋一列按鈕；協尋線索點開才顯示，選完自動收回 =====
+          // ===== Phase 2 手機橫向（巴黎／紐約）：緊湊狀態列＋2 顆鈕；點「協尋線索」開啟 5 種方法面板 =====
           const tg = clueTarget(); const lateTg = clueLate();
           const pending = !!g.clue && !g.clue.used && !!lateTg && !lateTg.contacted;
           const ds = dispatchState();
           const k = g.crew.kind;
           const note = fcNote.current && fcNote.current.until > performance.now() ? fcNote.current.text : null;
-          // 下一步建議：櫃檯有人時先處理眼前旅客（這張卡降成次要）；櫃檯空了才建議派人或再廣播（不鎖操作、不改規則）
           const busyCounter = !!cp;
           const remainSec = (g.total - g.t) / RPG;
           const suggest: 'send' | 'call' | null = busyCounter || k === 'search' || g.clue?.result === 'found' ? null
-            : pending && ds.ok && remainSec >= NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC + FC.ARRIVE_CUTOFF ? 'send'
+            : pending && ds.ok && remainSec >= NO_SHOW.DISPATCH_COST + NO_SHOW.OPTIMAL_SEARCH_SEC + FC.ARRIVE_CUTOFF ? 'send'
             : can.ok ? 'call' : null;
-          const status = k === 'search' ? `同事找人中 ${crewEta(g.crew, g.t, RPG)}秒`
+          const status = k === 'search' ? `${searchMethodInfo(g.crew.method).shortLabel} ${crewEta(g.crew, g.t, RPG)}秒`
             : g.clue?.result === 'found' && tg ? (tg.boarded ? `${tg.name} 已登機` : `已找到 ${tg.name}，請掃證`)
             : g.clue?.result === 'notFound' && tg ? `沒找到 ${tg.name}`
             : note ? note
-            : suggest === 'send' ? '可派同事協尋'
+            : suggest === 'send' ? '可看線索協尋'
             : suggest === 'call' ? '可再次廣播'
             : k === 'stroller' ? `同事交接娃娃車 ${crewEta(g.crew, g.t, RPG)}秒`
+            : k === 'wheelchair' ? `同事交接輪椅 ${crewEta(g.crew, g.t, RPG)}秒`
             : pending ? '有協尋線索'
             : `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
-          const showThin = pending && clueOpen;
           return (
             <div className={`fc-card calm ${fcOpen ? 'open' : ''} ${busyCounter ? 'secondary' : ''}`} aria-label="最後登機">
               <div className={`fc-bar s-${suggest ? 'suggest' : k !== 'idle' ? 'busy' : g.clue?.result ?? (pending ? 'clue' : 'none')}`}>
@@ -1247,21 +1249,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                   )) : <div className="fc-pax none">目前沒有尚未抵達登機門的旅客</div>}
                 </div>
               )}
-              {showThin && tg && (
-                <div className="fc-clue thin" role="group" aria-label="協尋線索">
-                  <button className="fc-x" aria-label="收起協尋線索" onClick={() => setClueOpen(false)}>×</button>
-                  <div className="fc-clue-head"><Img k="fc_clue" className="fc-ic" /><span className="fc-clue-txt">{g.clue!.text.replace('同事剛看到他', tg.name).replace('他', tg.name)}</span></div>
-                  {k !== 'idle' && <div className={`fc-crew k-${k}`}><Img k="fc_staff_busy" className="fc-ic sm" /><b>同事{CREW_STATUS[k]}</b><span>約 {crewEta(g.crew, g.t, RPG)} 秒</span></div>}
-                </div>
-              )}
-              {/* 「詳情」只展開名單；操作鈕一直留著，不用先收合才能做下一步 */}
-              {(
-                <div className="fc-foot">
-                  {pending && !showThin && <button className={`fc-cluebtn ${suggest === 'send' ? 'suggest' : ''}`} onClick={() => { audio.play('click'); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" /><span>協尋線索</span></button>}
-                  {showThin && <button className={`fc-send ${suggest === 'send' ? 'suggest' : ''}`} disabled={!ds.ok} onClick={dispatch}>{ds.ok ? <><span>派人找</span><small>約 {NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒</small></> : <><span>目前無法派遣</span><small>同事{CREW_STATUS[k]}</small></>}</button>}
-                  <button className={`fc-call ${suggest === 'call' ? 'suggest' : ''}`} disabled={!can.ok} onClick={reannounce}><span>再次廣播</span><small>剩 {left} 次</small></button>
-                </div>
-              )}
+              <div className="fc-foot">
+                {pending && <button className={`fc-cluebtn ${suggest === 'send' ? 'suggest' : ''}`} onClick={() => { audio.play('click'); setFcOpen(false); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" /><span>協尋線索</span></button>}
+                <button className={`fc-call ${suggest === 'call' ? 'suggest' : ''}`} disabled={!can.ok} onClick={reannounce}><span>再次廣播</span><small>剩 {left} 次</small></button>
+              </div>
             </div>
           );
         }
@@ -1291,17 +1282,18 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               if (!searching && !g.clue.used && (!clueLate() || tg.contacted)) return null;
               const ds = dispatchState();
               const remain = Math.round((g.total - g.t) / RPG);
-              const tight = remain < NO_SHOW.SEARCH_SEC + NO_SHOW.DISPATCH_COST + FC.ARRIVE_CUTOFF;
+              const tight = remain < NO_SHOW.OPTIMAL_SEARCH_SEC + NO_SHOW.DISPATCH_COST + FC.ARRIVE_CUTOFF;
               const kind = g.crew.kind;
+              const usedName = g.clue.method ? searchMethodInfo(g.clue.method).shortLabel : '協尋';
               const crewLine = g.clue.result
-                ? (g.clue.result === 'found' ? `找到 ${tg.name}，正帶他回登機門` : `沒找到 ${tg.name}，他可能還在路上`)
-                : searching ? `約 ${crewEta(g.crew, g.t, RPG)} 秒後回報`
+                ? (g.clue.result === 'found' ? `${usedName}找到 ${tg.name}，正帶他回登機門` : `${usedName}未找到 ${tg.name}，他可能還在路上`)
+                : searching ? `${usedName}中，約 ${crewEta(g.crew, g.t, RPG)} 秒後回報`
                 : kind !== 'idle' ? `約 ${crewEta(g.crew, g.t, RPG)} 秒後回來`
-                : g.clue.used ? '' : <>預計耗時：約 {NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒<span className="fc-long">（交代 {NO_SHOW.DISPATCH_COST}＋找人 {NO_SHOW.SEARCH_SEC}）</span></>;
+                : g.clue.used ? '' : <>依線索選方法：約 {NO_SHOW.DISPATCH_COST + NO_SHOW.OPTIMAL_SEARCH_SEC}～{NO_SHOW.DISPATCH_COST + NO_SHOW.NON_OPTIMAL_SEARCH_SEC} 秒</>;
               return (
                 <div className={`fc-clue ${kind !== 'idle' ? 'busy' : ''} ${g.clue.result ?? ''}`} role="group" aria-label="協尋線索">
-                  <div className="fc-clue-head"><Img k="fc_clue" className="fc-ic" /><b>協尋線索</b><span className="fc-clue-txt">{g.clue.text.replace('他', tg.name)}</span></div>
-                  <div className="fc-clue-sub">{g.clue.result === 'found' ? '回到登機門後仍要掃證才算登機。' : '旅客回來後仍要掃證才算登機；倒數繼續，不延長登機時間。'}</div>
+                  <div className="fc-clue-head"><Img k="fc_clue" className="fc-ic" /><b>協尋線索</b><span className="fc-clue-txt">{formatClueText(g.clue.text, tg.name)}</span></div>
+                  <div className="fc-clue-sub">{g.clue.result === 'found' ? '回到登機門後仍要掃證才算登機。' : '依線索選對方法更快且找到率更高；倒數繼續，不延長登機時間。'}</div>
                   <div className={`fc-crew k-${g.clue.result ? g.clue.result : kind}`} role="status">
                     <Img k="fc_staff_busy" className="fc-ic sm" />
                     <b>機邊同事：{g.clue.result ? '已回報' : CREW_STATUS[kind]}</b>
@@ -1309,7 +1301,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                     {!g.clue.used && kind !== 'idle' && <span className="fc-crew-hint">忙碌時仍可再次廣播</span>}
                   </div>
                   {!g.clue.used && !ds.ok && ds.reason !== 'busy' && <div className="fc-why">{ds.text}</div>}
-                  {!g.clue.used && ds.ok && tight && <div className="fc-why warn">剩 {fmtGameTime(Math.max(0, remain))}，派人找到也可能趕不上</div>}
+                  {!g.clue.used && ds.ok && tight && <div className="fc-why warn">剩 {fmtGameTime(Math.max(0, remain))}，選對方法找到也可能趕不上</div>}
                 </div>
               );
             })()}
@@ -1317,7 +1309,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               <button className="fc-call" disabled={!can.ok} onClick={reannounce}>再次廣播<small className="fc-left">剩 {left} 次</small>{!can.ok && <small className="fc-why-in">{g.ot ? '延長登機中' : can.text}{can.waitSec ? `（${can.waitSec} 秒）` : ''}</small>}</button>
               {g.clue && !g.clue.used && clueLate() && !clueLate()!.contacted && (() => {
                 const ds = dispatchState();
-                return <button className="fc-send" disabled={!ds.ok} onClick={dispatch} aria-describedby="fc-send-why">{ds.ok ? '請同事協尋' : '目前無法派遣'}<small id="fc-send-why">{ds.ok ? `約 ${NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC} 秒` : ds.reason === 'busy' ? `同事${CREW_STATUS[g.crew.kind]}` : ds.text}</small></button>;
+                return <button className="fc-send" disabled={!ds.ok} onClick={() => { audio.play('click'); setClueOpen(true); }} aria-describedby="fc-send-why">{ds.ok ? '選擇協尋方式' : '目前無法派遣'}<small id="fc-send-why">{ds.ok ? '看線索選方法' : ds.reason === 'busy' ? `同事${CREW_STATUS[g.crew.kind]}` : ds.text}</small></button>;
               })()}
               {!can.ok && <span className="fc-why">{g.ot ? '延長登機中，不再廣播' : can.text}{can.waitSec ? `（${can.waitSec} 秒）` : ''}</span>}
             </div>
@@ -1325,7 +1317,36 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         );
       })()}
 
-      {/* ===== V6.5 已關門：未登機名單（紐約） ===== */}
+      {/* ===== Issue #5 Phase 2：看線索選方法協尋面板（巴黎／紐約，完整 5 種方法） ===== */}
+      {clueOpen && showFinalCallCard({ finalCalled: !!g.finalCalled, overtime: !!g.ot, closing, gateClose: !!g.gateClose }) && g.clue && !g.clue.used && clueLate() && !clueLate()!.contacted && (() => {
+        const tg = clueLate()!;
+        const ds = dispatchState();
+        const can = canReannounce(callState());
+        const left = FC.MAX_MANUAL - g.manualCalls;
+        return (
+          <SearchPanel
+            clue={g.clue}
+            paxName={tg.name}
+            paxSeat={tg.seat}
+            crew={g.crew}
+            t={g.t}
+            rpg={RPG}
+            remainSec={(g.total - g.t) / RPG}
+            canDispatchOk={ds.ok}
+            dispatchBlockText={ds.ok ? undefined : ds.text}
+            canReannounceOk={can.ok}
+            reannounceLeft={left}
+            reannounceReason={can.ok ? undefined : (g.ot ? '延長登機中' : can.text)}
+            reannounceWaitSec={can.ok ? undefined : can.waitSec}
+            paused={paused}
+            onSelectMethod={dispatch}
+            onReannounce={reannounce}
+            onClose={() => { audio.play('click'); setClueOpen(false); }}
+          />
+        );
+      })()}
+
+      {/* ===== V6.5 已關門：未登機名單（全航線） ===== */}
       {g.gateClose && !g.ended && (
         <GateClosePanel close={g.gateClose} crew={g.crew} paused={paused} msg={closeMsg} now={performance.now()}
           onCheck={closeCheck} onAct={closeAct} overtimeSec={g.otSec ?? 0} />
@@ -1430,7 +1451,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <span>{g.pax.some((p) => p.state === 'waiting' && p.returnAt !== undefined) ? '等待候機區旅客回到櫃檯…' : g.late.length ? (g.finalCalled ? (
               // V6.5 手機（紐約）：和最後登機狀態列的建議一致
               calm && g.crew.kind === 'search' ? `同事正在找人，約 ${crewEta(g.crew, g.t, RPG)} 秒後回報…`
-              : calm && g.clue && !g.clue.used && clueLate() && !clueLate()!.contacted && dispatchState().ok && (g.total - g.t) / RPG >= NO_SHOW.DISPATCH_COST + NO_SHOW.SEARCH_SEC + FC.ARRIVE_CUTOFF ? '還有旅客尚未抵達登機門，可以派同事協尋。'
+              : calm && g.clue && !g.clue.used && clueLate() && !clueLate()!.contacted && dispatchState().ok && (g.total - g.t) / RPG >= NO_SHOW.DISPATCH_COST + NO_SHOW.OPTIMAL_SEARCH_SEC + FC.ARRIVE_CUTOFF ? '還有旅客尚未抵達登機門，可以依線索選擇協尋方式。'
               : g.late.some((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG) ? `已聯繫的旅客正在趕往登機門，約 ${Math.min(...g.late.filter((l) => l.contacted && l.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG).map((l) => etaSeconds(l, g.t, RPG)))} 秒後抵達…` : canReannounce(callState()).ok ? '還有旅客尚未抵達登機門，可以再次廣播。' : '還有旅客尚未抵達登機門。') : '似乎還有旅客正在趕來…') : '所有旅客都處理完畢！'}</span>
             {canStopBoarding(callState(), sceneEmpty()) && (
               <button className="ubtn u-stop" onClick={stopBoarding}>停止登機<small>尚未抵達的旅客將列為未登機</small></button>

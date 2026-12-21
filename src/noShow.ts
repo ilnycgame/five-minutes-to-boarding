@@ -1,19 +1,20 @@
-// ===== V6.5 未到旅客處理（Issue #15）：找人 → 關門 → 查托運 → 卸行李或拉掉 =====
+// ===== V6.5 / Issue #5 Phase 2 未到旅客處理：看線索選方法協尋 → 關門 → 查托運 → 卸行李或拉掉 =====
 // 純規則模組：不碰畫面與存檔，由 Game.tsx 呼叫，方便單元測試。
 //
 // 時間單位：
 // - 找人、交代同事：遊戲秒（與廣播 8 秒相同，用 rpg 換算到邏輯時鐘 g.t）
 // - 關門後的卸載回報、延誤：實際秒（倒數已經停止，以真實時間計算）
 //
-// 2026-12-11 Issue #15 暫定值（lazylab：先照 Milu 的版本，試玩後再定案）＋ Claude 開工前確認的預設：
-// - 首版只做紐約（NO_SHOW_ROUTES）
-// - 派人找到率 70%，只套用在派人找的那位旅客；再廣播仍照原本 55／25／20（finalCall.ts）
-// - 派人約 40 遊戲秒；卸載「派出後 5 秒內自動回報」以實際秒計
-// - 延誤只扣分、不扣星
+// Issue #5 Phase 2（Iris 2026-12-21 拍板）：
+// - 開放巴黎與紐約兩條長程航線（NO_SHOW_ROUTES = ['par', 'nyc']）
+// - 完整 5 種處理方法：4 種協尋調查方法（向鄰近登機門查詢／聯繫地勤協尋／通知督導／確認轉機資料）＋ 再次廣播（沿用 finalCall.ts）
+// - 看線索選對方法：更快（25 遊戲秒，含交代共 30 秒）且找到率更高（85%）
+// - 選錯方法：仍有機會找到但較慢（45 遊戲秒，含交代共 50 秒、找到率 45%），線索出現時固定擲骰不重抽
+// - 每班最多 1 件協尋、維持現有機邊同事共用人力排程不變
 import type { Pax } from './types';
 
-/** 協尋（線索、派機邊同事找人）、娃娃車由同事推到機邊：維持紐約限定（Issue #45 不推廣協尋） */
-export const NO_SHOW_ROUTES: readonly string[] = ['nyc'];
+/** 協尋（看線索選方法、派機邊同事找人）、娃娃車由同事推到機邊：巴黎與紐約兩條長程線 */
+export const NO_SHOW_ROUTES: readonly string[] = ['par', 'nyc'];
 export const isNoShowRoute = (destId: string) => NO_SHOW_ROUTES.includes(destId);
 /**
  * Issue #45（Iris 2026-12-16）：關艙行李核對推廣到所有航線。
@@ -23,9 +24,9 @@ export const isNoShowRoute = (destId: string) => NO_SHOW_ROUTES.includes(destId)
 export const GATE_CHECK_ROUTES: readonly string[] = ['tyo', 'sel', 'bkk', 'par', 'nyc'];
 export const isGateCheckRoute = (destId: string) => GATE_CHECK_ROUTES.includes(destId);
 /**
- * Issue #45 方案 B（Iris 2026-12-16）：紐約以外的關艙航線，每班有機率多 1 位「叫不來的未到旅客」：
- * 一直沒到登機門、廣播也不會回應（紐約以外沒有協尋），停止登機後一定要在關艙面板查托運處理。
- * 和遲到旅客事件同時解鎖（職級還沒解鎖遲到旅客時不出現，新手不會一開始就遇到）。
+ * Issue #45 方案 B：非協尋航線（東京／首爾／曼谷），每班有機率多 1 位「叫不來的未到旅客」：
+ * 一直沒到登機門、廣播也不會回應，停止登機後一定要在關艙面板查托運處理。
+ * 巴黎與紐約已開放 Phase 2 協尋，不額外塞叫不來的幽靈旅客，避免與協尋對象衝突。
  */
 export const UNREACHABLE_ROUTES: readonly string[] = GATE_CHECK_ROUTES.filter((id) => !NO_SHOW_ROUTES.includes(id));
 /** Issue #45：30% → 50%，而且一定有 1～2 件托運（Iris 2026-12-16 選「選項 2＋倒數縮短 15 秒」） */
@@ -35,34 +36,78 @@ export const rollUnreachable = (destId: string, lateUnlocked: boolean, rand: () 
 /** 叫不來的旅客永遠不會走到登機門（邏輯時鐘上的「無限遠」；不用 Infinity，避免序列化問題） */
 export const NEVER = 1e9;
 
-/** 數值集中在這裡（★＝Issue 未寫明、Claude 暫定，Draft PR 標示待確認） */
+/** 數值集中在這裡 */
 export const NO_SHOW = {
-  /** 派機邊同事去找人，到有結果約需幾遊戲秒（使用者 2026-12-11 同意的預設） */
+  /** V6.5 舊基準值（保留給模擬對照） */
   SEARCH_SEC: 40,
-  /** ★ 交代同事去找人花費的遊戲秒（與廣播 8 秒同概念，派人不是白送的機會） */
+  /** 交代同事／聯繫協尋花費的遊戲秒（與廣播 8 秒同概念，不是白送的機會） */
   DISPATCH_COST: 5,
-  /** 派人找到率（lazylab 2026-12-11 決定） */
+  /** V6.5 舊基準找到率（保留給模擬對照） */
   FOUND_RATE: 0.7,
+  /** Phase 2：選對符合線索的方法 → 較快（25 遊戲秒，含交代共 30 秒） */
+  OPTIMAL_SEARCH_SEC: 25,
+  /** Phase 2：選錯方法 → 較慢（45 遊戲秒，含交代共 50 秒） */
+  NON_OPTIMAL_SEARCH_SEC: 45,
+  /** Phase 2：選對符合線索的方法 → 較高找到率（85%） */
+  OPTIMAL_FOUND_RATE: 0.85,
+  /** Phase 2：選錯方法 → 仍有機會找到（45%），不嚴苛懲罰 */
+  NON_OPTIMAL_FOUND_RATE: 0.45,
   /** 卸載回報時間（實際毫秒；Issue：派出後 5 秒內自動回報） */
   OFFLOAD_MS: 5000,
-  /** ★ 關門後延誤：前幾秒不算（拉一位沒有托運的旅客大約要這麼久） */
+  /** 關門後延誤：前幾秒不算（拉一位沒有托運的旅客大約要這麼久） */
   DELAY_GRACE_S: 5,
-  /** ★ 關門後延誤：每多 1 實際秒扣幾分（只扣分、不扣星） */
+  /** 關門後延誤：每多 1 實際秒扣幾分（只扣分、不扣星） */
   DELAY_PENALTY_PER_S: 4,
-  /** 延誤扣分上限（tzugumi 提醒：避免無限拖長）。Issue #40：延長登機＋卸行李合併計算，Iris 2026-12-15 由 150 提高到 250 */
+  /** 延誤扣分上限（Issue #40：延長登機＋卸行李合併計算，Iris 2026-12-15 由 150 提高到 250） */
   DELAY_PENALTY_MAX: 250,
   /** 托運件數機率：0／1／2 件 */
   BAG_ODDS: [0.35, 0.45, 0.2] as const,
 } as const;
 
-/** 線索（同事看到旅客往哪裡走）；地點只是情境，不影響找人時間 */
-export const CLUES: readonly string[] = [
-  '同事剛看到他往 B15 走',
-  '免稅店店員說他在 C3 排隊結帳',
-  '同事看到他在 B20 美食街買咖啡',
-  '安檢的同事說他剛過安檢，正往這裡走',
-  '貴賓室櫃檯說他半小時前就離開了',
+// ---- Phase 2：4 種協尋調查方法（第 5 種「再次廣播」沿用 finalCall.ts）----
+export type SearchMethodId = 'nearbyGate' | 'groundStaff' | 'supervisor' | 'transferInfo';
+
+export interface SearchMethodDef {
+  id: SearchMethodId;
+  label: string;
+  shortLabel: string;
+  hint: string;
+}
+
+export const SEARCH_METHODS: readonly SearchMethodDef[] = [
+  { id: 'nearbyGate', label: '向鄰近登機門查詢', shortLabel: '鄰近登機門查詢', hint: '聯絡隔壁登機門確認是否走錯門' },
+  { id: 'groundStaff', label: '聯繫地勤協尋', shortLabel: '地勤協尋', hint: '請同事前往免稅區與航廈找人' },
+  { id: 'supervisor', label: '通知督導', shortLabel: '通知督導', hint: '通報督導跨區協調與優先確認' },
+  { id: 'transferInfo', label: '確認轉機資料', shortLabel: '確認轉機資料', hint: '查詢前段航班延誤與轉機銜接' },
 ];
+
+export const searchMethodInfo = (id: SearchMethodId): SearchMethodDef =>
+  SEARCH_METHODS.find((m) => m.id === id) ?? SEARCH_METHODS[0];
+
+/** 線索情境：每條線索都給出真實地勤情境提示，對應最適合的協尋方法 */
+export interface ClueScenario {
+  text: string;
+  bestMethod: SearchMethodId;
+}
+
+export const CLUE_SCENARIOS: readonly ClueScenario[] = [
+  { text: '同事剛看到他往 B15 走', bestMethod: 'nearbyGate' },
+  { text: '鄰近登機門 B15 剛開放同方向航班，旅客疑似走錯門', bestMethod: 'nearbyGate' },
+  { text: '免稅店店員說他剛在 C3 排隊結帳，還在商店街一帶', bestMethod: 'groundStaff' },
+  { text: '同事看到他在 B20 美食街買咖啡，正慢慢往這邊走', bestMethod: 'groundStaff' },
+  { text: '貴賓室櫃檯說他剛離開不久，應該還在航廈走廊', bestMethod: 'groundStaff' },
+  { text: '系統顯示他是前段轉機旅客，銜接時間非常緊迫', bestMethod: 'transferInfo' },
+  { text: '轉機櫃檯回報他前段航班延誤，正在趕來登機門', bestMethod: 'transferInfo' },
+  { text: '安檢線回報有同班旅客被抽查，需要督導協助協調', bestMethod: 'supervisor' },
+  { text: '旅客是高卡別常客且多次廣播未回應，建議通報督導跨區協尋', bestMethod: 'supervisor' },
+];
+
+/** 相容舊欄位：純文字線索列表 */
+export const CLUES: readonly string[] = CLUE_SCENARIOS.map((c) => c.text);
+
+/** 把線索裡的「他」換成旅客姓名（處理「同事剛看到他」等句型） */
+export const formatClueText = (text: string, name: string): string =>
+  text.includes('他') ? text.replace('他', name) : `${name}：${text}`;
 
 // ---- 托運行李 ----
 /** 產生托運件數與行李條號碼（FM＋6 位數字）。Issue #45：所有 GATE_CHECK_ROUTES 都生成 */
@@ -80,7 +125,7 @@ export function makeCheckedBags(rand: () => number = Math.random): string[] {
  */
 export type CrewTask =
   | { kind: 'idle' }
-  | { kind: 'search'; paxId: number; until: number; found: boolean }
+  | { kind: 'search'; paxId: number; until: number; found: boolean; method: SearchMethodId; matched: boolean }
   | { kind: 'stroller'; paxId: number; until: number }
   | { kind: 'wheelchair'; paxId: number; until: number }
   | { kind: 'offload'; paxId: number; until: number; bags: number; ackAt: number[] };
@@ -88,52 +133,83 @@ export const crewIdle = (c: CrewTask) => c.kind === 'idle';
 export function crewLabel(c: CrewTask, name?: string): string {
   switch (c.kind) {
     case 'idle': return '待命';
-    case 'search': return `去找${name ?? '旅客'}`;
+    case 'search': return `${searchMethodInfo(c.method).shortLabel}協尋${name ?? '旅客'}`;
     case 'stroller': return '把娃娃車推到機邊';
     case 'wheelchair': return '把旅客的輪椅推到機邊';
     case 'offload': return `卸${name ?? '旅客'}的行李（${c.bags} 件）`;
   }
 }
 /** 同事狀態的短標籤（畫面上搭配 fc_staff_busy 圖示；忙碌原因要分開寫，不只寫「忙碌」） */
-export const CREW_STATUS: Record<CrewTask['kind'], string> = { idle: '可派遣', search: '找人中', stroller: '交接娃娃車中', wheelchair: '交接輪椅中', offload: '卸載中' };
+export const CREW_STATUS: Record<CrewTask['kind'], string> = { idle: '可派遣', search: '協尋中', stroller: '交接娃娃車中', wheelchair: '交接輪椅中', offload: '卸載中' };
 
 /**
- * ★ 交接娃娃車後，機邊同事把車推到機邊、交給裝載組要多久（遊戲秒）。
- * Issue #15：同事同一時間只能做一件事（找人／卸行李／娃娃車交接）。V6.4 的交接只是點一下，
- * 若不占用時間就不會和找人互相排擠，所以首版在紐約讓同事交接後離開登機門這段時間（其他航線不變）。
+ * 交接娃娃車後，機邊同事把車推到機邊、交給裝載組要多久（遊戲秒）。
+ * 同事同一時間只能做一件事（協尋／卸行李／娃娃車交接／輪椅交接）。
  */
 export const STROLLER_CARRY_SEC = 20;
-/** 娃娃車交接後，同事推車離開（只在紐約）。t＝交接當下的邏輯時鐘 */
+/** 娃娃車交接後，同事推車離開（巴黎／紐約）。t＝交接當下的邏輯時鐘 */
 export const carryStroller = (paxId: number, t: number, rpg: number): CrewTask => ({ kind: 'stroller', paxId, until: t + STROLLER_CARRY_SEC * rpg });
-/** 同事推完娃娃車回到登機門（遊戲時間到）：回到待命 */
+/** 同事推完娃娃車／輪椅回到登機門（遊戲時間到）：回到待命 */
 export const resolveCarry = (c: CrewTask, t: number): CrewTask | null => ((c.kind === 'stroller' || c.kind === 'wheelchair') && t >= c.until ? { kind: 'idle' } : null);
 /** V6.6（Issue #16）：交接自有輪椅後，同事把輪椅推到機邊（遊戲時鐘） */
 export const carryWheelchair = (paxId: number, t: number, rpg: number, sec: number): CrewTask => ({ kind: 'wheelchair', paxId, until: t + sec * rpg });
 /** 同事還要多久才回來（遊戲秒，顯示用；找人、推娃娃車用遊戲時鐘） */
 export const crewEta = (c: CrewTask, t: number, rpg: number) => (c.kind === 'search' || c.kind === 'stroller' || c.kind === 'wheelchair' ? Math.max(0, Math.ceil((c.until - t) / rpg - 1e-6)) : 0);
 
-// ---- 找人 ----
+// ---- 找人（Phase 2：看線索選方法）----
 export interface Clue {
   paxId: number;
   text: string;
-  /** 派人時才會用到的結果；在線索出現時就決定（之後的點擊不重新擲骰，可重現） */
+  /** 最適合此線索的方法 */
+  bestMethod: SearchMethodId;
+  /** 固定擲骰值 [0, 1)，線索出現時決定（之後的點擊與重試不重新擲骰，完全可重現） */
+  findRoll: number;
+  /** 預估或實際的找到結果（派人前＝選對方法的結果，派人後＝所選方法的結果） */
   found: boolean;
-  /** 已派過人（每班最多一次） */
+  /** 已派過協尋（每班最多一次） */
   used: boolean;
-  /** 派人的結果：找到／沒找到（同事回報後才有） */
+  /** 玩家實際選擇的協尋方法 */
+  method?: SearchMethodId;
+  /** 所選方法是否符合線索 */
+  matched?: boolean;
+  /** 協尋回報結果：找到／沒找到（同事回報後才有） */
   result?: 'found' | 'notFound';
 }
 
-/** 最後登機（第一次廣播）發布時，挑一位尚未聯繫上的未到旅客給線索（每班最多一位） */
-export function makeClue<T extends { id: number; contacted?: boolean }>(missing: T[], rand: () => number = Math.random): Clue | null {
-  const target = missing.find((p) => !p.contacted);
+/** 最後登機（第一次廣播）發布時，挑一位可追蹤且尚未聯繫上的未到旅客給線索（每班最多一位；絕不挑 unreachable） */
+export function makeClue<T extends { id: number; contacted?: boolean; unreachable?: boolean }>(missing: T[], rand: () => number = Math.random): Clue | null {
+  const target = missing.find((p) => !p.contacted && !p.unreachable);
   if (!target) return null;
-  return { paxId: target.id, text: CLUES[Math.floor(rand() * CLUES.length) % CLUES.length], found: rand() < NO_SHOW.FOUND_RATE, used: false };
+  const scenario = CLUE_SCENARIOS[Math.floor(rand() * CLUE_SCENARIOS.length) % CLUE_SCENARIOS.length];
+  const findRoll = rand();
+  return {
+    paxId: target.id,
+    text: scenario.text,
+    bestMethod: scenario.bestMethod,
+    findRoll,
+    found: findRoll < NO_SHOW.OPTIMAL_FOUND_RATE,
+    used: false,
+  };
+}
+
+/** 計算某個方法套用在這條線索上的結果（純函式，方便單元測試與模擬） */
+export function evaluateSearchMethod(clue: Pick<Clue, 'bestMethod' | 'findRoll'>, method: SearchMethodId): {
+  matched: boolean;
+  found: boolean;
+  searchSec: number;
+  totalSec: number;
+  foundRate: number;
+} {
+  const matched = method === clue.bestMethod;
+  const searchSec = matched ? NO_SHOW.OPTIMAL_SEARCH_SEC : NO_SHOW.NON_OPTIMAL_SEARCH_SEC;
+  const foundRate = matched ? NO_SHOW.OPTIMAL_FOUND_RATE : NO_SHOW.NON_OPTIMAL_FOUND_RATE;
+  const found = clue.findRoll < foundRate;
+  return { matched, found, searchSec, totalSec: NO_SHOW.DISPATCH_COST + searchSec, foundRate };
 }
 
 export type DispatchBlock = 'used' | 'busy' | 'contacted' | 'arrived' | 'ended' | 'notFinal' | 'paused';
 export const DISPATCH_TEXT: Record<DispatchBlock, string> = {
-  used: '這班已經派過人了',
+  used: '這班已經協尋過了',
   busy: '機邊同事正在忙，可以先再廣播',
   contacted: '旅客已經聯繫上，正在趕來',
   arrived: '旅客已經到登機門了',
@@ -155,9 +231,15 @@ export function canDispatch(s: { clue: Clue | null; crew: CrewTask; finalCalled:
   return { ok: true };
 }
 
-/** 派人：同事出發，SEARCH_SEC 後回報。t 為派出當下（已扣掉交代時間）的邏輯時鐘 */
-export function dispatchSearch(clue: Clue, t: number, rpg: number): { clue: Clue; crew: CrewTask } {
-  return { clue: { ...clue, used: true }, crew: { kind: 'search', paxId: clue.paxId, until: t + NO_SHOW.SEARCH_SEC * rpg, found: clue.found } };
+/** 派人／執行協尋：依所選方法與線索決定耗時與結果。t 為派出當下（已扣掉交代時間）的邏輯時鐘 */
+export function dispatchSearch(clue: Clue, t: number, rpg: number, method: SearchMethodId = clue.bestMethod): { clue: Clue; crew: CrewTask; searchSec: number; matched: boolean } {
+  const ev = evaluateSearchMethod(clue, method);
+  return {
+    clue: { ...clue, used: true, method, matched: ev.matched, found: ev.found },
+    crew: { kind: 'search', paxId: clue.paxId, until: t + ev.searchSec * rpg, found: ev.found, method, matched: ev.matched },
+    searchSec: ev.searchSec,
+    matched: ev.matched,
+  };
 }
 
 /** 派人後預計還要幾遊戲秒才有結果（顯示用） */
@@ -178,6 +260,26 @@ export function resolveSearch<T extends { id: number; spawnAt: number; contacted
     return { crew: { kind: 'idle' }, clue: { ...clue, result: 'found' }, arrivedSoon: p };
   }
   return { crew: { kind: 'idle' }, clue: { ...clue, result: 'notFound' } };
+}
+
+/** 協尋回報的誠實回饋文案（說明使用了哪種方法、是否對準線索與結果） */
+export function searchFeedbackText(clue: Pick<Clue, 'bestMethod' | 'method' | 'matched'>, name: string, found: boolean, tooLate = false): string {
+  const used = searchMethodInfo(clue.method ?? clue.bestMethod).shortLabel;
+  const best = searchMethodInfo(clue.bestMethod).shortLabel;
+  const matched = clue.matched ?? (clue.method === clue.bestMethod);
+  if (found && tooLate) {
+    return `「${used}」已找到 ${name}，但時間已來不及趕到登機門。`;
+  }
+  if (found && matched) {
+    return `「${used}」對準線索！已找到 ${name}，正帶他回到登機門，記得照常掃描登機證。`;
+  }
+  if (found && !matched) {
+    return `雖然線索原指向「${best}」，透過「${used}」仍找到 ${name}，正帶他回到登機門，記得照常掃描登機證。`;
+  }
+  if (matched) {
+    return `「${used}」方向符合線索，但暫時沒找到 ${name}，他可能還在路上，也可以再廣播一次。`;
+  }
+  return `「${used}」未找到 ${name}（線索較適合「${best}」），他可能還在路上，也可以再廣播一次。`;
 }
 
 // ---- 關門後：查托運、拉客或卸行李 ----

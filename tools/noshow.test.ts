@@ -1,7 +1,7 @@
 // V6.5 未到旅客處理規則測試（Issue #15）：
 // npx esbuild tools/noshow.test.ts --bundle --platform=node --loader:.png=empty | node
 import {
-  NO_SHOW, NO_SHOW_ROUTES, GATE_CHECK_ROUTES, isGateCheckRoute, UNREACHABLE_ROUTES, UNREACHABLE_CHANCE, rollUnreachable, CLUES, isNoShowRoute, makeCheckedBags, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta,
+  NO_SHOW, NO_SHOW_ROUTES, GATE_CHECK_ROUTES, isGateCheckRoute, UNREACHABLE_ROUTES, UNREACHABLE_CHANCE, rollUnreachable, CLUES, CLUE_SCENARIOS, SEARCH_METHODS, evaluateSearchMethod, searchFeedbackText, isNoShowRoute, makeCheckedBags, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta,
   closeRows, canAct, requestOffload, tickOffload, allDone, rowDone, delayPenalty, crewIdle, crewLabel, ackBag, bagProgress, shiftCrew,
   carryStroller, resolveCarry, crewEta, CREW_STATUS, STROLLER_CARRY_SEC, type CrewTask, type GateClose,
 } from '../src/noShow';
@@ -17,9 +17,9 @@ const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
 const RPG = 0.6;
 
 // ---- 範圍與數值 ----
-ok('協尋（線索、派人找）維持紐約限定（Issue #45）', JSON.stringify([...NO_SHOW_ROUTES]) === '["nyc"]' && isNoShowRoute('nyc') && !isNoShowRoute('par') && !isNoShowRoute('tyo'));
+ok('協尋（看線索選方法）開放巴黎與紐約兩條長程線（Issue #5 Phase 2）', JSON.stringify([...NO_SHOW_ROUTES]) === '["par","nyc"]' && isNoShowRoute('par') && isNoShowRoute('nyc') && !isNoShowRoute('tyo') && !isNoShowRoute('sel') && !isNoShowRoute('bkk'));
 ok('關艙行李核對：所有航線（Issue #45）', DESTS.every((d) => isGateCheckRoute(d.id)) && GATE_CHECK_ROUTES.length === DESTS.length, GATE_CHECK_ROUTES);
-ok('數值：找人 40 遊戲秒、找到率 70%、卸載 5 秒（實際）', NO_SHOW.SEARCH_SEC === 40 && NO_SHOW.FOUND_RATE === 0.7 && NO_SHOW.OFFLOAD_MS === 5000);
+ok('數值：選對 25 秒／85%、選錯 45 秒／45%、卸載 5 秒（實際）', NO_SHOW.OPTIMAL_SEARCH_SEC === 25 && NO_SHOW.OPTIMAL_FOUND_RATE === 0.85 && NO_SHOW.NON_OPTIMAL_SEARCH_SEC === 45 && NO_SHOW.NON_OPTIMAL_FOUND_RATE === 0.45 && NO_SHOW.OFFLOAD_MS === 5000);
 ok('再廣播的回應率不變（55／25／20）', (() => { const c = [0, 0, 0]; for (let i = 0; i < 20000; i++) c[planLateArrival(100, Math.random).respondOnCall]++; const r1 = c[1] / 20000, r2 = c[2] / 20000, r0 = c[0] / 20000; return Math.abs(r1 - 0.55) < 0.02 && Math.abs(r2 - 0.25) < 0.02 && Math.abs(r0 - 0.2) < 0.02; })());
 
 // ---- 托運行李 ----
@@ -43,7 +43,19 @@ ok('托運件數分布約 35／45／20', (() => { const c = [0, 0, 0]; for (let 
 const L = (o: object = {}) => ({ id: 7, name: '王小明', state: 'waiting', spawnAt: 999, contacted: false, ...o });
 ok('線索：挑尚未聯繫上的未到旅客', makeClue([L({ id: 1, contacted: true }), L({ id: 2 })], seq(0, 0.5))?.paxId === 2);
 ok('線索：都已聯繫上就沒有線索', makeClue([L({ contacted: true })]) === null && makeClue([]) === null);
-ok('線索：找到與否在出現時就決定（70%）', makeClue([L()], seq(0, 0.69))!.found === true && makeClue([L()], seq(0, 0.7))!.found === false);
+ok('線索：findRoll 在出現時固定，選對 85%／選錯 45%（不重抽）', (() => {
+  const cMid = makeClue([L()], seq(0, 0.6))!;
+  const opt = evaluateSearchMethod(cMid, cMid.bestMethod);
+  const wrongMethod = SEARCH_METHODS.find((m) => m.id !== cMid.bestMethod)!.id;
+  const wrong = evaluateSearchMethod(cMid, wrongMethod);
+  const cLow = makeClue([L()], seq(0, 0.3))!;
+  const wrongHit = evaluateSearchMethod(cLow, wrongMethod);
+  const cHigh = makeClue([L()], seq(0, 0.9))!;
+  const optMiss = evaluateSearchMethod(cHigh, cHigh.bestMethod);
+  return opt.matched && opt.found && opt.searchSec === 25 && !wrong.matched && !wrong.found && wrong.searchSec === 45 && wrongHit.found && !optMiss.found;
+})());
+ok('線索：絕不挑選 unreachable 旅客', makeClue([L({ id: 1, unreachable: true }), L({ id: 2 })], seq(0, 0.5))?.paxId === 2 && makeClue([L({ id: 1, unreachable: true })]) === null);
+ok('4 種協尋調查方法都各自有對應線索情境', SEARCH_METHODS.length === 4 && SEARCH_METHODS.every((m) => CLUE_SCENARIOS.some((s) => s.bestMethod === m.id)));
 ok('線索文字都有地點', CLUES.length >= 3 && CLUES.every((c) => c.length > 6));
 const clue = makeClue([L()], seq(0, 0.1))!;
 const base = { clue, crew: { kind: 'idle' } as CrewTask, finalCalled: true, ended: false, busy: false, target: L() };
@@ -54,19 +66,25 @@ ok('不能派：旅客已聯繫上', (canDispatch({ ...base, target: L({ contact
 ok('不能派：旅客已到登機門', (canDispatch({ ...base, target: L({ state: 'queue' }) }) as any).reason === 'arrived');
 ok('不能派：已停止登機', (canDispatch({ ...base, ended: true }) as any).reason === 'ended');
 const d = dispatchSearch(clue, 100, RPG);
-ok('派人：每班只能一次、同事約 40 遊戲秒後回報', d.clue.used && d.crew.kind === 'search' && Math.abs((d.crew as any).until - (100 + 40 * RPG)) < 1e-9);
+ok('派人：每班只能一次、選對方法約 25 遊戲秒後回報', d.clue.used && d.crew.kind === 'search' && Math.abs((d.crew as any).until - (100 + 25 * RPG)) < 1e-9);
 ok('派過就不能再派', (canDispatch({ ...base, clue: d.clue }) as any).reason === 'used');
-ok('派人中：顯示剩餘秒數', searchEta(d.crew, 100 + 10 * RPG, RPG) === 30 && !crewIdle(d.crew) && crewLabel(d.crew, '王小明').includes('王小明'));
+ok('派人中：顯示剩餘秒數', searchEta(d.crew, 100 + 10 * RPG, RPG) === 15 && !crewIdle(d.crew) && crewLabel(d.crew, '王小明').includes('王小明'));
 {
   const late = [L()];
-  ok('時間還沒到：沒有回報', resolveSearch(d.crew, d.clue, late, 100 + 39 * RPG) === null);
-  const r = resolveSearch(d.crew, d.clue, late, 100 + 40 * RPG)!;
-  ok('找到：旅客改成現在抵達、標記已聯繫，同事回到待命', r.clue.result === 'found' && late[0].contacted && late[0].spawnAt === 100 + 40 * RPG && crewIdle(r.crew));
+  ok('選對方法：24 秒還沒回報，25 秒回報', resolveSearch(d.crew, d.clue, late, 100 + 24 * RPG) === null);
+  const r = resolveSearch(d.crew, d.clue, late, 100 + 25 * RPG)!;
+  ok('找到：旅客改成現在抵達、標記已聯繫，同事回到待命', r.clue.result === 'found' && late[0].contacted && late[0].spawnAt === 100 + 25 * RPG && crewIdle(r.crew));
   ok('找到不等於登機（只改抵達時間，要照常掃證）', !(late[0] as any).boarded && late[0].state === 'waiting');
-  const late2 = [L({ spawnAt: 120 })];
-  resolveSearch(d.crew, d.clue, late2, 100 + 40 * RPG);
-  ok('找到時不會比原本自然抵達更晚', late2[0].spawnAt === 120);
-  const nf = dispatchSearch({ ...clue, found: false }, 100, RPG);
+  const late2 = [L({ spawnAt: 110 })];
+  resolveSearch(d.crew, d.clue, late2, 100 + 25 * RPG);
+  ok('找到時不會比原本自然抵達更晚', late2[0].spawnAt === 110);
+  const wrongM = SEARCH_METHODS.find((m) => m.id !== clue.bestMethod)!.id;
+  const dw = dispatchSearch({ ...clue, findRoll: 0.3 }, 100, RPG, wrongM);
+  ok('選錯方法：44 秒還沒回報，45 秒回報（仍有機會找到）', resolveSearch(dw.crew, dw.clue, [L({ spawnAt: 999 })], 100 + 44 * RPG) === null && !!resolveSearch(dw.crew, dw.clue, [L({ spawnAt: 999 })], 100 + 45 * RPG)?.arrivedSoon);
+  ok('回饋文案：區分對準線索／未對準但找到／沒找到', searchFeedbackText({ bestMethod: 'nearbyGate', method: 'nearbyGate', matched: true }, '林志明', true).includes('對準線索')
+    && searchFeedbackText({ bestMethod: 'nearbyGate', method: 'supervisor', matched: false }, '林志明', true).includes('仍找到')
+    && searchFeedbackText({ bestMethod: 'nearbyGate', method: 'supervisor', matched: false }, '林志明', false).includes('較適合'));
+  const nf = dispatchSearch({ ...clue, findRoll: 0.99, found: false }, 100, RPG);
   const late3 = [L()];
   const r3 = resolveSearch(nf.crew, nf.clue, late3, 200)!;
   ok('沒找到：旅客維持原本的抵達排程、同事回到待命', r3.clue.result === 'notFound' && late3[0].spawnAt === 999 && !late3[0].contacted && crewIdle(r3.crew));
@@ -119,7 +137,7 @@ ok('全部完成後再跑：沒有變化（不會結算兩次）', tickOffload(g
 ok('空名單不算完成（不會誤結算）', !allDone({ at: 0, rows: [], early: false }));
 
 // ---- 機邊同事：忙碌原因分開寫；娃娃車交接後同事離開一段時間（紐約）----
-ok('忙碌原因各自有文字', CREW_STATUS.idle === '可派遣' && CREW_STATUS.search === '找人中' && CREW_STATUS.stroller === '交接娃娃車中' && CREW_STATUS.offload === '卸載中');
+ok('忙碌原因各自有文字', CREW_STATUS.idle === '可派遣' && CREW_STATUS.search === '協尋中' && CREW_STATUS.stroller === '交接娃娃車中' && CREW_STATUS.offload === '卸載中');
 {
   const c = carryStroller(3, 100, RPG);
   ok('交接娃娃車：同事離開 STROLLER_CARRY_SEC 遊戲秒', c.kind === 'stroller' && Math.abs((c as any).until - (100 + STROLLER_CARRY_SEC * RPG)) < 1e-9 && crewEta(c, 100, RPG) === STROLLER_CARRY_SEC);
@@ -128,7 +146,7 @@ ok('忙碌原因各自有文字', CREW_STATUS.idle === '可派遣' && CREW_STATU
 }
 
 // ---- QA 固定情境（Issue #15 交接：同一時間、同一位旅客）----
-ok('固定情境只在 ?qa=noshow 且紐約時開啟', readNoShowFixture('nyc', '?qa=noshow') !== null && readNoShowFixture('par', '?qa=noshow') === null && readNoShowFixture('nyc', '?speed=3') === null);
+ok('固定情境只在 ?qa=noshow 且巴黎或紐約時開啟', readNoShowFixture('nyc', '?qa=noshow') !== null && readNoShowFixture('par', '?qa=noshow') !== null && readNoShowFixture('tyo', '?qa=noshow') === null && readNoShowFixture('nyc', '?speed=3') === null);
 ok('固定情境預設：同事閒置、2 件、找得到、再廣播不回應', JSON.stringify(readNoShowFixture('nyc', '?qa=noshow')) === '{"staff":"idle","bags":2,"find":true,"resp":0}');
 ok('固定情境參數：staff=stroller bags=0 find=0 resp=2；不合法的值用預設', JSON.stringify(readNoShowFixture('nyc', '?qa=noshow&staff=stroller&bags=0&find=0&resp=2')) === '{"staff":"stroller","bags":0,"find":false,"resp":2}' && readNoShowFixture('nyc', '?qa=noshow&bags=9')!.bags === 2);
 {
@@ -154,7 +172,7 @@ ok('延誤扣分有上限 250（Issue #40 由 150 提高）', delayPenalty(500).
 ok('延誤秒數保留一位小數', delayPenalty(12.345).delaySec === 12.3);
 
 // ---- Issue #45 方案 B：叫不來的未到旅客 ----
-ok('叫不來的未到旅客：紐約以外的四條航線、機率 50%（Iris 2026-12-16 由 30% 調高）', JSON.stringify([...UNREACHABLE_ROUTES]) === '["tyo","sel","bkk","par"]' && UNREACHABLE_CHANCE === 0.5);
+ok('叫不來的未到旅客：非協尋三條航線（東京／首爾／曼谷）、機率 50%', JSON.stringify([...UNREACHABLE_ROUTES]) === '["tyo","sel","bkk"]' && UNREACHABLE_CHANCE === 0.5);
 ok('抽籤：< 0.5 出現、≥ 0.5 不出現；紐約、遲到旅客未解鎖時不出現',
   rollUnreachable('tyo', true, () => 0.49) && !rollUnreachable('tyo', true, () => 0.5) && !rollUnreachable('nyc', true, () => 0) && !rollUnreachable('par', false, () => 0));
 {
@@ -175,7 +193,7 @@ ok('抽籤：< 0.5 出現、≥ 0.5 不出現；紐約、遲到旅客未解鎖�
     rate[d.id] = n / N;
     for (let i = 0; i < 300; i++) if (generateFlight(d, { ...defaultSave(), xp: 0 } as any, 0).late.some((p) => p.unreachable)) lowRank++;
   }
-  ok('紐約以外每班約 50%（±3%）多 1 位叫不來的未到旅客；紐約不會', ['tyo', 'sel', 'bkk', 'par'].every((k) => Math.abs(rate[k] - 0.5) < 0.03) && rate.nyc === 0, rate);
+  ok('非協尋航線（東京／首爾／曼谷）約 50%（±3%）多 1 位叫不來的未到旅客；巴黎與紐約不會', ['tyo', 'sel', 'bkk'].every((k) => Math.abs(rate[k] - 0.5) < 0.03) && rate.par === 0 && rate.nyc === 0, rate);
   ok('每班最多 1 位、名字不和其他旅客重複（關艙名單分得清楚）、一定有 1～2 件托運、狀態是未抵達、沒有異常事件', twoGhost === 0 && badName === 0 && badBags === 0, { twoGhost, badName, badBags });
   ok('職級 0（遲到旅客尚未解鎖）不會出現', lowRank === 0, lowRank);
 }
