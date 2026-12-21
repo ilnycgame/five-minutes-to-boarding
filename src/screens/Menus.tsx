@@ -15,6 +15,13 @@ import { VERSION_TEXT, CHANNEL, CHANNEL_LABEL, RELEASE_DATE, COMMIT } from '../v
 import { visibleChangelog, type ChangelogEntry } from '../changelog';
 import { flightGameSeconds, fmtGameTime, fmtRealTime } from '../timing';
 
+/** PR #51 留下的細節：分母說明「（另有…，不計入）」換行時，把收尾的「入）」綁在一起，避免「）」單獨掉到下一行（只改顯示，文字不變） */
+function keepCloseParen(text: string) {
+  const i = text.lastIndexOf('不計入）');
+  if (i < 0) return text;
+  return <>{text.slice(0, i + 2)}<span className="nb-close">{text.slice(i + 2, i + 4)}</span>{text.slice(i + 4)}</>;
+}
+
 function Coin({ size = 24 }: { size?: number }) { return <Img k="p_coin" style={{ height: size, verticalAlign: 'middle' }} />; }
 function StarImg({ on, size = 60 }: { on: boolean; size?: number }) { return <Img k="p_star" className={on ? '' : 'star-off'} style={{ height: size }} />; }
 
@@ -492,7 +499,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
           <details className="r4-more r4-detail" ref={detailRef}>
             <summary>本班細節<small>成功登機 {r.boarded}／應登機 {r.boardable} 位・正確處理率 {rate}%・滿意度 {r.sat}%</small></summary>
             <section className="r4-main">
-              <div className="big"><label>成功登機</label><b>{r.boarded}<small> / {r.boardable} 位</small></b><em>{boardableNote(r)}{r.referred > 0 ? `・含協助登機 ${r.referred} 位` : ''}</em></div>
+              <div className="big"><label>成功登機</label><b>{r.boarded}<small> / {r.boardable} 位</small></b><em>{keepCloseParen(boardableNote(r))}{r.referred > 0 ? `・含協助登機 ${r.referred} 位` : ''}</em></div>
               <div className="big"><label>正確處理率</label><b>{rate}<small>%</small></b><em>{r.decisions} 次判斷</em></div>
               <div className="big"><label>旅客服務滿意度</label><b>{r.sat}<small>%</small></b><em>{r.sat >= 85 ? '旅客都很滿意' : r.sat >= 65 ? '大致滿意' : '有些旅客不太滿意'}</em></div>
             </section>

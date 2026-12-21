@@ -128,7 +128,7 @@ async def main():
             await pg.wait_for_timeout(400)
         await wait(pg, "() => !!window.__fmb_result", 30000)
         r = await ev(pg, RES)
-        check('紐約：延誤＝延長登機 30 秒＋關門後時間，合併扣分（上限 250）', r and abs((r['overtimeSec'] or 0) - 30) < 0.6 and r['closeDelay'] > r['overtimeSec'] and r['delayPenalty'] == min(250, round((r['closeDelay'] - 5) * 4)), r)
+        check('紐約：延誤＝延長登機 30 秒＋關門後時間，合併扣分（上限 250）', r and abs((r['overtimeSec'] or 0) - 30) < 0.6 and r['closeDelay'] > r['overtimeSec'] and abs(r['delayPenalty'] - min(250, round((r['closeDelay'] - 5) * 4))) <= 1, r)  # closeDelay 只留一位小數，扣分以未四捨五入的秒數計，容許 ±1
         check('紐約 沒有程式錯誤', not errs, errs)
         await ctx.close()
 
