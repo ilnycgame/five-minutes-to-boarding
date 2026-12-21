@@ -4,7 +4,7 @@ import React, { useRef } from 'react';
 import type { Pax } from '../types';
 import { Img, staffKey } from '../art/Sprites';
 import { useFocusTrap } from '../focusTrap';
-import { strollerSteps, strollerHint, strollerCoach, WRAP_PHASES, type StrollerState } from '../stroller';
+import { strollerSteps, strollerHint, strollerCoach, wrapPhase, type StrollerState } from '../stroller';
 
 // 素材座標（manifest.json）：車與袋子共用 512×548 畫布、地面基準線 y=530；行李條 224×224，掛點 (36,42)
 const CANVAS_W = 512, CANVAS_H = 548;
@@ -66,10 +66,9 @@ export function StrollerSheet({ st, pax, staff, paused, slipped, wobble, onTap, 
             <div className={`st-prog ${st.stage === 'tag' ? 'idle' : ''} ${bagged ? 'full' : ''}`} role="progressbar" aria-label="套袋進度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
               <i style={{ width: `${pct}%` }} />
             </div>
+            {/* 設計檢查 #12：三階段小字併進進度條，只顯示目前這一階段的名字 */}
             {st.stage === 'wrap' && (
-              <div className="st-phases" aria-hidden="true">
-                {WRAP_PHASES.map((ph, i) => { const from = i === 0 ? 0 : WRAP_PHASES[i - 1].until; return <span key={ph.label} className={st.wrap >= ph.until ? 'done' : st.wrap > from ? 'cur' : ''}>{ph.label}</span>; })}
-              </div>
+              <div className="st-phases" aria-hidden="true"><span className="cur">{wrapPhase(st.wrap)}</span></div>
             )}
             <button type="button" className={`st-cart stage-${st.stage} ${st.stage === 'tag' || st.stage === 'wrap' ? 'st-target' : ''}`}
               aria-label={cartLabel} aria-disabled={bagged}

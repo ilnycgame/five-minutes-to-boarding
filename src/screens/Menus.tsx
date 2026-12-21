@@ -7,6 +7,7 @@ import { ACHIEVEMENTS, RANK_REWARDS, commentLines } from '../progress';
 import { prepareFlight, holdPrepared, plannedCount, plannedPaxText } from '../flightPrep';
 import { missionRows, NO_MISSION_TEXT } from '../missionView';
 import { splitComment, boardableNote, delayText } from '../resultView';
+import { routeBests, achievementProgress } from '../recordsView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
@@ -101,9 +102,12 @@ export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
         })}
       </div>
       <div className="home-badges">
-        <span className="pill">{RANKS[r].name}</span>
-        <span className="pill"><Coin size={22} /> {save.coins}</span>
-        <span className="pill">已執勤 {save.flights} 班</span>
+        {/* 設計檢查 #12：職級、遊戲幣、已執勤班次合成一顆小標籤 */}
+        <span className="pill home-status">
+          <span>{RANKS[r].name}</span><i className="hs-sep" aria-hidden="true" />
+          <span className="hs-coin"><Coin size={22} /> {save.coins}</span><i className="hs-sep" aria-hidden="true" />
+          <span>已執勤 {save.flights} 班</span>
+        </span>
         <span className={`pill ver-pill ${CHANNEL}`} title={COMMIT ? `建置 ${COMMIT}` : undefined}>{VERSION_TEXT}{CHANNEL === 'beta' && <b>{CHANNEL_LABEL.beta}</b>}</span>
       </div>
     </div>
@@ -331,15 +335,34 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
 export function Records({ save, onBack }: { save: Save; onBack: () => void }) {
   const recs = [...save.records].reverse();
   const total = save.records.reduce((s, r) => s + r.boarded, 0);
+  // 設計檢查 #11：每條航線的最佳星等與最佳分數、成就進度（只顯示，不改成就條件）
+  const bests = routeBests(save);
+  const ach = achievementProgress(save);
   return (
     <div className="screen paper">
       <TopBar save={save} onBack={onBack} title="航班紀錄" />
       <div className="rec-body">
-        <div className="rec-sum">
-          <div className="card"><label>總執勤班次</label><b>{save.flights}</b></div>
-          <div className="card"><label>累計登機旅客</label><b>{total}</b></div>
-          <div className="card"><label>三星航班</label><b>{save.records.filter((r) => r.stars === 3).length}</b></div>
-          <div className="card ach">{DESTS.map((d) => <span key={d.id} className={save.best[d.id] === 3 ? 'on' : ''}>{d.city} {save.best[d.id] === 3 ? '★' : '☆'}</span>)}</div>
+        <div className="rec-sum rec-sum2">
+          <div className="card rec-totals">
+            <div><label>總執勤班次</label><b>{save.flights}</b></div>
+            <div><label>累計登機旅客</label><b>{total}</b></div>
+            <div><label>三星航班</label><b>{save.records.filter((r) => r.stars === 3).length}</b></div>
+          </div>
+          <div className="card rec-best">
+            <div className="rb-head"><label>各航線最佳</label><span className="muted">星等・最高分</span></div>
+            {bests.map((b) => (
+              <div key={b.id} className={`rb-row ${b.played ? '' : 'none'}`}>
+                <span className="rb-city">{b.city}</span>
+                <span className="rb-stars" aria-label={`最佳 ${b.stars} 星`}>{[1, 2, 3].map((n) => <StarImg key={n} on={n <= b.stars} size={18} />)}</span>
+                <span className="rb-score">{b.bestScore !== null ? b.bestScore : b.played ? '—' : '未值勤'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="card rec-achp">
+            <div className="ra-head"><label>成就進度</label><b>{ach.done}<small> / {ach.total}</small></b></div>
+            <div className="ra-bar" role="progressbar" aria-label="成就進度" aria-valuemin={0} aria-valuemax={ach.total} aria-valuenow={ach.done}><i style={{ width: `${ach.total ? (ach.done / ach.total) * 100 : 0}%` }} /></div>
+            <div className="muted small">成就清單在「我的地勤 → 成就」</div>
+          </div>
         </div>
         <div className="card rec-list">
           {recs.length === 0 && <div className="empty"><Img k={staffKey(save.staff)} style={{ height: 110 }} /><br />還沒有任何航班紀錄，快去值勤第一班吧！</div>}
@@ -458,7 +481,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
             <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{[doneMissions.length > 0 ? `任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}` : '', r.strollerCoins ? `機邊托運 +${r.strollerCoins}` : '', r.wheelchairCoins ? `輪椅交接 +${r.wheelchairCoins}` : ''].filter(Boolean).map((x, i, a) => (i === 0 ? '（含' : '') + x + (i === a.length - 1 ? '）' : '、')).join('')}</small></div>
             <div className="rw-xp"><b>EXP +{r.xp}</b>{rankUp && <span className="rankup2">升職！{rankUp}</span>}</div>
             <div className="rw-ach">
-              {achDefs.length ? achDefs.map((a) => <span key={a.id} className="ach-chip"><Img k="p_star" style={{ height: 22 }} />{a.title}</span>) : <span className="muted small">這班沒有新成就，下一班再挑戰看看！</span>}
+              {achDefs.length ? <><span className="rw-ach-label">新成就</span>{achDefs.map((a) => <span key={a.id} className="ach-chip"><Img k="p_star" style={{ height: 22 }} />{a.title}</span>)}</> : <span className="muted small">這班沒有新成就，下一班再挑戰看看！</span>}
             </div>
           </section>
           {reward && (<section className="r4-rank">
