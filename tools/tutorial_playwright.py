@@ -97,7 +97,7 @@ async def walkthrough(pg, tag='', wrong=True, shots=False, lay=False):
     check(f'{tag}第 1 位：確認登機完成、前輩說明成功原因、進度 1/5', s['cur']['boarded'] and '航班和組別都正確' in s['coach'] and s['prog'].startswith('1'), (s['cur'], s['coach'], s['prog']))
     # ---- 第 2 位：稍候 → 開放第 2 組 → 回櫃檯 → 再掃描 → 確認登機 ----
     await next_pax(pg, 1); s = await st(pg)
-    check(f'{tag}第 2 位：上一位完成後才出現、目前登機第 1 組', s['n'] == 2 and s['counter']['name'] == '林美玲' and '第 1 組' in await pg.evaluate("document.querySelector('.hcard.group .hval').textContent"), s)
+    check(f'{tag}第 2 位：上一位完成後才出現、櫃檯 LED 目前登機第 1 組', s['n'] == 2 and s['counter']['name'] == '林美玲' and '第 1 組' in await pg.evaluate("document.querySelector('.cled-text').textContent"), s)
     await scan(pg); s = await st(pg)
     check(f'{tag}第 2 位：第 2 組尚未開放 → 只突出「請旅客稍候」', has_target(s, 'u-holdpink') and '第 2 組' in s['coach'], (s['targets'], s['coach']))
     if shots: await pg.screenshot(path=OUT + f'{shots}_p2_hold.png')
@@ -111,7 +111,7 @@ async def walkthrough(pg, tag='', wrong=True, shots=False, lay=False):
     await pg.wait_for_timeout(2500); s = await st(pg)
     check(f'{tag}第 2 位：組別開放前不會自己回到櫃檯，教學也不會往下走', s['cur']['state'] == 'waiting' and s['tut']['idx'] == 1 and s['n'] == 2, s['cur'])
     await pg.click('.tut-open'); await pg.wait_for_timeout(200)
-    check(f'{tag}第 2 位：廣播後目前登機變成第 1–2 組', '第 1–2 組' in await pg.evaluate("document.querySelector('.hcard.group .hval').textContent"))
+    check(f'{tag}第 2 位：廣播後櫃檯 LED 目前登機變成第 1–2 組', '第 1–2 組' in await pg.evaluate("document.querySelector('.cled-text').textContent"))
     await wait(pg, "() => __fmb.pax[1].state === 'counter'"); await pg.wait_for_timeout(250); s = await st(pg)
     check(f'{tag}第 2 位：照遊戲原本流程回到櫃檯，需要再掃描一次（前輩提示）', s['counter']['name'] == '林美玲' and not s['counter']['scanned'] and s['counter']['holdCount'] == 1 and has_target(s, 'u-scan') and '再掃描' in s['coach'], (s['counter'], s['coach']))
     await scan(pg); s = await st(pg)

@@ -62,7 +62,7 @@ const COACH: Partial<Record<TutorialAction | 'scanAgain' | 'done', string>>[] = 
   {
     scan: '第一位旅客來了！先按「掃描登機證」，確認登機資格。',
     scanning: '掃描中……',
-    board: '登機證是本班 FM 102、第 1 組，上方「目前登機」也是第 1 組 → 按「確認登機」。',
+    board: '登機證是本班 FM 102、第 1 組，櫃檯上的 LED 也顯示第 1 組 → 按「確認登機」。',
     done: '做得好！航班和組別都正確，就可以確認登機。',
   },
   {
