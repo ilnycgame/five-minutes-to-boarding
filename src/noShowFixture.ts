@@ -14,10 +14,11 @@
 //   &wc=1                 V6.6（Issue #16）晚段人力交會：櫃檯第一位換成走輪椅機邊交接的旅客（不計時、不教學），
 //                         線索一開始就出現、同事起始空閒；玩家實際處理輪椅旅客，比較「先交接」和「先派人找」
 import type { Pax } from './types';
-import type { CrewTask, Clue } from './noShow';
+import { isNoShowRoute, NO_SHOW, CLUE_SCENARIOS, type CrewTask, type Clue, type SearchMethodId } from './noShow';
 import { AUTO_FINAL_CALL } from './timing';
 
-export interface NoShowFixture { staff: 'idle' | 'stroller'; bags: 0 | 1 | 2; find: boolean; resp: 0 | 1 | 2; wc?: boolean }
+export interface NoShowFixture { staff: 'idle' | 'stroller'; bags: 0 | 1 | 2; find: boolean; roll?: number; bestMethod?: SearchMethodId; resp: 0 | 1 | 2; wc?: boolean }
+const VALID_METHODS: readonly SearchMethodId[] = ['nearbyGate', 'groundStaff', 'supervisor', 'transferInfo'];
 export const FIXTURE_CLUE = '同事剛看到他往 B15 走';
 export const FIXTURE_NAME = '林志明';
 export const FIXTURE_TAGS = ['FM 004121', 'FM 004122'];
@@ -30,11 +31,14 @@ export const FIXTURE_WC_NAME = '王阿公';
 export const FIXTURE_STROLLER_SEC = 30;
 
 export function readNoShowFixture(destId: string, search: string = typeof location !== 'undefined' ? location.search : ''): NoShowFixture | null {
-  if (destId !== 'nyc') return null;
+  if (!isNoShowRoute(destId)) return null;
   const q = new URLSearchParams(search);
   if (q.get('qa') !== 'noshow') return null;
   const n = (k: string, d: number, max: number) => { const v = Number(q.get(k)); return Number.isInteger(v) && v >= 0 && v <= max && q.has(k) ? v : d; };
   const fx: NoShowFixture = { staff: q.get('staff') === 'stroller' ? 'stroller' : 'idle', bags: n('bags', 2, 2) as 0 | 1 | 2, find: q.get('find') !== '0', resp: n('resp', 0, 2) as 0 | 1 | 2 };
+  if (q.has('roll')) { const r = Number(q.get('roll')); if (Number.isFinite(r) && r >= 0 && r < 1) fx.roll = r; }
+  const m = q.get('method') as SearchMethodId | null;
+  if (m && VALID_METHODS.includes(m)) fx.bestMethod = m;
   if (q.get('wc') === '1') fx.wc = true;
   return fx;
 }
@@ -76,4 +80,9 @@ export function applyNoShowFixture(g: FixtureG, fx: NoShowFixture) {
 }
 
 /** 最後登機時給的線索固定（文字與找不找得到） */
-export const fixtureClue = (c: Clue, fx: NoShowFixture): Clue => ({ ...c, text: FIXTURE_CLUE, found: fx.find });
+export const fixtureClue = (c: Clue, fx: NoShowFixture): Clue => {
+  const bestMethod = fx.bestMethod ?? 'nearbyGate';
+  const text = fx.bestMethod ? (CLUE_SCENARIOS.find((s) => s.bestMethod === bestMethod)?.text ?? FIXTURE_CLUE) : FIXTURE_CLUE;
+  const findRoll = fx.roll ?? (fx.find ? 0 : 0.99);
+  return { ...c, text, bestMethod, findRoll, found: findRoll < NO_SHOW.OPTIMAL_FOUND_RATE };
+};
