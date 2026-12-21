@@ -18,10 +18,10 @@ export const eventsUnlocked = (rank: number): Set<EventId> => new Set(RANK_EVENT
 export interface RankReward { routes: string[]; events: string[]; scenes: string[]; features: string[]; }
 export const RANK_REWARDS: RankReward[] = [
   { routes: ['東京', '首爾'], events: ['登機證掃描失敗', '隨身行李超出限制', '旅客要求換座位', '旅客走錯登機門'], scenes: ['晴空白天航廈'], features: ['基本登機門作業'] },
-  { routes: ['曼谷'], events: ['座位分配衝突', '旅客趕到登機門'], scenes: ['黃昏航廈（免費解鎖）'], features: ['每班任務（完成可得額外遊戲幣）'] },
-  { routes: ['巴黎'], events: ['旅客找不到護照', '需要特殊登機協助'], scenes: ['夜間航廈（免費解鎖）'], features: ['每班任務增加為 3 項'] },
-  { routes: ['紐約'], events: ['航班臨時更換登機門', '停止登機時間調整'], scenes: [], features: ['督導任務：零缺失挑戰（獎勵加倍）'] },
-  { routes: [], events: [], scenes: [], features: ['主管挑戰模式：旅客與異常增加，報酬 ×1.5'] },
+  { routes: ['曼谷'], events: ['座位分配衝突', '旅客趕到登機門'], scenes: ['黃昏航廈（免費解鎖）'], features: ['制服配件：名牌加銀色細邊', '每班任務（完成可得額外遊戲幣）'] },
+  { routes: ['巴黎'], events: ['旅客找不到護照', '需要特殊登機協助'], scenes: ['夜間航廈（免費解鎖）'], features: ['制服配件：領巾／領帶換薄荷綠', '每班任務增加為 3 項'] },
+  { routes: ['紐約'], events: ['航班臨時更換登機門', '停止登機時間調整'], scenes: [], features: ['制服配件：加一槓銀色肩章', '督導任務：零缺失挑戰（獎勵加倍）'] },
+  { routes: [], events: [], scenes: [], features: ['制服配件：金色領巾＋兩槓金色肩章', '主管挑戰模式：旅客與異常增加，報酬 ×1.5'] },
 ];
 export const RANK_SCENES: Record<number, string> = { 1: 's_sunset', 2: 's_night' };
 

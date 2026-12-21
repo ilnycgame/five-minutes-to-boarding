@@ -1,4 +1,5 @@
 import type { Save } from './types';
+import { resolveUniformId } from './uniforms';
 // 存檔 key 沿用 v1，確保舊版玩家進度不會遺失；內容以 SAVE_VERSION 標示並在讀取時轉換
 const KEY = 'fmb_save_v1';
 export const SAVE_VERSION = 3;
@@ -27,7 +28,7 @@ export function migrateSave(d: any): Save {
   const records = Array.isArray(d.records) ? d.records.filter((r: any) => r && typeof r === 'object' && typeof r.dest === 'string').slice(-60) : [];
   return {
     coins: Math.round(num(d.coins, 0)), xp: Math.round(num(d.xp, 0)), upgrades, owned,
-    uniform: typeof d.uniform === 'string' ? d.uniform : 'u_navy', scene, records, best,
+    uniform: resolveUniformId(d.uniform, owned), scene, records, best,
     settings: { sfx: bool(d.settings?.sfx, true), ambient: bool(d.settings?.ambient, true), hints: bool(d.settings?.hints, true) },
     flights: Math.round(num(d.flights, records.length)), tutorialSeen: bool(d.tutorialSeen, false),
     staff: d.staff === 'm' ? 'm' : 'f',
