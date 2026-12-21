@@ -4,23 +4,25 @@ import { OVERTIME, needOvertime, startOvertime, overtimeStep, canArriveNow, scen
 import type { Destination, Pax, Save, FlightResult, EventOption, EventId, GlobalEventId } from '../types';
 import { EVENTS, ISSUE_LINE, hasNeedText, paxSay, rankOf } from '../data';
 import { getDialog, type TalkOption } from '../dialogs';
-import { eventsUnlocked, pickMissions, MISSIONS } from '../progress';
+import { eventsUnlocked, MISSIONS } from '../progress';
+import { prepareFlight, takePrepared } from '../flightPrep';
+import { liveMissions, missionBadgeText, newlyDone } from '../missionView';
 import { FEATURED, PERSONAS } from '../personas';
-import { generateFlight, applyWheelchairFlow, computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
+import { computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
 import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
 import { paxArt } from '../art/expressions';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
 import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, classifyContacted, etaSeconds, finalCallSummary, missingPassengers, emptySceneAction, canStopBoarding, type CallState } from '../finalCall';
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
-import { talkRequired, needsTalk, talkableCount } from '../talk';
+import { talkRequired, needsTalk } from '../talk';
 import { useFocusTrap } from '../focusTrap';
 import { COUNTER_LED_MARQUEE_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, counterLedMarquee, counterLedText, groupCardText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
-import { readWheelchairFlag, rollWheelchairFlow, wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, WC_EXIT_MS, type WheelchairState } from '../wheelchair';
+import { wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, WC_EXIT_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
 import { isNoShowRoute, isGateCheckRoute, NEVER, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchEta, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
@@ -99,7 +101,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const [popups, setPopups] = useState<Popup[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [closing, setClosing] = useState(false);
-  const [fcOpen, setFcOpen] = useState(false); // 「最後登機」卡片展開／收合
+  const [fcOpen, setFcOpen] = useState(false);
+  const [msOpen, setMsOpen] = useState(false); // 設計檢查 #8：值勤中的任務小標籤展開／收合
+  const [msToast, setMsToast] = useState<{ id: string; text: string } | null>(null); // 設計檢查 #8：任務確定完成時的 1 秒提示
   const [clueOpen, setClueOpen] = useState(false); // V6.5 手機：協尋線索薄卡（選完自動收回）
   const fcNote = useRef<{ text: string; until: number } | null>(null); // V6.5 手機：最近一次廣播結果（顯示在狀態列）
   const fbTimer = useRef<number>();
@@ -136,12 +140,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const unlocked = eventsUnlocked(rank);
     // QA 固定情境（Issue #15）：只在 VITE_FMB_QA=1 的建置中存在；正式版這段會被移除
     const FX = import.meta.env.VITE_FMB_QA === '1' ? readNoShowFixture(dest.id) : null;
-    let { pax, late } = generateFlight(dest, save, rank, challenge);
-    for (let i = 0; FX && !late.length && i < 60; i++) ({ pax, late } = generateFlight(dest, save, rank, challenge));
-    // V6.6（Issue #16）：?wc=1 測試參數 → 這班的輪椅旅客改走機邊交接流程，排在隊伍後段
-    // V6.7（Issue #22）：巴黎、紐約每班 50% 自然出現（QA 固定情境不抽，保持可重現）
-    const WC = readWheelchairFlag() || !!FX?.wc || (!FX && rollWheelchairFlow(dest.id, unlocked));
-    if (WC) applyWheelchairFlow(dest, pax);
+    // 設計檢查 #8：選航班畫面已經先準備好這一班（旅客、輪椅流程、任務），這裡直接沿用，讓選航班看到的任務就是這班的任務；
+    // 沒有預先準備時（教學後直接開始、測試直接進入）照原本方式產生。
+    const prep = takePrepared(dest, save) ?? prepareFlight(dest, save);
+    const { pax, late } = prep;
+    const WC = prep.wc;
     const flightSec = flightGameSeconds(dest, save.upgrades); // 依航線設定，設備每升一級少 2 秒（方案 A，見 timing.ts）
     const total = flightSec * REAL_PER_GAME_SEC;
     const order = new Map<number, number>();
@@ -156,7 +159,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       scanning: null, scanOk: null, modal: null, score: 0, violations: 0, correct: 0, decisions: 0,
       eventsGood: 0, eventsTotal: 0, globalSat: 0, globals, gate: 'B16', log: [], ended: false, warned: false,
       served: new Set(), manualCalls: 0, lastManualAt: null,
-      talkGood: 0, talkTotal: 0, recap: [], missions: pickMissions(rank, talkableCount(pax)), rank, challenge,
+      talkGood: 0, talkTotal: 0, recap: [], missions: prep.missions, rank, challenge,
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
       noShow: isNoShowRoute(dest.id), gateCheck: isGateCheckRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
@@ -164,6 +167,19 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
   const g = gRef.current;
+  // 設計檢查 #8：任務在值勤中確定完成時，跳出 1 秒提示（每個任務只提示一次）
+  const msAnnounced = useRef<Set<string>>(new Set());
+  const msKey = gRef.current && !gRef.current.tut ? liveMissions(gRef.current.missions, { talkGood: gRef.current.talkGood, referred: [...gRef.current.pax, ...gRef.current.late].filter((p) => p.boarded && p.status === 'referred').length, violations: gRef.current.violations }).filter((m) => m.state === 'done').map((m) => m.id).join(',') : '';
+  useEffect(() => {
+    const gg = gRef.current; if (!gg || gg.tut) return;
+    const list = liveMissions(gg.missions, { talkGood: gg.talkGood, referred: [...gg.pax, ...gg.late].filter((p) => p.boarded && p.status === 'referred').length, violations: gg.violations });
+    const fresh = newlyDone(list, msAnnounced.current);
+    if (!fresh.length) return;
+    fresh.forEach((m) => msAnnounced.current.add(m.id));
+    setMsToast({ id: uiId('ms'), text: '任務完成：' + fresh.map((m) => m.title).join('、') });
+    const t = window.setTimeout(() => setMsToast(null), 1000);
+    return () => window.clearTimeout(t);
+  }, [msKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (SPEED !== 1) (window as any).__fmb = g; // 僅在測試加速模式下開放檢查用
   const RPG = g.rpg; // 每 1 秒遊戲時間 = RPG 秒真實時間（固定 0.6，見 timing.ts）
 
@@ -989,6 +1005,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const ip = inspectId != null ? g.pax.find((x) => x.id === inspectId) : undefined;
   const vp = ip && (ip.state === 'queue' || ip.state === 'waiting') ? ip : cp;
   const boardedN = g.pax.filter((p) => p.boarded).length;
+  const msLive = g.tut ? [] : liveMissions(g.missions, { talkGood: g.talkGood, referred: [...g.pax, ...g.late].filter((p) => p.boarded && p.status === 'referred').length, violations: g.violations });
   const totalPlanned = g.pax.length + g.late.length;
   const hint1 = hintsOn && (up.monitor || 0) >= 1;
   const hint2 = hintsOn && (up.monitor || 0) >= 2;
@@ -1115,6 +1132,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {/* ===== HUD ===== */}
       <div className={`hud2${T ? ' tut' : g.ot && !g.gateClose ? ' ot' : ''}${g.gateClose ? ' closed' : ''}`}>
         {/* 設計檢查第 3 項：航班資訊縮成左上一行小字（開場看一次就夠），不再是一張和倒數一樣重的卡 */}
+        {/* 設計檢查 #8：值勤中在左上航班小字下方放一顆任務小標籤，點開才看清單（不常駐展開） */}
+        <div className="hud-left">
         <div className="hcard flight" aria-label="航班資訊">
           <div className="hflight">
             <b>{dest.flightNo}</b>
@@ -1124,6 +1143,19 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <span className="hgate">{g.gate}</span>
             <span className={`hstate${g.ot && !g.gateClose && !closing ? ' warn' : ''}`}>{closing ? '停止登機' : g.gateClose ? '已關門' : g.ot ? '延長登機' : '登機中'}</span>
           </div>
+        </div>
+        {!T && msLive.length > 0 && !g.gateClose && (
+          <button type="button" className={`ms-chip ${msOpen ? 'on' : ''}`} aria-expanded={msOpen} aria-label="本班任務" onClick={() => { audio.play('click'); setMsOpen((o) => !o); }}>
+            {missionBadgeText(msLive)}<i aria-hidden="true">{msOpen ? '▴' : '▾'}</i>
+          </button>
+        )}
+        {msOpen && !T && msLive.length > 0 && !g.gateClose && (
+          <div className="ms-pop" role="dialog" aria-label="本班任務清單">
+            <div className="ms-pop-head">本班任務</div>
+            {msLive.map((m) => <div key={m.id} className={`ms-row ${m.state === 'done' ? 'done' : ''} ${m.state === 'failed' ? 'failed' : ''}`}><i>{m.state === 'done' ? '✓' : m.state === 'failed' ? '✕' : ''}</i><span>{m.title}<small>{m.note}</small></span><b>+{m.reward}</b></div>)}
+            <div className="ms-pop-foot">最終結果以結算畫面為準</div>
+          </div>
+        )}
         </div>
         {hudCards({ tutorial: !!T, overtime: !!g.ot && !g.gateClose }).map((k) => {
           if (k === 'group') return (
@@ -1136,7 +1168,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           if (k === 'boarded') return (
             <div key={k} className="hcard small secondary">
               <div className="htag navy">已登機</div>
-              <div className="hval">{boardedN}<small> / {totalPlanned} 位</small></div>
+              <div className="hval" title={"預計旅客 " + totalPlanned + " 位（含可能遲到的旅客）"}>{boardedN}<small> / {totalPlanned} 位</small></div>
               <div className="hprog"><i style={{ width: `${totalPlanned ? boardedN / totalPlanned * 100 : 0}%` }} /></div>
             </div>
           );
@@ -1511,6 +1543,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         </div>
       )}
 
+      {msToast && !paused && <div key={msToast.id} className="ms-toast" role="status">{msToast.text}</div>}
+
       {/* ===== 暫停 ===== */}
       {paused && (
         <div className="overlay">
@@ -1518,6 +1552,12 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             <Img k={staffKey(save.staff)} style={{ height: 110 }} />
             <div className="ev2-title">暫停中</div>
             <p className="muted">{T ? '教學不計時，隨時都可以繼續。' : '倒數已暫停，旅客會乖乖等你回來。'}</p>
+            {!T && msLive.length > 0 && (
+              <div className="pause-missions" aria-label="本班任務">
+                <div className="sd-missions-head">本班任務</div>
+                {msLive.map((m) => <div key={m.id} className={'ms-row ' + (m.state === 'done' ? 'done' : '') + ' ' + (m.state === 'failed' ? 'failed' : '')}><i>{m.state === 'done' ? '✓' : m.state === 'failed' ? '✕' : ''}</i><span>{m.title}<small> {m.note}</small></span><b>+{m.reward}</b></div>)}
+              </div>
+            )}
             <button className="ubtn u-start wide" onClick={() => { audio.play('click'); setPaused(false); }}>繼續值勤</button>
             <button className="ubtn u-hold wide" onClick={onToggleSfx}>音效：{save.settings.sfx ? '開' : '關'}</button>
             <button className="ubtn u-ghost wide" onClick={() => { g.ended = true; window.clearTimeout(endTimer.current); audio.stopAmbient(); onQuit(); }}>{T ? '離開教學，回到首頁' : '放棄本班，回到首頁'}</button>

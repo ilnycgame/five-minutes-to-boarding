@@ -1595,3 +1595,70 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .fc-card.calm .fc-more { font-size: 0; min-width: var(--tap); }
 .m960.tiny .fc-card.calm .fc-more::after { content: '▾'; font-size: var(--fmin); }
 .m960.tiny .fc-card.calm.open .fc-more::after { content: '▴'; }
+
+/* ===== 設計檢查 #8／#10：選航班右欄精簡、本班任務、旅客數定義一致 ===== */
+.sd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 8px 0 10px; font-size: 15px; font-weight: 800; color: #5B6B82; }
+.sd-meta > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.sd-meta > span + span::before { content: '・'; color: #B7C0CE; margin: 0 2px; }
+.sd-meta-pax b { color: #3F6FA8; font-weight: 900; }
+.sd-missions { background: #FFF8EA; border: 2px solid #F6E2B8; border-radius: 16px; padding: 8px 12px 9px; margin-bottom: 8px; }
+.sd-missions-head { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 900; color: #9A6A12; margin-bottom: 4px; }
+.sd-missions-head small { font-size: 12.5px; font-weight: 700; color: #B39A6A; }
+.sd-mission { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: #45556C; line-height: 1.35; padding: 2px 0; }
+.sd-mission i { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid #E2B85A; flex-shrink: 0; box-sizing: border-box; }
+.sd-mission span { flex: 1; }
+.sd-mission b { color: #B57416; }
+.sd-mission.none { color: #8C97AA; font-weight: 700; }
+.sd-more { margin: 0 0 6px; font-size: 14px; color: #6B7890; }
+.sd-more > summary { cursor: pointer; font-weight: 800; list-style: none; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.sd-more > summary::-webkit-details-marker { display: none; }
+.sd-more > summary::before { content: '▸'; color: #9AA6B8; }
+.sd-more[open] > summary::before { content: '▾'; }
+.sd-more > summary small { font-weight: 700; color: #9AA6B8; letter-spacing: 1px; }
+
+/* 值勤中：左上航班小字旁的任務小標籤（點開才展開，不常駐） */
+.hud-left { margin-right: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; align-self: flex-start; position: relative; }
+.hud-left .hcard.flight { margin-right: 0; }
+.ms-chip { border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; background: rgba(255,248,234,.94); color: #9A6A12; font-weight: 900; font-size: 14px; box-shadow: 0 3px 10px rgba(80,60,90,.12); font-family: inherit; }
+.ms-chip.on { background: #FFE7B0; }
+.ms-chip i { font-style: normal; font-size: 11px; color: #B39A6A; }
+.ms-pop { position: absolute; left: 0; top: calc(100% + 6px); width: 340px; z-index: 70; background: rgba(255,251,240,.98); border: 2px solid #F6D48A; border-radius: 16px; padding: 10px 12px; box-shadow: 0 8px 22px rgba(80,60,90,.2); }
+.ms-pop-head { font-weight: 900; color: #9A6A12; font-size: 15px; margin-bottom: 4px; }
+.ms-pop .ms-row { padding: 3px 0; }
+.ms-pop .ms-row small { color: #8C97AA; font-weight: 700; margin-left: 6px; white-space: nowrap; }
+.ms-pop .ms-row.failed i { background: #E08A8A; }
+.ms-pop-foot { margin-top: 4px; font-size: 12px; font-weight: 700; color: #A39A8A; }
+.ms-toast { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); z-index: 63; pointer-events: none; background: #FFF4D6; border: 2px solid #F2C766; color: #8A5A0E; font-weight: 900; font-size: 16px; padding: 6px 16px; border-radius: 999px; box-shadow: 0 6px 16px rgba(80,60,90,.18); animation: mstoast 1s ease forwards; white-space: nowrap; }
+@keyframes mstoast { 0% { opacity: 0; transform: translate(-50%, -6px); } 15% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; } }
+.pause-missions { width: 100%; text-align: left; background: #FFF8EA; border-radius: 14px; padding: 8px 12px; }
+.pause-missions .sd-missions-head { font-size: 15px; }
+.m960 .sd-meta { margin: 3px 0 5px; font-size: var(--fmin); }
+.m960 .sd-missions { padding: 4px 10px 5px; margin-bottom: 4px; border-radius: 12px; }
+.m960 .sd-missions-head { font-size: max(15px, var(--fmin)); margin-bottom: 1px; }
+.m960 .sd-missions-head small { font-size: var(--fmin); }
+.m960 .sd-mission { font-size: max(14px, var(--fmin)); padding: 1px 0; }
+.m960 .sd-more { font-size: var(--fmin); margin-bottom: 2px; }
+.m960 .sd-more > summary { min-height: 28px; }
+.m960 .ms-chip { font-size: var(--fmin); padding: 2px 10px; min-height: 28px; }
+.m960 .ms-pop { width: 300px; padding: 8px 10px; }
+.m960 .ms-pop .ms-row { font-size: var(--fmin); }
+.m960 .ms-toast { top: 92px; font-size: max(15px, var(--fmin)); }
+/* 手機橫向：右欄壓低插圖與間距，讓 3 項任務與「航線細節」都在開始按鈕上方完整露出 */
+.m960 .sd-top { height: 64px; }
+.m960 .sd-pax { height: 70px; }
+.m960 .sd-plane2 { top: 8px; width: 90px; }
+.m960 .sd-route { bottom: 6px; }
+.m960 .sd-title { font-size: 24px; margin-top: 3px; }
+.m960 .sd-blurb { margin: 1px 0 2px; line-height: 1.35; }
+.m960 .sd-meta { margin: 2px 0 4px; }
+.m960 .sd-more > summary { min-height: 24px; }
+/* 任務清單文字用深色，未完成也不淡化 */
+.ms-pop .ms-row, .pause-missions .ms-row { color: #45556C; }
+.ms-pop .ms-row i, .pause-missions .ms-row i { border: 2px solid #D9CDB8; background: #fff; box-sizing: border-box; }
+.ms-pop .ms-row.done i, .pause-missions .ms-row.done i { border: 0; background: #6CC08A; }
+.ms-pop .ms-row.failed i, .pause-missions .ms-row.failed i { border: 0; }
+/* 手機暫停面板：縮小人物圖，讓任務清單加進來後三顆按鈕仍完整在畫面內 */
+.m960 .pause2:has(.pause-missions) { gap: 6px; padding-top: 8px; padding-bottom: 10px; }
+.m960 .pause2:has(.pause-missions) > img { height: 56px !important; }
+.m960 .pause-missions { padding: 5px 10px; }
+.m960 .pause-missions .ms-row { padding: 1px 0; }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Issue #28：航班選擇右側詳情太長時，「開始登機作業」不能被擠出畫面
+# 設計檢查 #10 之後，主管挑戰開關在「航線細節」裡（預設收合），檢查前會先展開。
 # 用法：npx vite build && python3 tools/flight_select_playwright.py dist/index.html <截圖資料夾> [修前 index.html]
 # 給了修前版本時，另外比對低職級東京的開始按鈕位置（應該完全相同）。
 import asyncio, sys, os, json
@@ -36,6 +37,8 @@ async def main():
                 r = await pg.evaluate(BTN, '.u-start')
                 check(f'{w}x{h} 最高職級{city}：「開始登機作業」完整在畫面內、點得到', r and r['inside'] and r['hit'], r)
                 await pg.screenshot(path=OUT + f'{w}x{h}_top_{city}.png')
+                # 設計檢查 #10：主管挑戰開關收進「航線細節」（預設收合），先展開再檢查
+                if await pg.locator('.sd-more').count(): await pg.evaluate("() => { document.querySelector('.sd-more').open = true; }")
                 await pg.evaluate("() => { const s = document.querySelector('.sd-scroll'); s.scrollTop = s.scrollHeight; }"); await pg.wait_for_timeout(150)
                 t = await pg.evaluate(BTN, '.sd-toggle')
                 check(f'{w}x{h} 最高職級{city}：詳情捲到底，主管挑戰開關看得到、點得到', t and t['inside'] and t['hit'], t)
