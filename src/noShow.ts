@@ -75,10 +75,10 @@ export interface SearchMethodDef {
 }
 
 export const SEARCH_METHODS: readonly SearchMethodDef[] = [
-  { id: 'nearbyGate', label: '向鄰近登機門查詢', shortLabel: '鄰近登機門查詢', hint: '聯絡隔壁登機門確認是否走錯門' },
-  { id: 'groundStaff', label: '聯繫地勤協尋', shortLabel: '地勤協尋', hint: '請同事前往免稅區與航廈找人' },
-  { id: 'supervisor', label: '通知督導', shortLabel: '通知督導', hint: '通報督導跨區協調與優先確認' },
-  { id: 'transferInfo', label: '確認轉機資料', shortLabel: '確認轉機資料', hint: '查詢前段航班延誤與轉機銜接' },
+  { id: 'nearbyGate', label: '向鄰近登機門查詢', shortLabel: '鄰近登機門查詢', hint: '聯絡隔壁登機門，確認旅客是否在那邊' },
+  { id: 'groundStaff', label: '聯繫地勤協尋', shortLabel: '地勤協尋', hint: '請地勤到免稅店、美食街、貴賓室等航廈區域找人' },
+  { id: 'supervisor', label: '通知督導', shortLabel: '通知督導', hint: '請督導協調安檢、證照查驗或航空公司其他單位' },
+  { id: 'transferInfo', label: '確認轉機資料', shortLabel: '確認轉機資料', hint: '查前段航班是否晚到、轉機旅客目前的位置' },
 ];
 
 export const searchMethodInfo = (id: SearchMethodId): SearchMethodDef =>
@@ -91,15 +91,15 @@ export interface ClueScenario {
 }
 
 export const CLUE_SCENARIOS: readonly ClueScenario[] = [
-  { text: '同事剛看到他往 B15 走', bestMethod: 'nearbyGate' },
-  { text: '鄰近登機門 B15 剛開放同方向航班，旅客疑似走錯門', bestMethod: 'nearbyGate' },
-  { text: '免稅店店員說他剛在 C3 排隊結帳，還在商店街一帶', bestMethod: 'groundStaff' },
-  { text: '同事看到他在 B20 美食街買咖啡，正慢慢往這邊走', bestMethod: 'groundStaff' },
-  { text: '貴賓室櫃檯說他剛離開不久，應該還在航廈走廊', bestMethod: 'groundStaff' },
-  { text: '系統顯示他是前段轉機旅客，銜接時間非常緊迫', bestMethod: 'transferInfo' },
-  { text: '轉機櫃檯回報他前段航班延誤，正在趕來登機門', bestMethod: 'transferInfo' },
-  { text: '安檢線回報有同班旅客被抽查，需要督導協助協調', bestMethod: 'supervisor' },
-  { text: '旅客是高卡別常客且多次廣播未回應，建議通報督導跨區協尋', bestMethod: 'supervisor' },
+  { text: '同事剛看到他往隔壁 B15 登機門的方向走', bestMethod: 'nearbyGate' },
+  { text: 'B15 登機門剛開始另一班航班登機，他剛才在那邊問過班次', bestMethod: 'nearbyGate' },
+  { text: '免稅店店員說他剛在店裡結帳，應該還在商店街', bestMethod: 'groundStaff' },
+  { text: '同事看到他在美食街買咖啡，一邊喝一邊慢慢逛', bestMethod: 'groundStaff' },
+  { text: '貴賓室櫃檯說他剛離開，應該還在航廈裡', bestMethod: 'groundStaff' },
+  { text: '他是別的航班轉過來的，前段航班預計晚到', bestMethod: 'transferInfo' },
+  { text: '他的前段航班剛落地，還在轉機通道趕過來', bestMethod: 'transferInfo' },
+  { text: '安檢線說他被抽查，還在安檢區等檢查', bestMethod: 'supervisor' },
+  { text: '證照查驗櫃檯說他還在核對資料，暫時還在等放行', bestMethod: 'supervisor' },
 ];
 
 /** 相容舊欄位：純文字線索列表 */

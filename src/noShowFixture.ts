@@ -19,7 +19,7 @@ import { AUTO_FINAL_CALL } from './timing';
 
 export interface NoShowFixture { staff: 'idle' | 'stroller'; bags: 0 | 1 | 2; find: boolean; roll?: number; bestMethod?: SearchMethodId; resp: 0 | 1 | 2; wc?: boolean }
 const VALID_METHODS: readonly SearchMethodId[] = ['nearbyGate', 'groundStaff', 'supervisor', 'transferInfo'];
-export const FIXTURE_CLUE = '同事剛看到他往 B15 走';
+export const FIXTURE_CLUE = '同事剛看到他往隔壁 B15 登機門的方向走';
 export const FIXTURE_NAME = '林志明';
 export const FIXTURE_TAGS = ['FM 004121', 'FM 004122'];
 /** 固定情境的時間點：自動最後登機前 2 遊戲秒 */
