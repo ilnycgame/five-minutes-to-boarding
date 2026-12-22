@@ -28,6 +28,8 @@ async def process_close(pg):
     """照玩家操作處理關艙名單：點旅客查托運 → 沒托運拉掉、有托運通知同事卸載（等回報）"""
     for _ in range(80):
         if await ev(pg, "!!window.__fmb_result"): return True
+        rep = pg.locator('.gc-report:not([disabled])')  # Issue #65：名單處理完要按「通報…並關艙」才結算
+        if await rep.count(): await rep.first.click(); await pg.wait_for_timeout(250); continue
         go = pg.locator('.gc-row:not(.done) .gc-go')
         if await go.count(): await go.first.click(); await pg.wait_for_timeout(250); continue
         who = pg.locator('.gc-row.open:not(.done) .gc-who')

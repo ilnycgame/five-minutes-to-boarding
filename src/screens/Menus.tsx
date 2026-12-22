@@ -6,7 +6,7 @@ import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
 import { ACHIEVEMENTS, RANK_REWARDS, commentLines } from '../progress';
 import { prepareFlight, holdPrepared, plannedCount, plannedPaxText } from '../flightPrep';
 import { missionRows, NO_MISSION_TEXT } from '../missionView';
-import { splitComment, boardableNote, delayText } from '../resultView';
+import { splitComment, boardableNote, delayText, resultDimensions, DIMENSION_TONE_TEXT } from '../resultView';
 import { routeBests, achievementProgress } from '../recordsView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import { UNIFORMS, getUniformDef, purchaseOrEquipUniform, rankAccessoryOf, resolveUniformId } from '../uniforms';
@@ -510,6 +510,8 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
   // 總分旁的「延誤 −N」：打開細節看延誤明細與公式
   const openDetail = () => { const d = detailRef.current; if (!d) return; audio.play('click'); d.open = true; d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   const delay = delayText(r);
+  // Issue #65：三維評分明細（只拆開說明，不改總分與星等）
+  const dims = resultDimensions(r);
   useEffect(() => {
     audio.play('pa');
     const ts: number[] = [];
@@ -565,6 +567,15 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
           {/* 第三層：細節（預設收合）：成績卡、分類人數、延誤明細與公式、其餘評語 */}
           <details className="r4-more r4-detail" ref={detailRef}>
             <summary>本班細節<small>成功登機 {r.boarded}／應登機 {r.boardable} 位・正確處理率 {rate}%・滿意度 {r.sat}%</small></summary>
+            <section className="r4-dims" aria-label="三維評分明細" data-ui="result-dims">
+              {dims.map((d) => (
+                <div key={d.id} className={`r4-dim t-${d.tone}`} data-ui={`result-dim-${d.id}`}>
+                  <div className="r4-dim-head"><label>{d.title}</label><i className={`r4-dim-tag t-${d.tone}`}>{DIMENSION_TONE_TEXT[d.tone]}</i></div>
+                  <b className="r4-dim-headline">{d.headline}</b>
+                  {d.items.length > 0 && <ul className="r4-dim-items">{d.items.map((x) => <li key={x}>{x}</li>)}</ul>}
+                </div>
+              ))}
+            </section>
             <section className="r4-main">
               <div className="big"><label>成功登機</label><b>{r.boarded}<small> / {r.boardable} 位</small></b><em>{keepCloseParen(boardableNote(r))}{r.referred > 0 ? `・含協助登機 ${r.referred} 位` : ''}</em></div>
               <div className="big"><label>正確處理率</label><b>{rate}<small>%</small></b><em>{r.decisions} 次判斷</em></div>

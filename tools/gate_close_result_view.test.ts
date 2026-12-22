@@ -48,11 +48,11 @@ ok('狀態：完成', rowStatusText(row(1, { checked: true, bags: ['a'], status:
   ok('進度行：還有幾位＋同事卸載進度＋排隊人數合成一行', p.left === 1 && p.main === '還有 1 位待處理' && p.crew === '機邊同事卸載中・已回報 1／3 件・1 位排隊', p);
   const c2: GateClose = { ...c, rows: [row(1, { status: 'pulled' }), c.rows[1]] };
   const p2 = closeProgress(c2, crew);
-  ok('進度行：都派出去了 → 卸完自動結算', p2.left === 0 && p2.main.includes('自動結算') && p2.crew === '機邊同事卸載中・已回報 1／2 件', p2);
+  ok('進度行：都派出去了 → 卸完後按通報關艙（Issue #65 不再自動結算）', p2.left === 0 && p2.main.includes('通報') && !p2.main.includes('自動結算') && p2.crew === '機邊同事卸載中・已回報 1／2 件', p2);
   const p3 = closeProgress({ at: 0, early: false, rows: [row(1), row(2)] }, idle);
   ok('進度行：同事有空時不顯示同事', p3.crew === null && p3.main === '還有 2 位待處理', p3);
   const p4 = closeProgress({ at: 0, early: false, rows: [row(1, { status: 'pulled' })], doneAt: 1 }, idle);
-  ok('進度行：全部完成', p4.main === '全部處理完成' && p4.crew === null, p4);
+  ok('進度行：全部完成 → 引導按通報鍵', p4.main.startsWith('全部處理完成') && p4.main.includes('通報') && p4.crew === null, p4);
 }
 
 // ===== #5 延誤小字（不顯示扣分） =====

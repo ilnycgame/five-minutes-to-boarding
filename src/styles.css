@@ -614,6 +614,26 @@ img { -webkit-user-drag: none; user-select: none; }
 .r4-formula { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #6B7689; }
 .r4-notes { margin-bottom: 10px; }
 .r4-notes p { margin: 2px 0; font-size: 14px; font-weight: 700; color: #6B7689; line-height: 1.45; }
+/* Issue #65：三維評分明細（準時性／服務品質／安保程序），只拆開說明、不改總分與星等 */
+.r4-dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.r4-dim { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: 18px; background: #F6F9FE; box-shadow: inset 4px 0 0 #9FB7D9; }
+.r4-dim.t-good { background: #F2FAF6; box-shadow: inset 4px 0 0 #7CC49E; }
+.r4-dim.t-ok { background: #FFF8EA; box-shadow: inset 4px 0 0 #F2CF8C; }
+.r4-dim.t-bad { background: #FFF1EE; box-shadow: inset 4px 0 0 #E59A9A; }
+.r4-dim-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.r4-dim-head label { font-weight: 900; font-size: 15px; color: #8C97AA; }
+.r4-dim-tag { flex: none; font-style: normal; font-size: 13px; font-weight: 900; padding: 1px 10px; border-radius: 999px; white-space: nowrap; }
+.r4-dim-tag.t-good { background: #E3F4EA; color: #2F7255; }
+.r4-dim-tag.t-ok { background: #FFF0D6; color: #9A5B12; }
+.r4-dim-tag.t-bad { background: #FFE1DC; color: #B4524A; }
+.r4-dim-headline { font-size: 17px; font-weight: 900; color: #45556C; line-height: 1.35; overflow-wrap: anywhere; }
+.r4-dim-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.r4-dim-items li { font-size: 13px; font-weight: 700; color: #6B7689; line-height: 1.4; overflow-wrap: anywhere; }
+.m960 .r4-dims { gap: 8px; }
+.m960 .r4-dim { padding: 8px 10px; border-radius: 14px; }
+.m960 .r4-dim-head label, .m960 .r4-dim-tag, .m960 .r4-dim-items li { font-size: max(13px, var(--fmin)); }
+.m960 .r4-dim-headline { font-size: max(15px, var(--fbody)); }
+.m960.tiny .r4-dims { grid-template-columns: minmax(0, 1fr); }
 .m960 .r4-score { min-width: 118px; padding: 4px 12px 6px; border-radius: 18px; }
 .m960 .r4-score b { font-size: 38px; }
 .m960 .r4-detail .r4-main b { font-size: 28px; }
@@ -1368,7 +1388,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .gc-head .st-title { font-size: var(--fbody); }
 .m960 .gc-row { padding: 0 8px; gap: 3px; }
 .m960 .gc-row.focus { padding: 4px 10px 6px; gap: 4px; }
-.m960 .gc-sheet { left: 128px; right: 8px; top: 84px; bottom: 8px; padding: 8px 14px; gap: 5px; border-radius: 24px; }
+/* Issue #65（Iris 2026-12-22）：手機橫向關艙面板左右對稱置中，並避開瀏海／Home 指示條安全區（原本 left 128px、right 8px 偏右） */
+.m960 .gc-sheet { left: calc(26px + var(--safe-l, 0px)); right: calc(26px + var(--safe-r, 0px)); top: 84px; bottom: 8px; padding: 8px 14px; gap: 5px; border-radius: 24px; }
+.m960.tiny .gc-sheet { left: calc(16px + var(--safe-l, 0px)); right: calc(16px + var(--safe-r, 0px)); }
 .m960 .gc-rule, .m960 .gc-who span, .m960 .gc-st, .m960 .gc-tagno, .m960 .gc-bagst, .m960 .gc-pill, .m960 .gc-msg, .m960 .gc-none b, .m960 .gc-none span, .m960 .gc-crew, .m960 .gc-delay { font-size: var(--fmin); }
 .m960 .gc-row.focus .gc-who span { font-size: var(--fmin); }
 .m960 .gc-who b, .m960 .gc-row.focus .gc-who b, .m960 .gc-left { font-size: var(--fbody); }
@@ -1379,6 +1401,17 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .gc-go { min-height: var(--tap); font-size: max(15px, var(--fbody)); padding: 2px 16px; }
 .m960 .gc-help { width: var(--tap); height: var(--tap); }
 .m960 .gc-prog { padding: 3px 12px; }
+.gc-report-bar { display: flex; align-items: center; gap: 8px 14px; padding: 6px 8px 2px 14px; flex: none; }
+.gc-report-sum, .gc-report-ok { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 900; color: #4A3A78; }
+.gc-report-ok { display: inline-flex; align-items: center; gap: 6px; color: #2F7255; animation: gcRadio .25s ease-out; }
+.gc-report { flex: none; background: #2F7255; box-shadow: 0 3px 0 #1F5039, 0 0 0 4px rgba(47,114,85,.18); animation: gcPulse 1.4s ease-in-out infinite; white-space: nowrap; }
+.gc-report:disabled { animation: none; background: #9BBFAE; box-shadow: none; cursor: default; }
+.gc-report:focus-visible { outline: 4px solid #7E66C2; outline-offset: 2px; }
+@keyframes gcPulse { 50% { box-shadow: 0 3px 0 #1F5039, 0 0 0 8px rgba(47,114,85,.10); } }
+@keyframes gcRadio { from { opacity: 0; transform: translateY(4px); } }
+.m960 .gc-report-bar { padding: 2px 4px 0 10px; gap: 4px 10px; }
+.m960 .gc-report-sum, .m960 .gc-report-ok { font-size: var(--fmin); }
+@media (prefers-reduced-motion: reduce) { .gc-report, .gc-report-ok { animation: none; } }
 
 /* Issue #18：手機橫向旅客卡的類型標籤。
    1) 窄版改用短標籤（「需協助」），完整名稱用視覺隱藏文字保留給讀屏；2) 標籤不在框內折行；

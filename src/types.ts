@@ -226,4 +226,6 @@ export interface FlightResult {
   /** Issue #40：延長登機的實際秒數（已含在 closeDelay）、延長登機上限到時改搭下一班的在場旅客數 */
   overtimeSec?: number;
   rebooked?: number;
+  /** Issue #65：有關艙面板的班次，玩家是否按下「通報裝載組與督導並關艙」（沒有關艙面板＝undefined；舊結果沒有這個欄位） */
+  gateCloseReported?: boolean;
 }

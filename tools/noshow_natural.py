@@ -63,6 +63,8 @@ BOT = r"""
     if (g.gateClose) st.closeSeen = true;
     if (performance.now() < st.next) return;
     // 已關門：逐位查托運，0 件拉掉、有托運通知卸載
+    // Issue #65：名單處理完要按「通報…並關艙」才結算
+    if (g.gateClose && g.gateClose.doneAt) { const rep = $('.gc-report:not([disabled])'); if (rep) { if (once('gr', rnd(0.6, 1.2))) return; rep.click(); wait(0.2); } return; }
     if (g.gateClose && !g.gateClose.doneAt) {
       const who = $('.gc-row:not(.done) .gc-who:not([disabled])');
       if (who) { if (once('gw:' + who.textContent, rnd(0.8, 1.5))) return; who.click(); wait(0.2); return; }
