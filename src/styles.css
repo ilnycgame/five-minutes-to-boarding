@@ -1411,6 +1411,12 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 @keyframes gcRadio { from { opacity: 0; transform: translateY(4px); } }
 .m960 .gc-report-bar { padding: 2px 4px 0 10px; gap: 4px 10px; }
 .m960 .gc-report-sum, .m960 .gc-report-ok { font-size: var(--fmin); }
+/* 568×320「全部處理完成・請通報關艙」：「？」鈕出現讓標題列變高，3 位旅客的最後一列會被裁掉 →
+   只在出現通報列時收緊上下間距（觸控尺寸與左右位置不變） */
+.m960.tiny .gc-sheet:has(.gc-report-bar) { padding-top: 3px; padding-bottom: 3px; gap: 2px; }
+.m960.tiny .gc-sheet:has(.gc-report-bar) .gc-list { gap: 3px; }
+.m960.tiny .gc-sheet:has(.gc-report-bar) .gc-prog { padding-top: 1px; padding-bottom: 1px; }
+.m960.tiny .gc-sheet:has(.gc-report-bar) .gc-report-bar { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .gc-report, .gc-report-ok { animation: none; } }
 
 /* Issue #18：手機橫向旅客卡的類型標籤。
@@ -1871,10 +1877,19 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .sp-foot-info span { font-size: var(--fmin); }
 .m960 .sp-call { min-height: var(--tap); padding: 4px 16px; font-size: max(16px, var(--fbody)); }
 .m960 .sp-call small { font-size: var(--fmin); }
-.m960.tiny .sp-sheet { left: calc(16px + var(--safe-l, 0px)); right: calc(16px + var(--safe-r, 0px)); top: 82px; bottom: 8px; padding: 8px 12px; gap: 6px; }
-.m960.tiny .sp-clue-sub { display: none; }
+.m960.tiny .sp-sheet { left: calc(16px + var(--safe-l, 0px)); right: calc(16px + var(--safe-r, 0px)); top: 82px; bottom: 4px; padding: 6px 12px; gap: 4px; }
 .m960.tiny .sp-opt { min-height: var(--tap); padding: 6px 10px; }
 .m960.tiny .sp-opt-hint { display: none; }
+/* 568×320：協尋說明（選對／選錯的秒數與找到率）也要看得到 → 收緊上下間距騰出兩行；
+   關閉鈕維持 var(--tap) 觸控尺寸，只用負邊距讓它不把標題列撐高 */
+.m960.tiny .sp-head { min-height: 0; }
+.m960.tiny .sp-close { margin: -6px 0 -4px; }
+.m960.tiny .sp-clue { padding: 5px 12px; gap: 2px; }
+.m960.tiny .sp-badge { line-height: 1.2; }
+.m960.tiny .sp-clue-txt, .m960.tiny .sp-clue-sub { line-height: 1.25; }
+.m960.tiny .sp-clue-sub .sp-odds { display: block; } /* 568×320：秒數／找到率一行、補充說明另起一行，不會只剩一個字掉到下一行 */
+.m960.tiny .sp-grid { gap: 6px; }
+.m960.tiny .sp-foot { padding-top: 4px; }
 
 /* ===== 手機橫向：最後登機細長條（左上）與地勤廣播／對話泡泡（右側）重疊，泡泡開頭「最後登機通知：」被蓋住 =====
    最後登機卡出現時，把對話泡泡的左緣移到卡片右緣之後，右緣離畫面右緣 10px；卡片展開（名單）時只往下長、寬度不變，同樣不會重疊。

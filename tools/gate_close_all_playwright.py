@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Issue #45：關艙行李核對推廣到所有航線（協尋維持紐約限定）
+# Issue #45：關艙行李核對推廣到所有航線（協尋限巴黎、紐約；Issue #5 Phase 2 起巴黎也開放協尋）
 # 用法：npm run build:qa && npx vite build && python3 tools/gate_close_all_playwright.py dist-qa/index.html dist/index.html <截圖資料夾>
 # 每條航線兩種結束：
 #   A. 有未登機旅客（未抵達的遲到旅客、延長登機到上限仍在場的旅客）→ 關艙面板：查托運 → 卸載或拉掉 → 全部處理完才結算
 #   B. 沒有未登機旅客 → 不出現面板，直接結算
-# 也檢查：協尋（線索、派人找）只在紐約；托運資料所有航線都有；人數恆等式；結算只出現一次
+# 也檢查：協尋（線索、派人找）只在巴黎、紐約；托運資料所有航線都有；人數恆等式；結算只出現一次
 import asyncio, sys, os, json
 _QA = sys.argv[1] if len(sys.argv) > 1 else 'dist-qa/index.html'
 _REL = sys.argv[2] if len(sys.argv) > 2 else 'dist/index.html'
@@ -67,7 +67,7 @@ async def main():
                     check(f'{tag} {city}：在場未登機的旅客列「在登機門」、2 件托運', any(r['id'] == info['keep'] and r['where'] == 'atGate' and r['bags'] == 2 for r in gc), gc)
                     if info['miss'] is not None:
                         check(f'{tag} {city}：未抵達的旅客列「未到」、沒有托運', any(r['id'] == info['miss'] and r['where'] == 'missing' and r['bags'] == 0 for r in gc), gc)
-                check(f'{tag} {city}：協尋只在紐約（{"有" if rid == "nyc" else "沒有"}線索與派人找）', (await ev(pg, "__fmb.noShow")) == (rid == 'nyc'))
+                check(f'{tag} {city}：協尋只在巴黎、紐約（{"有" if rid in ("par", "nyc") else "沒有"}線索與派人找）', (await ev(pg, "__fmb.noShow")) == (rid in ('par', 'nyc')))
                 await pg.wait_for_timeout(900)  # 等面板淡入完成再截圖
                 await pg.screenshot(path=OUT + f'{tag}_{rid}_gate_close.png')
                 check(f'{tag} {city}：名單還沒處理完不會結算', not await ev(pg, "!!window.__fmb_result"))
@@ -92,8 +92,8 @@ async def main():
                 check(f'{tag} {city} B：人數恆等式成立', identity(r), r)
                 check(f'{tag} {city} B 沒有程式錯誤', not errs, errs)
                 await ctx.close()
-        # ===== C. Issue #45 方案 B：叫不來的未到旅客（紐約以外，每班 30%）=====
-        for rid, city in CITIES[:4]:
+        # ===== C. Issue #45 方案 B：叫不來的未到旅客（只在沒有協尋的航線：東京、首爾、曼谷，每班 30%）=====
+        for rid, city in CITIES[:3]:
             pg = ctx = None
             for attempt in range(25):  # 30% 機率，開到有為止
                 ctx, pg, errs = await ctx_with(b, REL)
@@ -104,7 +104,7 @@ async def main():
             if ctx is None: continue
             gh = await ev(pg, "(() => { const p = __fmb.late.find((x) => x.unreachable); return { id: p.id, name: p.name, spawnAt: p.spawnAt, respond: p.respondOnCall, bags: p.checkedBags.length, state: p.state }; })()")
             check(f'{city} C：不會自己出現、廣播不回應、有托運資料、狀態是未抵達', gh['spawnAt'] >= 1e8 and gh['respond'] == 0 and gh['state'] == 'waiting', gh)
-            check(f'{city} C：協尋只在紐約（沒有線索）', not await ev(pg, "__fmb.noShow"))
+            check(f'{city} C：協尋只在巴黎、紐約（這條航線沒有線索）', not await ev(pg, "__fmb.noShow"))
             # 跳到最後登機後連續再次廣播：旅客都不會回應、不會出現
             await ev(pg, "__fmb.t = Math.max(__fmb.t, 0.6 * __fmb.baseTotal + 0.05)")
             await wait(pg, "() => __fmb.finalCalled || !!__fmb.modal", 6000)
