@@ -121,6 +121,8 @@ async def main():
         # 處理名單：點旅客查托運 → 沒行李拉掉、有行李通知卸載
         for _ in range(40):
             if await ev(pg, "!!window.__fmb_result"): break
+            rep = pg.locator('.gc-report:not([disabled])')  # Issue #65：名單處理完要按「通報…並關艙」才結算
+            if await rep.count(): await rep.first.click(); await pg.wait_for_timeout(250); continue
             go = pg.locator('.gc-row:not(.done) .gc-go')
             if await go.count(): await go.first.click(); await pg.wait_for_timeout(250); continue
             who = pg.locator('.gc-row.open:not(.done) .gc-who')

@@ -24,6 +24,7 @@ import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
 import { wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair, keepSheetAfterPush, pendingLine, tagChair, canTransfer, transfer, canReceive, receive, wheelchairCoins, wheelchairToast, WHEELCHAIR_BONUS, WHEELCHAIR_ACH, WHEELCHAIR_CARRY_SEC, PUSH_ANIM_MS, RECEIVE_ANIM_MS, WC_EXIT_MS, type WheelchairState } from '../wheelchair';
 import { GateClosePanel } from './GateClosePanel';
+import { closeReportSummary } from '../gateCloseView';
 import { SearchPanel } from './SearchPanel';
 import { isNoShowRoute, isGateCheckRoute, NEVER, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchMethodInfo, searchFeedbackText, formatClueText, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose, type SearchMethodId } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
@@ -68,8 +69,8 @@ interface G {
   bannerGroup?: number;
 }
 
-/** V6.5 關門名單全部處理完後，停留多久才進結算（實際毫秒；暫停時不計） */
-const CLOSE_SETTLE_MS = 1200;
+/** Issue #65：按下「通報…並關艙」後，無線電確認訊息停留多久才進結算（實際毫秒；處理完不再自動結算） */
+const REPORT_CONFIRM_MS = 550;
 const SPEED = (() => { try { return Number(new URLSearchParams(location.search).get('speed')) || 1; } catch { return 1; } })();
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const SCAN_DUR = [1.4, 1.0, 0.6, 0.35];
@@ -526,9 +527,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   /** 關門後每一幀：卸載回報、全部完成後結算（暫停時延誤與卸載時間一起暫停） */
   function tickClose(realMs: number) {
     const c = g.gateClose; if (!c || g.ended) return;
-    if (pausedRef.current) { c.at += realMs; if (c.doneAt) c.doneAt += realMs; g.crew = shiftCrew(g.crew, realMs); return; }
-    // 全部處理完：停 1.2 秒讓玩家看到結果才結算；暫停時（doneAt 跟著往後延）不會跳到結算
-    if (c.doneAt) { if (performance.now() - c.doneAt >= CLOSE_SETTLE_MS) endFlight(c.early); return; }
+    if (pausedRef.current) { c.at += realMs; if (c.doneAt) c.doneAt += realMs; if (c.reportedAt !== undefined) c.reportedAt += realMs; g.crew = shiftCrew(g.crew, realMs); return; }
+    // Issue #65：全部處理完後延誤已鎖定（doneAt），停在「通報…並關艙」按鈕等玩家按；
+    // 按下後顯示無線電確認約 550ms 才結算（暫停時 reportedAt 跟著往後延，不會跳到結算）
+    if (c.doneAt) { if (c.reportedAt !== undefined && performance.now() - c.reportedAt >= REPORT_CONFIRM_MS) endFlight(c.early, true); return; }
     const r = tickOffload(c, g.crew, performance.now());
     if (r) {
       g.gateClose = r.close; g.crew = r.crew;
@@ -546,11 +548,21 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.closeDelay = d.delaySec; g.delayPenalty = d.penalty;
     g.score = Math.max(0, g.score - d.penalty);
     g.log.push(`未登機旅客處理完成，延誤 ${d.delaySec} 秒${g.otSec ? `（延長登機 ${Math.round(g.otSec)} 秒）` : ''}${d.penalty ? `（−${d.penalty} 分）` : ''}`);
-    setCloseMsg({ text: `全部處理完成，可以關艙門起飛了。${d.penalty ? `延誤 ${Math.round(d.delaySec)} 秒，扣 ${d.penalty} 分。` : ''}`, tone: 'good' });
+    setCloseMsg({ text: '全部處理完成，請通報後關艙。', tone: 'good' });
+  }
+  /** Issue #65 輕量版關艙通報：名單全部處理完（延誤已鎖定）後，玩家按一次才結算；連點只算一次 */
+  function closeReport() {
+    const c = g.gateClose; if (!c || g.ended || !c.doneAt || c.reportedAt !== undefined || pausedRef.current) return;
+    c.reportedAt = performance.now();
+    const rs = closeReportSummary(c);
+    g.log.push(`${rs.buttonLabel}：${rs.summaryText}`);
+    audio.play('pa');
+    redraw();
   }
 
   // ===== 結束 =====
-  const endFlight = useCallback((earlyReq: boolean) => {
+  // quick（Issue #65）：關艙通報確認後直接進結算，不再播 1.7 秒「停止登機」轉場（玩家剛看過確認訊息）
+  const endFlight = useCallback((earlyReq: boolean, quick = false) => {
     if (g.ended) return;
     g.ended = true; g.scanning = null; g.modal = null;
     // Issue #40：沒有關門流程（其他航線，或紐約沒有要拉的旅客）時，延長登機的延誤在這裡扣分
@@ -606,7 +618,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       search: g.clue?.used ? (g.clue.result ?? null) : null, closeDelay: g.closeDelay, delayPenalty: g.delayPenalty,
       offloadedBags: g.gateClose ? g.gateClose.rows.reduce((a, r) => a + r.bagState.filter((b) => b === 'done').length, 0) : 0,
       pulledPax: g.gateClose ? g.gateClose.rows.length : 0,
-      overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, rebooked: g.pax.filter((p) => p.rebooked).length };
+      overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, rebooked: g.pax.filter((p) => p.rebooked).length,
+      gateCloseReported: g.gateClose ? g.gateClose.reportedAt !== undefined : undefined };
     const { stars } = computeStars(base0);
     const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
     const missions = g.missions.map((id) => { const m = MISSIONS.find((x) => x.id === id)!; return { id, title: m.title, reward: m.reward, done: m.check(forCheck) }; });
@@ -616,9 +629,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const coins = Math.round(((dest.reward * (0.45 + 0.3 * stars) + boarded * 3) * coinMul + missions.filter((m) => m.done).reduce((a, m) => a + m.reward, 0)) * (g.challenge ? 1.5 : 1)) + strollerCoins(g.strollerDone) + wheelchairCoins(g.wcDone);
     const xp = Math.max(0, Math.round(g.score / 12 + stars * 25));
     audio.stopAmbient();
-    setClosing(true);
+    if (!quick) setClosing(true);
     redraw();
-    endTimer.current = window.setTimeout(() => { if (mounted.current) onEndRef.current({ ...base, stars, coins, xp }); }, 1700);
+    endTimer.current = window.setTimeout(() => { if (mounted.current) onEndRef.current({ ...base, stars, coins, xp }); }, quick ? 0 : 1700);
   }, [dest, save, redraw]);
 
   // ===== 主迴圈 =====
@@ -1347,9 +1360,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       })()}
 
       {/* ===== V6.5 已關門：未登機名單（全航線） ===== */}
-      {g.gateClose && !g.ended && (
+      {g.gateClose && (!g.ended || g.gateClose.reportedAt !== undefined) && (
         <GateClosePanel close={g.gateClose} crew={g.crew} paused={paused} msg={closeMsg} now={performance.now()}
-          onCheck={closeCheck} onAct={closeAct} overtimeSec={g.otSec ?? 0} />
+          onCheck={closeCheck} onAct={closeAct} onReport={closeReport} overtimeSec={g.otSec ?? 0} />
       )}
 
       {/* ===== V6.4 機邊托運娃娃車 ===== */}

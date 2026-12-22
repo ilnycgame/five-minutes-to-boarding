@@ -8,29 +8,34 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../focusTrap';
 import { Img } from '../art/Sprites';
 import { rowDone, BAG_TEXT, type CrewTask, type GateClose } from '../noShow';
-import { focusRowId, rowStatusText, closeProgress, delayHint } from '../gateCloseView';
+import { focusRowId, rowStatusText, closeProgress, delayHint, closeReportSummary } from '../gateCloseView';
 
-export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct, overtimeSec = 0 }: {
+export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct, onReport, overtimeSec = 0 }: {
   close: GateClose; crew: CrewTask; paused: boolean; msg: { text: string; tone: 'info' | 'bad' | 'good' } | null; now: number;
   /** Issue #40：關門前已經延長登機的實際秒數（延誤合併計算） */
   overtimeSec?: number;
   onCheck: (paxId: number) => void; onAct: (paxId: number, act: 'pull' | 'offload') => void;
+  /** Issue #65：名單全部處理完後，按「通報…並關艙」才進結算 */
+  onReport: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   // 玩家點開的旅客；處理完（拉掉、通知卸載）就交回自動挑下一位
   const [openId, setOpenId] = useState<number | null>(null);
   // 說明句：還沒查過任何一位時顯示，之後收進「？」
   const [help, setHelp] = useState(false);
-  useFocusTrap(box, 'open', '.gc-row:not(.done) .gc-who, .gc-row:not(.done) .gc-go', !paused);
+  useFocusTrap(box, 'open', '.gc-row:not(.done) .gc-who, .gc-row:not(.done) .gc-go, .gc-report:not([disabled])', !paused);
   const focus = focusRowId(close.rows, openId);
   const prog = closeProgress(close, crew);
   const delay = delayHint(close, now, overtimeSec);
   const showRule = help || !close.rows.some((r) => r.checked);
+  // Issue #65 輕量版關艙通報：全部處理完（延誤已在 doneAt 鎖定）→ 一行摘要＋單一主按鈕；按下後顯示無線電確認，約 550ms 進結算
+  const report = closeReportSummary(close);
+  const reported = close.reportedAt !== undefined;
   // 按下的按鈕處理完會消失（例如「通知卸載」）：焦點移到下一個還能操作的地方，鍵盤使用者不會掉到背景
   useEffect(() => {
     const el = box.current; if (!el || paused) return;
     if (el.contains(document.activeElement)) return;
-    const next = el.querySelector<HTMLElement>('.gc-row.focus .gc-go, .gc-row.focus .gc-who:not([disabled]), .gc-row:not(.done) .gc-go, .gc-row:not(.done) .gc-who:not([disabled])');
+    const next = el.querySelector<HTMLElement>('.gc-report:not([disabled]), .gc-row.focus .gc-go, .gc-row.focus .gc-who:not([disabled]), .gc-row:not(.done) .gc-go, .gc-row:not(.done) .gc-who:not([disabled])');
     (next ?? el).focus();
   });
   const act = (paxId: number, a: 'pull' | 'offload') => { onAct(paxId, a); setOpenId(null); };
@@ -103,7 +108,15 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct, 
           {prog.crew && <span className="gc-crew">{prog.crew}</span>}
           <span className={`gc-delay ${delay.over ? 'over' : ''}`} role="timer" aria-label={delay.label}>{delay.text}</span>
         </div>
-        <div className={`gc-msg ${msg?.tone ?? ''}`} aria-live="polite">{msg?.text ?? ''}</div>
+        {report.ready ? (
+          <div className={`gc-report-bar${reported ? ' sent' : ''}`} data-ui="gc-report-bar">
+            {reported
+              ? <span className="gc-report-ok" role="status" data-ui="gc-report-confirm"><Img k="fc_offload_done" className="gc-ic" />{report.confirmText}</span>
+              : <span className="gc-report-sum" role="status" data-ui="gc-report-summary">{report.summaryText}</span>}
+            <button type="button" className="gc-go gc-report" data-ui="gc-report" disabled={reported || paused}
+              onClick={() => { if (!reported) onReport(); }}>{report.buttonLabel}</button>
+          </div>
+        ) : <div className={`gc-msg ${msg?.tone ?? ''}`} aria-live="polite">{msg?.text ?? ''}</div>}
       </div>
     </>
   );

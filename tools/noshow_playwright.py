@@ -13,7 +13,7 @@ REL = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else 'dist/index.html')
 OUT = (sys.argv[3] if len(sys.argv) > 3 else '/tmp/noshow_qa').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
-AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
+AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const rep = document.querySelector('.gc-report:not([disabled])'); if (rep) { rep.click(); return; } const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
 PASS = FAIL = 0
 
 def check(name, cond, info=''):
@@ -35,6 +35,10 @@ async def ctx_with(b, src, query='', save=SV, vp=None, mob=False, speed='1.001')
 
 async def ev(pg, js, arg=None): return await pg.evaluate(js, arg)
 async def wait(pg, js, timeout=20000): await pg.wait_for_function(js, timeout=timeout)
+async def report(pg, timeout=8000):
+    """Issue #65：名單處理完不再自動結算，等「通報…並關艙」按鈕出現後按一次"""
+    await wait(pg, "() => !!document.querySelector('.gc-report:not([disabled])')", timeout)
+    await pg.click('.gc-report')
 
 async def start(pg, city):
     await pg.click('text=開始值勤'); await pg.click(f'.fb-row:has-text("{city}")'); await pg.click('text=開始登機作業')
@@ -195,13 +199,14 @@ async def main():
         check('0 件：拉掉，不派同事', await ev(pg, "__fmb.gateClose.rows[0].status") == 'pulled' and await ev(pg, "__fmb.crew.kind") == 'idle')
         for i in range(1, await pg.locator('.gc-row').count()):
             await pg.click(f'.gc-row >> nth={i} >> .gc-who'); await pg.click(f'.gc-row >> nth={i} >> .gc-pull'); await pg.wait_for_timeout(120)
+        await report(pg)
         await wait(pg, "() => !!window.__fmb_result", 6000)
         res = await ev(pg, "window.__fmb_result")
-        check('全部沒有托運：拉完就結算，寬限內不扣分', res['delayPenalty'] == 0 and res['offloadedBags'] == 0, {k: res.get(k) for k in ['delayPenalty', 'closeDelay', 'offloadedBags']})
+        check('全部沒有托運：拉完按通報督導就結算，寬限內不扣分', res['delayPenalty'] == 0 and res['offloadedBags'] == 0, {k: res.get(k) for k in ['delayPenalty', 'closeDelay', 'offloadedBags']})
         check('沒有程式錯誤（0 件）', not errs, errs)
         await ctx.close()
 
-        # ===== 7. 托運 2 件：交出全部行李條、逐件回報、全部回報才自動結算、重複點擊不重複結算 =====
+        # ===== 7. 托運 2 件：交出全部行李條、逐件回報、全部回報後按通報才結算（Issue #65）、重複點擊不重複結算 =====
         ctx, pg, errs = await fixture(b, 'staff=idle&bags=2')
         score0 = await ev(pg, "__fmb.score")
         await to_close(pg)
@@ -220,7 +225,7 @@ async def main():
         await pg.wait_for_timeout(250)
         check('連點通知卸載：只派一次，兩件都變「卸載中」', await ev(pg, "__fmb.crew.kind") == 'offload' and await ev(pg, "__fmb.gateClose.rows[0].bagState.join()") == 'unloading,unloading' and await ev(pg, "__fmb.log.filter((x) => x.includes('通知機邊同事卸載')).length") == 1)
         # 設計檢查 #5：等待卸載、同事狀態、還有幾位合成一行進度（.gc-prog）
-        check('等待中：進度行顯示「已回報 0／2 件」與自動結算說明', '已回報 0／2 件' in await pg.inner_text('.gc-prog') and '自動結算' in await pg.inner_text('.gc-prog'), await pg.inner_text('.gc-prog'))
+        check('等待中：進度行顯示「已回報 0／2 件」與卸完按通報的說明', '已回報 0／2 件' in await pg.inner_text('.gc-prog') and '通報' in await pg.inner_text('.gc-prog') and '自動結算' not in await pg.inner_text('.gc-prog'), await pg.inner_text('.gc-prog'))
         check('同事狀態：卸載中（同一行）', '機邊同事卸載中' in await pg.inner_text('.gc-prog .gc-crew'))
         await wait(pg, "() => __fmb.gateClose.rows[0].bagState[0] === 'done'", 4000)
         el1 = (await ev(pg, "performance.now()") - t_off) / 1000
@@ -235,9 +240,12 @@ async def main():
         await pg.click('.pause2 .u-start'); await pg.wait_for_timeout(100)
         await wait(pg, "() => __fmb.gateClose.rows[0].bagState[1] === 'done'", 5000)
         check('第 2 件回報：旅客完成拉客', await ev(pg, "__fmb.gateClose.rows[0].status") == 'offloaded')
+        await pg.wait_for_timeout(1500)
+        check('每件都回報後：停在「通報裝載組與督導並關艙」，不自動結算', not await ev(pg, "!!window.__fmb_result") and '通報裝載組與督導並關艙' in await pg.inner_text('.gc-report'))
+        await ev(pg, "(() => { const b = document.querySelector('.gc-report'); b.click(); b.click(); })()")
         await wait(pg, "() => !!window.__fmb_result", 6000)
         res = await ev(pg, "window.__fmb_result")
-        check('每件都回報後自動結算（不用再按）', res is not None and res['offloadedBags'] == 2, res and res.get('offloadedBags'))
+        check('按通報後結算、記錄已通報', res is not None and res['offloadedBags'] == 2 and res.get('gateCloseReported') is True, res and {k: res.get(k) for k in ('offloadedBags', 'gateCloseReported')})
         exp_pen = min(150, round(max(0, res['closeDelay'] - 5) * 4))
         check('延誤只扣分：超過 5 秒寬限每秒 −4', abs(res['delayPenalty'] - exp_pen) <= 1 and res['score'] == max(0, score0 - res['delayPenalty']), {'delay': res['closeDelay'], 'pen': res['delayPenalty'], 'score0': score0, 'score': res['score']})
         # 重複回呼：結算後再跑卸載回報、再呼叫一次，不會重複結算
@@ -387,12 +395,13 @@ async def main():
             await pg.click('.gc-row >> nth=1 >> .gc-pull'); await pg.wait_for_timeout(150)
             for i in range(2, n):
                 await pg.click(f'.gc-row >> nth={i} >> .gc-who'); await pg.click(f'.gc-row >> nth={i} >> .gc-pull'); await pg.wait_for_timeout(150)
+            await report(pg)
             await wait(pg, "() => !!window.__fmb_result", 6000)
-            check(f'{tag}：全部處理完才結算', (await ev(pg, "window.__fmb_result"))['offloadedBags'] == 2)
+            check(f'{tag}：全部處理完並通報才結算', (await ev(pg, "window.__fmb_result"))['offloadedBags'] == 2)
             check(f'沒有程式錯誤（{tag} 0＋2 件）', not errs, errs)
             await ctx.close()
 
-        # ===== 13. 最後一件卸完、結算畫面出來前按暫停：等「繼續值勤」才結算 =====
+        # ===== 13. 最後一件卸完、結算畫面出來前按暫停：等「繼續值勤」並通報才結算 =====
         ctx, pg, errs = await fixture(b, 'staff=idle&bags=1')
         await to_close(pg)
         n = await pg.locator('.gc-row').count()
@@ -403,8 +412,9 @@ async def main():
         await ev(pg, "document.querySelector('.hpause').click()"); await pg.wait_for_timeout(3000)
         check('全部處理完後按暫停：暫停中不會跳到結算', not await ev(pg, "!!window.__fmb_result") and await pg.locator('.pause2').count() == 1)
         await pg.click('.pause2 .u-start')
+        await report(pg)
         await wait(pg, "() => !!window.__fmb_result", 5000)
-        check('按「繼續值勤」後才結算，且只結算一次', await ev(pg, "__fmb.log.filter((x) => x.startsWith('未登機旅客處理完成')).length") == 1)
+        check('按「繼續值勤」並通報後才結算，且只結算一次', await ev(pg, "__fmb.log.filter((x) => x.startsWith('未登機旅客處理完成')).length") == 1)
         check('沒有程式錯誤（暫停結算）', not errs, errs)
         await ctx.close()
 

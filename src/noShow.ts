@@ -305,8 +305,10 @@ export interface GateClose {
   at: number;
   rows: CloseRow[];
   early: boolean;
-  /** 全部處理完的實際時間 */
+  /** 全部處理完的實際時間（Issue #65：一處理完就鎖定，之後等玩家按「通報」不再增加延誤） */
   doneAt?: number;
+  /** Issue #65：玩家按下「通報裝載組與督導並關艙」的實際時間（約 550ms 確認訊息後進結算） */
+  reportedAt?: number;
 }
 
 /** 關門時要處理的名單：本航班、尚未登機、沒有被正確拒絕或引導（未抵達＋在門口沒登機） */

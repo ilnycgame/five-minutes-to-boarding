@@ -73,6 +73,8 @@ BOT = r"""
     if (performance.now() < st.next) return;
     // Issue #40：紐約關門後的未到名單：點旅客查托運 → 沒托運拉掉、有托運通知卸載（每步約 1 秒的反應時間）
     if (g.gateClose) {
+      const rep = $('.gc-report:not([disabled])'); // Issue #65：名單處理完要按「通報…並關艙」才結算
+      if (rep) { if (once('gr', rnd(0.6, 1.2))) return; rep.click(); wait(0.2); return; }
       const go = $('.gc-row:not(.done) .gc-go');
       if (go) { if (once('gc:' + go.textContent + g.gateClose.rows.filter((r) => r.status !== 'open').length, rnd(0.8, 1.4))) return; go.click(); wait(0.2); return; }
       const who = $('.gc-row.open:not(.done) .gc-who');

@@ -41,3 +41,83 @@ export function delayText(r: Pick<FlightResult, 'closeDelay' | 'delayPenalty' | 
   const extra = [r.offloadedBags ? `卸下行李 ${r.offloadedBags} 件` : '', r.rebooked ? `改搭下一班 ${r.rebooked} 位` : ''].filter(Boolean).join('・');
   return { hint: r.delayPenalty ? `延誤 −${r.delayPenalty}` : null, label: `${label} ${sec} 秒`, detail, formula, extra };
 }
+
+/**
+ * Issue #65（Iris 2026-12-22）：結算三維評分明細——只把既有數字拆成「準時性／服務品質／安保程序」三塊說明，
+ * 不新增任何計分；總分、星等、遊戲幣、EXP、成就的算法完全不變。舊結果（沒有新欄位）也要能乾淨顯示。
+ */
+export type DimensionId = 'punctual' | 'service' | 'security';
+export type DimensionTone = 'good' | 'ok' | 'bad';
+export interface ResultDimension {
+  id: DimensionId;
+  title: string;
+  tone: DimensionTone;
+  /** 一句話結論（卡片主文字） */
+  headline: string;
+  /** 明細小字（最多 3 行，避免卡片過長） */
+  items: string[];
+}
+export const DIMENSION_TONE_TEXT: Record<DimensionTone, string> = { good: '良好', ok: '注意', bad: '待加強' };
+
+const MAX_DIM_ITEMS = 3;
+
+export function resultDimensions(r: FlightResult): ResultDimension[] {
+  // ---- 1) 準時性：延長登機＋關門後延誤（closeDelay）、延誤扣分 ----
+  const punctual = ((): ResultDimension => {
+    const d = delayText(r);
+    if (!d) {
+      return r.early
+        ? { id: 'punctual', title: '準時性', tone: 'good', headline: '準時放行・提前完成登機', items: r.timeLeft ? [`提前 ${r.timeLeft} 秒完成，停止登機後無延誤`] : ['停止登機後無延誤'] }
+        : { id: 'punctual', title: '準時性', tone: 'good', headline: '準時放行', items: ['停止登機後無延誤'] };
+    }
+    const sec = Math.round(r.closeDelay ?? 0);
+    const items = [`${d.label}${d.detail ? `（${d.detail}）` : ''}`];
+    if (!r.delayPenalty) {
+      items.push(`前 ${NO_SHOW.DELAY_GRACE_S} 秒寬限內，本班沒有扣分`);
+      return { id: 'punctual', title: '準時性', tone: sec > 0 ? 'ok' : 'good', headline: sec > 0 ? '寬限內無扣分' : '準時放行', items };
+    }
+    items.push(`前 ${NO_SHOW.DELAY_GRACE_S} 秒不扣分，之後每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}（最多 −${NO_SHOW.DELAY_PENALTY_MAX}）`);
+    return { id: 'punctual', title: '準時性', tone: 'bad', headline: `延誤 ${sec} 秒・扣 ${r.delayPenalty} 分`, items };
+  })();
+
+  // ---- 2) 服務品質：滿意度、登機率、特殊旅客（輪椅／娃娃車／協助登機）、協尋表現 ----
+  const service = ((): ResultDimension => {
+    const all = r.boardable === 0 || r.boarded >= r.boardable;
+    const items: string[] = [];
+    items.push(`成功登機 ${r.boarded}／${r.boardable} 位${r.playerDenied ? `・處理失誤未登機 ${r.playerDenied} 位` : ''}`);
+    const special = [
+      r.wheelchairs ? `輪椅交接 ${r.wheelchairs} 位` : '',
+      r.strollers ? `娃娃車機邊托運 ${r.strollers} 台` : '',
+      r.referred ? `協助登機 ${r.referred} 位` : '',
+    ].filter(Boolean);
+    if (r.wheelchairPending) special.push(`自有輪椅未交接 ${r.wheelchairPending} 位`);
+    if (special.length) items.push(special.join('・'));
+    if (r.search === 'found') items.push('未到旅客協尋：成功找到旅客');
+    else if (r.search === 'notFound') items.push('未到旅客協尋：這次沒有找到');
+    const tone: DimensionTone = r.sat >= 85 && all && !r.playerDenied && !r.wheelchairPending ? 'good' : r.sat >= 65 && !r.playerDenied ? 'ok' : 'bad';
+    const satText = r.sat >= 85 ? '旅客都很滿意' : r.sat >= 65 ? '旅客大致滿意' : '有些旅客不太滿意';
+    return { id: 'service', title: '服務品質', tone, headline: `滿意度 ${r.sat}%・${satText}`, items: items.slice(0, MAX_DIM_ITEMS) };
+  })();
+
+  // ---- 3) 安保程序：證件核對違規、未到旅客托運核對／卸載、關艙通報 ----
+  const security = ((): ResultDimension => {
+    const pulled = r.pulledPax ?? 0;
+    const bags = r.offloadedBags ?? 0;
+    const hadClose = pulled > 0 || r.gateCloseReported !== undefined;
+    const items: string[] = [];
+    if (r.violations) items.push(`證件或規定處理出現違規 ${r.violations} 次`);
+    if (r.validDenied) items.push(`證件問題依規定拒絕登機 ${r.validDenied} 位`);
+    if (hadClose) {
+      items.push(`未到旅客 ${pulled} 位已拉客・${bags ? `托運行李 ${bags} 件已卸載` : '無托運行李需卸載'}`);
+      if (r.gateCloseReported === true) items.push(bags ? '已通報裝載組與督導並關艙' : '已通報督導並關艙');
+      else if (r.gateCloseReported === false) items.push('關艙前未完成通報');
+    } else if (r.violations) items.push('無未到旅客托運異常');
+    const tone: DimensionTone = r.violations ? 'bad' : r.gateCloseReported === false ? 'ok' : 'good';
+    const headline = r.violations
+      ? `規範缺失 ${r.violations} 次`
+      : hadClose ? '證件核對零違規・未到旅客托運已核對' : '證件核對零違規・無未到旅客托運異常';
+    return { id: 'security', title: '安保程序', tone, headline, items: items.slice(0, MAX_DIM_ITEMS) };
+  })();
+
+  return [punctual, service, security];
+}
