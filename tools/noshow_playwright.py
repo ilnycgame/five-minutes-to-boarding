@@ -99,9 +99,9 @@ async def main():
         # ===== 1. 固定情境：同一時間、同一位旅客；同事閒置 vs 正在推娃娃車 =====
         ctx, pg, errs = await fixture(b, 'staff=idle&bags=2&find=1')
         a = await ev(pg, "({ name: __fmb.late[0].name, fcAt: __fmb.fcAt / __fmb.rpg, crew: __fmb.crew.kind, clue: __fmb.clue.text, globals: __fmb.globals.length })")
-        check('固定情境：線索、未到旅客、時間點都固定', a['name'] == '林志明' and a['clue'] == '同事剛看到他往 B15 走' and a['globals'] == 0, a)
+        check('固定情境：線索、未到旅客、時間點都固定', a['name'] == '林志明' and a['clue'] == '同事剛看到他往隔壁 B15 登機門的方向走' and a['globals'] == 0, a)
         card = await pg.inner_text('.fc-clue')
-        check('同事閒置：顯示「協尋線索」、旅客姓名、地點與時間提示', '協尋線索' in card and '林志明往 B15 走' in card and '機邊同事：可派遣' in card and '30～50 秒' in card, card)
+        check('同事閒置：顯示「協尋線索」、旅客姓名、地點與時間提示', '協尋線索' in card and '同事剛看到林志明往隔壁 B15 登機門的方向走' in card and '機邊同事：可派遣' in card and '30～50 秒' in card, card)
         check('同事閒置：兩個選擇都能按（再次廣播／選擇協尋方式）', not await ev(pg, "document.querySelector('.fc-call').disabled") and not await ev(pg, "document.querySelector('.fc-send').disabled") and '選擇協尋方式' in await pg.inner_text('.fc-send'))
         check('派人前說明：倒數繼續、不延長；選對更快且找到率更高', '不延長' in card and '找到率更高' in card)
         check('預設只用緊湊卡片顯示，未點開前沒有跳視窗（可以繼續掃證）', await pg.locator('[role=dialog]').count() == 0 and not await ev(pg, "!!__fmb.modal"))
@@ -298,7 +298,7 @@ async def main():
                     if staff == 'idle':
                         await pg.click('.fc-cluebtn'); await pg.wait_for_timeout(250)
                         sp_txt = await pg.inner_text('.sp-sheet')
-                        check(f'{tag}：點開協尋線索：開啟 5 方法面板且含線索', '林志明往 B15 走' in sp_txt and await pg.locator('.sp-opt').count() == 4 and await pg.locator('.sp-call').count() == 1, sp_txt[:120])
+                        check(f'{tag}：點開協尋線索：開啟 5 方法面板且含線索', '同事剛看到林志明往隔壁 B15 登機門的方向走' in sp_txt and await pg.locator('.sp-opt').count() == 4 and await pg.locator('.sp-call').count() == 1, sp_txt[:120])
                         for sel in ['.sp-sheet', '.sp-opt', '.sp-call', '.sp-close']:
                             v = await in_view(pg, sel)
                             check(f'{tag}：{sel} 完整在畫面內' + ('、觸控 ≥ 44px' if sel in ('.sp-opt', '.sp-call', '.sp-close') else ''), v and v['ok'] and (sel == '.sp-sheet' or v['h'] >= 44), v)
