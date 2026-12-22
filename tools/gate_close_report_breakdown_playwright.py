@@ -68,6 +68,32 @@ TEXT_FIT = """(sel) => { const bad = []; document.querySelectorAll(sel).forEach(
 NO_OVERLAP = """(sel) => { const els = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent); const rs = els.map((e) => e.getBoundingClientRect()); const bad = [];
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push([i, j]); } return bad; }"""
 
+
+# Issue #65（Iris 2026-12-22）：手機橫向關艙面板左右對稱置中並避開安全區
+SHEET_POS = """() => { const f = document.querySelector('.frame'), e = document.querySelector('.gc-sheet'); const fr = f.getBoundingClientRect(), r = e.getBoundingClientRect(); const s = fr.height / f.offsetHeight;
+  const cs = getComputedStyle(f); const sl = parseFloat(cs.getPropertyValue('--safe-l')) || 0, sr = parseFloat(cs.getPropertyValue('--safe-r')) || 0;
+  const kids = [...e.querySelectorAll('.gc-row, .gc-report-bar, .gc-report, .gc-prog')].map((k) => k.getBoundingClientRect());
+  return { left: Math.round((r.left - fr.left) / s * 10) / 10, right: Math.round((fr.right - r.right) / s * 10) / 10, safeL: Math.round(sl * 10) / 10, safeR: Math.round(sr * 10) / 10, s,
+    tiny: f.classList.contains('tiny'), wide: f.classList.contains('wide'),
+    inside: r.left >= -1 && r.right <= innerWidth + 1, kidsIn: kids.every((k) => k.left >= r.left - 1 && k.right <= r.right + 1), scroll: e.scrollWidth > e.clientWidth + 1 }; }"""
+
+async def check_center(pg, tag, mob):
+    if not mob: return
+    m = await ev(pg, SHEET_POS)
+    exp = 16 if m['tiny'] else 26
+    check(f'{tag}：安全區 0 時面板左右邊距相等（置中）', abs(m['left'] - m['right']) <= 1.5, m)
+    check(f'{tag}：左右邊距 {exp}px', abs(m['left'] - exp) <= 1.5, m)
+    # 模擬 iPhone 左右各 59 CSS px 安全區（換算成畫布 px）
+    await ev(pg, "(v) => { const f = document.querySelector('.frame'); f.style.setProperty('--safe-l', v + 'px'); f.style.setProperty('--safe-r', v + 'px'); }", 59 / m['s'])
+    await pg.wait_for_timeout(80)
+    n = await ev(pg, SHEET_POS)
+    check(f'{tag}：模擬左右 59px 安全區，面板仍左右對稱', abs(n['left'] - n['right']) <= 1.5, n)
+    check(f'{tag}：模擬左右 59px 安全區，面板左右邊距 ≥ 安全區＋{exp}px', n['left'] >= n['safeL'] + exp - 1.5 and n['right'] >= n['safeR'] + exp - 1.5, n)
+    check(f'{tag}：模擬安全區時面板與內容不裁切、不溢出', n['inside'] and n['kidsIn'] and not n['scroll'], n)
+    await pg.screenshot(path=OUT + f'mobile_{tag}_1b_report_ready_safe59.png')
+    await ev(pg, "() => { const f = document.querySelector('.frame'); f.style.removeProperty('--safe-l'); f.style.removeProperty('--safe-r'); }")
+    await pg.wait_for_timeout(80)
+
 async def run_viewport(b, w, h, bags=2):
     mob = h <= 430; tag = f'{w}x{h}' + ('' if bags == 2 else f'_bags{bags}'); pre = ('mobile_' if mob else 'desktop_') + tag
     ctx, pg, errs = await fixture(b, f'staff=idle&bags={bags}', {'width': w, 'height': h}, mob)
@@ -105,6 +131,7 @@ async def run_viewport(b, w, h, bags=2):
     bh = await ev(pg, "document.querySelector('.gc-report').getBoundingClientRect().height")
     check(f'{tag}：通報鍵觸控高度 ≥ 44 CSS px', bh >= 43.5, bh)
     await pg.screenshot(path=OUT + f'{pre}_1_report_ready.png')
+    await check_center(pg, tag, mob)
 
     # ---- 3. 按下（連點）→ 確認 → 約 550ms 進結算 ----
     t0 = time.monotonic()

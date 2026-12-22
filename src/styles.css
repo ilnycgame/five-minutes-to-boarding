@@ -1388,7 +1388,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .gc-head .st-title { font-size: var(--fbody); }
 .m960 .gc-row { padding: 0 8px; gap: 3px; }
 .m960 .gc-row.focus { padding: 4px 10px 6px; gap: 4px; }
-.m960 .gc-sheet { left: 128px; right: 8px; top: 84px; bottom: 8px; padding: 8px 14px; gap: 5px; border-radius: 24px; }
+/* Issue #65（Iris 2026-12-22）：手機橫向關艙面板左右對稱置中，並避開瀏海／Home 指示條安全區（原本 left 128px、right 8px 偏右） */
+.m960 .gc-sheet { left: calc(26px + var(--safe-l, 0px)); right: calc(26px + var(--safe-r, 0px)); top: 84px; bottom: 8px; padding: 8px 14px; gap: 5px; border-radius: 24px; }
+.m960.tiny .gc-sheet { left: calc(16px + var(--safe-l, 0px)); right: calc(16px + var(--safe-r, 0px)); }
 .m960 .gc-rule, .m960 .gc-who span, .m960 .gc-st, .m960 .gc-tagno, .m960 .gc-bagst, .m960 .gc-pill, .m960 .gc-msg, .m960 .gc-none b, .m960 .gc-none span, .m960 .gc-crew, .m960 .gc-delay { font-size: var(--fmin); }
 .m960 .gc-row.focus .gc-who span { font-size: var(--fmin); }
 .m960 .gc-who b, .m960 .gc-row.focus .gc-who b, .m960 .gc-left { font-size: var(--fbody); }
