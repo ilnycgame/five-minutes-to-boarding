@@ -1816,6 +1816,10 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 
 /* 手機橫向（.m960 與 568×320 .tiny）：緊湊間距、字級不小於 --fmin、按鈕 ≥ --tap、絕不裁切 */
 .m960 .sp-sheet { left: 26px; right: 26px; top: 76px; bottom: 12px; padding: 10px 14px; gap: 8px; border-radius: 20px; }
+/* iPhone 橫向（viewport-fit=cover）打開協尋線索面板時，面板左右各只離畫面 26px（極小螢幕 16px），
+   面板左緣、標題與左側方法按鈕會伸進瀏海／動態島底下。左右都加上安全區（--safe-l／--safe-r 已換算成畫布 px），
+   手機轉到哪一邊瀏海都不會遮住；沒有瀏海的手機安全區為 0，版面不變。 */
+.m960 .sp-sheet { left: calc(26px + var(--safe-l, 0px)); right: calc(26px + var(--safe-r, 0px)); }
 .m960 .sp-head { gap: 8px; min-height: var(--tap); }
 .m960 .sp-title { font-size: max(19px, var(--fbody)); }
 .m960 .sp-pax, .m960 .sp-crew { font-size: var(--fmin); padding: 3px 10px; }
@@ -1834,7 +1838,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .sp-foot-info span { font-size: var(--fmin); }
 .m960 .sp-call { min-height: var(--tap); padding: 4px 16px; font-size: max(16px, var(--fbody)); }
 .m960 .sp-call small { font-size: var(--fmin); }
-.m960.tiny .sp-sheet { left: 16px; right: 16px; top: 82px; bottom: 8px; padding: 8px 12px; gap: 6px; }
+.m960.tiny .sp-sheet { left: calc(16px + var(--safe-l, 0px)); right: calc(16px + var(--safe-r, 0px)); top: 82px; bottom: 8px; padding: 8px 12px; gap: 6px; }
 .m960.tiny .sp-clue-sub { display: none; }
 .m960.tiny .sp-opt { min-height: var(--tap); padding: 6px 10px; }
 .m960.tiny .sp-opt-hint { display: none; }
