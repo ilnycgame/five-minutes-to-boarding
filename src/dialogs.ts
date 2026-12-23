@@ -70,6 +70,22 @@ export function getDialog(p: Pax, ctx: { groupOpen: boolean; group: number }): D
         o({ text: '座位的事情請上機後問空服員。', good: 'ok', reply: '家長皺了皺眉頭。', action: 'none', patience: -6, sat: -4, time: 1 }),
       ],
     };
+    case 'lostPass': return {
+      line: '糟糕，我剛剛還把登機證拿在手上的……放哪裡去了？',
+      options: [
+        o({ text: '別急，我可以用護照先幫您查電子登機證紀錄。', good: 'best', reply: '旅客鬆了一口氣，馬上遞出護照。', action: 'prep', patience: 10, sat: 6, time: 2 }),
+        o({ text: '找不到就先退回大廳櫃檯補印再來。', good: 'bad', reply: '登機門就能幫忙查驗補發，這樣會害旅客錯過登機。', action: 'none', patience: -10, sat: -8, time: 1 }),
+        o({ text: '您可以先靠邊翻一下包包，找到再回來。', good: 'ok', reply: '旅客緊張地翻著口袋。', action: 'none', patience: -4, sat: -2, time: 1 }),
+      ],
+    };
+    case 'dutyFree': return {
+      line: '剛在免稅店多買了一袋伴手禮，這袋可以直接帶上飛機嗎？',
+      options: [
+        o({ text: '我幫您確認一下件數與密封袋規定，再看是否需要併裝。', good: 'best', reply: '旅客點點頭，把提袋舉起來讓你檢查。', action: 'prep', patience: 8, sat: 6, time: 2 }),
+        o({ text: '沒關係不用看，直接提上飛機就好。', good: 'bad', reply: '不先確認件數與密封狀態，進機艙後容易卡關。', action: 'none', patience: 4, sat: -6, time: 1 }),
+        o({ text: '請先在旁邊自己想辦法塞進行李箱。', good: 'ok', reply: '旅客有點手忙腳亂地整理袋子。', action: 'none', patience: -6, sat: -4, time: 1 }),
+      ],
+    };
     case 'passport': return {
       line: '等一下……我的護照剛剛還在包包裡的……',
       options: [

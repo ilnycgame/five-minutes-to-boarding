@@ -179,6 +179,7 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
             <div className="sd-route">TPE ✈ {d.code}</div>
           </div>
           <div className="sd-title">{d.city} <small>{d.cityEn}</small></div>
+          <div className="sd-trait" aria-label="本航線特色"><span>本航線特色</span>{d.trait}</div>
           <p className="sd-blurb">{d.blurb}</p>
           {/* 設計檢查 #10：旅客數、組別、報酬、倒數收成一行；旅客數和遊戲中「已登機 n／N」用同一個 N（預計旅客） */}
           <div className="sd-meta" aria-label="航班資訊">

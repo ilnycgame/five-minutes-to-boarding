@@ -7,7 +7,7 @@ export const defaultSave = (): Save => ({
   coins: 0, xp: 0, upgrades: { scanner: 0, monitor: 0, seats: 0, mic: 0 },
   owned: ['u_navy', 's_day'], uniform: 'u_navy', scene: 's_day', records: [], best: {},
   settings: { sfx: true, ambient: true, hints: true }, flights: 0, tutorialSeen: false, staff: 'f',
-  achievements: [], stats: { assisted: 0, stories: 0, routes: [] }, challenge: false,
+  achievements: [], stats: { assisted: 0, stories: 0, routes: [], lostPassHelped: 0 }, challenge: false,
 });
 
 const num = (v: unknown, d: number, min = 0, max = 1e9) => (typeof v === 'number' && isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
@@ -33,7 +33,7 @@ export function migrateSave(d: any): Save {
     flights: Math.round(num(d.flights, records.length)), tutorialSeen: bool(d.tutorialSeen, false),
     staff: d.staff === 'm' ? 'm' : 'f',
     achievements: strArr(d.achievements),
-    stats: { assisted: Math.round(num(d.stats?.assisted, 0)), stories: Math.round(num(d.stats?.stories, 0)), routes: strArr(d.stats?.routes) },
+    stats: { assisted: Math.round(num(d.stats?.assisted, 0)), stories: Math.round(num(d.stats?.stories, 0)), routes: strArr(d.stats?.routes), lostPassHelped: Math.round(num(d.stats?.lostPassHelped, 0)) },
     challenge: bool(d.challenge, false),
     ...(d.tutorial === 'done' || d.tutorial === 'skipped' ? { tutorial: d.tutorial as 'done' | 'skipped' } : {}),
     ...(d.strollerTutorial === 'done' ? { strollerTutorial: 'done' as const } : {}),

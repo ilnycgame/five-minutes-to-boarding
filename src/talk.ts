@@ -10,7 +10,7 @@ import type { IssueId, Pax } from './types';
  * 現在預設改用方案 C（見 DEFAULT_TALK_RULE），這份清單只供比較與測試。
  */
 export const TALK_ISSUES: ReadonlySet<IssueId> = new Set<IssueId>([
-  'wrongGate', 'scanFail', 'bigBag', 'seatChange', 'late', 'passport', 'wheelchair',
+  'wrongGate', 'scanFail', 'bigBag', 'seatChange', 'late', 'passport', 'wheelchair', 'lostPass', 'dutyFree',
 ]);
 
 type TalkPax = Pick<Pax, 'featured' | 'need' | 'origIssue' | 'talked'>;

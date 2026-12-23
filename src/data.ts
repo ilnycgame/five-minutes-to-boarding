@@ -35,7 +35,8 @@ export const DESTS: Destination[] = [
     id: 'tyo', city: '東京', cityEn: 'TOKYO', code: 'NRT', flightNo: 'FM 102', minRank: 0,
     pax: 10, flightSec: 180, groups: 3, // Issue #45：3:30 → 3:15（Iris 2026-12-16）；設計檢查方案 A：3:15 → 3:00（Iris 2026-12-18）
     issueRate: 0.3, color: '#F6C6C6',
-    weights: { scanFail: 3, bigBag: 2, seatChange: 2, wrongGate: 2, wheelchair: 1 },
+    trait: '極速準點・新手熱身',
+    weights: { scanFail: 3, lostPass: 3, bigBag: 2, seatChange: 2, wrongGate: 2, wheelchair: 1 },
     globals: [], reward: 60,
     kinds: ['business', 'vacation', 'student', 'family', 'rush'],
     blurb: '新手友善航線。旅客大多很有禮貌，適合熟悉流程。',
@@ -44,25 +45,28 @@ export const DESTS: Destination[] = [
     id: 'sel', city: '首爾', cityEn: 'SEOUL', code: 'ICN', flightNo: 'FM 218', minRank: 0,
     pax: 12, flightSec: 220, groups: 3, // Issue #45：4:00 → 3:45；設計檢查方案 A：3:45 → 3:40（Iris 2026-12-18）
     issueRate: 0.38, color: '#B8E0D2',
-    weights: { dupSeat: 3, seatChange: 3, bigBag: 2, scanFail: 2, late: 1 },
+    trait: '搶購熱線・行李爆量',
+    weights: { dutyFree: 4, bigBag: 3, dupSeat: 3, seatChange: 3, scanFail: 2, late: 1 },
     globals: ['gateChange'], reward: 75,
     kinds: ['student', 'vacation', 'business', 'rush', 'family'],
-    blurb: '應援團出發！大家都想坐在一起，座位問題特別多。',
+    blurb: '應援團與免稅血拚熱線！座位協調與大包小包特別多。',
   },
   {
     id: 'bkk', city: '曼谷', cityEn: 'BANGKOK', code: 'BKK', flightNo: 'FM 365', minRank: 1,
     pax: 13, flightSec: 225, groups: 4, // Issue #45：4:00 → 3:45
     issueRate: 0.42, color: '#FFE6A7',
-    weights: { bigBag: 4, wrongGate: 2, late: 2, seatChange: 1, passport: 1, wheelchair: 1 },
+    trait: '渡假家庭・動線調度',
+    weights: { bigBag: 4, dutyFree: 3, wrongGate: 2, late: 2, seatChange: 1, passport: 1, wheelchair: 1 },
     globals: ['gateChange'], reward: 95,
     kinds: ['vacation', 'family', 'vacation', 'rush', 'elder'],
-    blurb: '度假旅客的行李總是比想像中大一號。',
+    blurb: '度假旅客的行李與伴手禮總是比想像中大一號。',
   },
   {
     id: 'par', city: '巴黎', cityEn: 'PARIS', code: 'CDG', flightNo: 'FM 470', minRank: 2,
     pax: 14, flightSec: 285, groups: 4, // Issue #45：5:00 → 4:45
     issueRate: 0.48, color: '#D9CBEF',
-    weights: { passport: 3, wheelchair: 2, scanFail: 2, dupSeat: 2, wrongGate: 1, late: 1 },
+    trait: '優雅長程・特殊關照',
+    weights: { passport: 3, wheelchair: 2, scanFail: 2, dupSeat: 2, wrongGate: 1, late: 1, lostPass: 1, dutyFree: 1 },
     globals: ['gateChange', 'captain'], reward: 120, challenge: '特殊挑戰：本航班可能接獲「停止登機時間提前 30 秒」的通知，屆時會以航班事件告知。',
     kinds: ['business', 'elder', 'vacation', 'special', 'family'],
     blurb: '長程航線，語言協助與長者服務需求增加。',
@@ -70,10 +74,11 @@ export const DESTS: Destination[] = [
   {
     id: 'nyc', city: '紐約', cityEn: 'NEW YORK', code: 'JFK', flightNo: 'FM 588', minRank: 3,
     pax: 16, flightSec: 315, groups: 4, issueRate: 0.55, color: '#A8D8EA', // Issue #40：5:00 → 5:30（Iris 2026-12-15）；Issue #45：5:30 → 5:15（Iris 2026-12-16）
-    weights: { passport: 3, late: 3, scanFail: 2, dupSeat: 2, bigBag: 2, wrongGate: 2, wheelchair: 1, seatChange: 1 },
-    globals: ['gateChange', 'captain'], reward: 150, challenge: '特殊挑戰：本航班可能接獲「停止登機時間提前 30 秒」的通知，屆時會以航班事件告知。',
+    trait: '魔王紅眼・突發連鎖',
+    weights: { passport: 3, late: 3, lostPass: 3, scanFail: 2, dupSeat: 2, bigBag: 2, wrongGate: 2, wheelchair: 1, seatChange: 1, dutyFree: 1 },
+    globals: ['gateChange', 'captain'], reward: 150, challenge: '特殊挑戰：中段會啟動 30 秒二次抽檢廣播，最後 1 分鐘若有未抵達旅客將加速提醒，並可能接獲提前停止登機通知。',
     kinds: ['business', 'rush', 'business', 'vacation', 'special', 'family'],
-    blurb: '最忙碌的跨洋航班，旅客多、狀況也多，考驗你的登機門作業功力。',
+    blurb: '最忙碌的跨洋紅眼航班，搭配二次抽檢與高壓倒數，考驗你的終局應變力。',
   },
 ];
 
@@ -139,14 +144,14 @@ const opt = (o: EventOption) => o;
 
 // 不同旅客個性的開場台詞（依角色圖）
 export const PAX_SAY: Record<string, Partial<Record<string, string>>> = {
-  pax_business: { scanFail: '手機螢幕剛剛摔裂了，麻煩快一點，我下飛機就要開會。', dupSeat: '我很早就選好座位了，怎麼會有人跟我同一個位子？', bigBag: '這箱放了簡報設備，我不想託運……', seatChange: '可以換到走道嗎？我想下飛機時快一點。', passport: '護照……剛剛還放在西裝內袋的。', default: '麻煩了，謝謝。' },
-  pax_vacation: { scanFail: '欸？我截圖的登機證是不是太模糊了？', dupSeat: '我特地選了靠窗耶，有人跟我一樣？', bigBag: '這箱裝滿伴手禮……應該塞得進去吧？', seatChange: '可以換到靠窗嗎？我想拍雲海！', passport: '護照……是不是放在剛剛那家咖啡店了？', default: '好期待這趟旅行～' },
-  pax_family: { scanFail: '小朋友剛剛拿我手機玩，畫面可能被調暗了……', dupSeat: '我們一家要坐在一起，孩子的座位怎麼重疊了？', bigBag: '尿布和玩具都在這箱裡，帶上去比較方便……', seatChange: '可以讓孩子坐在我旁邊嗎？', passport: '孩子的護照在我這……我的呢？', default: '小朋友第一次搭飛機，好興奮！' },
-  pax_rush: { scanFail: '快快快！條碼怎麼讀不到！', dupSeat: '什麼？座位有問題？我快來不及了！', bigBag: '來不及託運了啦，讓我帶上去好不好？', seatChange: '隨便哪個位子都好，我只想趕快坐下！', passport: '護照呢？剛剛跑太快掉了嗎！', late: '對不起！轉機的航班延誤，我一路從另一個航廈跑過來！', default: '呼……還來得及吧？' },
+  pax_business: { lostPass: '糟糕，登機證剛剛明明夾在資料夾裡的……', dutyFree: '剛順手買了盒伴手禮給客戶，這袋可以提上機嗎？', scanFail: '手機螢幕剛剛摔裂了，麻煩快一點，我下飛機就要開會。', dupSeat: '我很早就選好座位了，怎麼會有人跟我同一個位子？', bigBag: '這箱放了簡報設備，我不想託運……', seatChange: '可以換到走道嗎？我想下飛機時快一點。', passport: '護照……剛剛還放在西裝內袋的。', default: '麻煩了，謝謝。' },
+  pax_vacation: { lostPass: '咦？我的登機證塞在哪個口袋了？', dutyFree: '剛在免稅店買了兩大袋零食和化妝品，可以直接帶上機嗎？', scanFail: '欸？我截圖的登機證是不是太模糊了？', dupSeat: '我特地選了靠窗耶，有人跟我一樣？', bigBag: '這箱裝滿伴手禮……應該塞得進去吧？', seatChange: '可以換到靠窗嗎？我想拍雲海！', passport: '護照……是不是放在剛剛那家咖啡店了？', default: '好期待這趟旅行～' },
+  pax_family: { dutyFree: '剛幫小朋友多買了免稅店玩具和點心袋，這樣會超件嗎？', scanFail: '小朋友剛剛拿我手機玩，畫面可能被調暗了……', dupSeat: '我們一家要坐在一起，孩子的座位怎麼重疊了？', bigBag: '尿布和玩具都在這箱裡，帶上去比較方便……', seatChange: '可以讓孩子坐在我旁邊嗎？', passport: '孩子的護照在我這……我的呢？', default: '小朋友第一次搭飛機，好興奮！' },
+  pax_rush: { lostPass: '慘了！剛跑過來登機證不知道塞去哪了！', scanFail: '快快快！條碼怎麼讀不到！', dupSeat: '什麼？座位有問題？我快來不及了！', bigBag: '來不及託運了啦，讓我帶上去好不好？', seatChange: '隨便哪個位子都好，我只想趕快坐下！', passport: '護照呢？剛剛跑太快掉了嗎！', late: '對不起！轉機的航班延誤，我一路從另一個航廈跑過來！', default: '呼……還來得及吧？' },
   pax_foreign: { scanFail: 'Sorry, my phone screen is broken... 這樣可以嗎？', dupSeat: 'Excuse me, someone has the same seat?', bigBag: 'Is this bag too big? 不好意思……', seatChange: 'Could I have a window seat, please?', passport: 'My passport... I can\'t find it!', wrongGate: 'Excuse me, is this the gate to {dest}? 這、這裡？', default: 'Thank you! 謝謝！' },
   pax_lost: { wrongGate: '導航說是這裡啊……請問這是去{dest}的登機門嗎？', default: '這張機場地圖好難看懂……' },
-  v5_pax_businesswoman: { scanFail: '我的電子登機證剛剛還好好的……可以幫我查一下嗎？', dupSeat: '我特別選了前排走道，怎麼會跟別人重複？', seatChange: '可以換到走道位置嗎？下機後要趕去會議。', passport: '護照我一向放在這個夾層……怎麼不見了？', late: '不好意思！前一個會議拖太久了！', default: '麻煩您了，謝謝。' },
-  v5_pax_tourist: { scanFail: '欸？我手機螢幕太亮還是太暗啊？', bigBag: '背包裡裝了腳架和兩顆鏡頭……應該可以帶吧？', seatChange: '可以換靠窗嗎？我想拍起飛的畫面！', wrongGate: '請問這裡是去{dest}的嗎？我照著地圖走的……', default: '出發囉！這趟要拍好多照片！' },
+  v5_pax_businesswoman: { lostPass: '不好意思，我剛剛還把登機證收在西裝口袋的……', dutyFree: '剛在免稅店多買了一袋禮盒，請問可以一起帶上機嗎？', scanFail: '我的電子登機證剛剛還好好的……可以幫我查一下嗎？', dupSeat: '我特別選了前排走道，怎麼會跟別人重複？', seatChange: '可以換到走道位置嗎？下機後要趕去會議。', passport: '護照我一向放在這個夾層……怎麼不見了？', late: '不好意思！前一個會議拖太久了！', default: '麻煩您了，謝謝。' },
+  v5_pax_tourist: { dutyFree: '不好意思，免稅店太好買不小心多提了一大袋伴手禮……', scanFail: '欸？我手機螢幕太亮還是太暗啊？', bigBag: '背包裡裝了腳架和兩顆鏡頭……應該可以帶吧？', seatChange: '可以換靠窗嗎？我想拍起飛的畫面！', wrongGate: '請問這裡是去{dest}的嗎？我照著地圖走的……', default: '出發囉！這趟要拍好多照片！' },
   v5_pax_parent_child: { scanFail: '女兒剛剛拿我手機看卡通，螢幕好像被調暗了……', dupSeat: '我們母女要坐一起，座位沒問題吧？', bigBag: '這箱都是女兒的衣服和小兔子……', seatChange: '可以讓女兒坐窗邊嗎？她好想看雲。', default: '寶貝，跟姐姐說謝謝喔！' },
   v5_pax_late: { late: '對不起！前一班延誤，我是一路跑過來的！', scanFail: '快快快，條碼怎麼讀不到！', passport: '護照呢？剛剛跑太快掉了嗎？', default: '呼……還來得及吧？' },
   v5_pax_senior: { default: '少年仔，慢慢來沒關係，阿嬤不趕。' },
@@ -233,6 +238,24 @@ export const EVENTS: Record<string, GameEventDef> = {
       opt({ label: '旅客說自己還能走，請家人陪同自行進入空橋', sub: '旅客不想麻煩大家', good: 'bad', time: 2, sat: -8, result: '已申請協助的旅客應由協助人員陪同登機，空橋坡道對行動不便的旅客有風險。請安排協助。', outcome: 'stay' }),
     ],
   },
+  lostPass: {
+    id: 'lostPass', title: '登機證找不到', icon: '登機證',
+    desc: (p) => `${p?.name} 抵達登機口時急忙翻找口袋和包包，卻一時找不到登機證，後方隊伍正等著通過。`,
+    options: () => [
+      opt({ label: '幫查電子登機證', sub: '核對護照姓名並從系統補發確認', good: 'best', time: 4, sat: 15, result: '核對護照與訂位紀錄後順利查出電子登機證，旅客鬆了一口氣連聲道謝！', outcome: 'resolve' }),
+      opt({ label: '請先靠邊找', sub: '先讓後方隊伍通行，找到再回來', good: 'ok', time: 2, sat: -4, result: '旅客先退到旁邊整理包包，隊伍沒有被卡住，稍後找到登機證再回到櫃檯。', outcome: 'hold' }),
+      opt({ label: '請回櫃檯補印', sub: '要求旅客折返大廳報到櫃檯補印', good: 'bad', time: 3, sat: -16, result: '登機門系統就能協助查詢補發，叫旅客折返大廳櫃檯既耗時又容易讓他趕不上航班。請改用其他方式處理。', outcome: 'stay' }),
+    ],
+  },
+  dutyFree: {
+    id: 'dutyFree', title: '最後一刻的免稅品加購', icon: '免稅品',
+    desc: (p) => `${p?.name} 手上多提了一大袋剛結帳的免稅伴手禮，問能不能直接帶上飛機。`,
+    options: () => [
+      opt({ label: '引導併入隨身袋或辦機邊託運', sub: '符合件數與置物空間規定，避免機艙卡關', good: 'best', time: 4, sat: 12, result: '協助旅客將免稅提袋妥善併裝並貼好標籤，登機與客艙置物都順暢無虞！', outcome: 'resolve' }),
+      opt({ label: '核對密封袋與收據後協助登機', sub: '確認未超件且密封完好，花少許時間確認', good: 'ok', time: 2, sat: 6, result: '快速確認免稅袋密封完好且不影響動線，旅客開心地準備登機。', outcome: 'resolve' }),
+      opt({ label: '不檢查件數與密封狀態，口頭答應帶上機', sub: '趕時間先讓旅客過去', good: 'bad', time: 1, sat: -10, result: '未確認件數與密封袋規定，進機艙後可能因置物櫃爆滿或安檢規範被退回！請依規定協助處理。', outcome: 'stay' }),
+    ],
+  },
   gateChange: {
     id: 'gateChange', title: '航班臨時更換登機門', icon: '廣播',
     desc: () => '航務中心通知：因停機位調整，本航班改由隔壁 B18 登機門登機。部分旅客還在附近商店！',
@@ -262,6 +285,8 @@ export const ISSUE_LINE: Record<string, string> = {
   late: '等等我！還來得及嗎！',
   passport: '護照……護照呢？',
   wheelchair: '麻煩協助一下。',
+  lostPass: '糟糕，登機證剛才放哪了？',
+  dutyFree: '這袋免稅伴手禮可以直接帶上機嗎？',
 };
 
 export const hasNeedText = (p: Pax) =>

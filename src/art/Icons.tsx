@@ -5,7 +5,7 @@ const L = '#5B6577';
 export function EventBadge({ id, size = 96 }: { id: string; size?: number }) {
   const bg: Record<string, string> = {
     wrongGate: '#FFE6A7', scanFail: '#F6C6C6', dupSeat: '#D9CBEF', bigBag: '#F7D6B5', seatChange: '#B8E0D2',
-    late: '#F6C6C6', passport: '#A8D8EA', wheelchair: '#B8E0D2', gateChange: '#FFE6A7', captain: '#A8D8EA',
+    late: '#F6C6C6', passport: '#A8D8EA', wheelchair: '#B8E0D2', lostPass: '#FFE6A7', dutyFree: '#F7D6B5', gateChange: '#FFE6A7', captain: '#A8D8EA',
   };
   const s = { stroke: L, strokeWidth: 3, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
   let art: React.ReactNode = null;
@@ -16,6 +16,8 @@ export function EventBadge({ id, size = 96 }: { id: string; size?: number }) {
     case 'bigBag': art = (<g><path d="M42 26 L42 18 L58 18 L58 26" {...s} fill="none" /><rect x="28" y="26" width="44" height="54" rx="9" fill="#F2B38A" {...s} /><path d="M40 32 v42 M50 32 v42 M60 32 v42" stroke="#C98B66" strokeWidth="3" /><path d="M76 22 L84 30 M84 22 L76 30" stroke="#F08A8A" strokeWidth="3.4" strokeLinecap="round" /></g>); break;
     case 'seatChange': art = (<g><rect x="34" y="34" width="32" height="36" rx="9" fill="#A8D8EA" {...s} /><path d="M22 30 Q50 6 78 30" {...s} fill="none" /><path d="M72 22 L78 30 L70 33" {...s} fill="none" /><circle cx="50" cy="50" r="6" fill="#FFE6A7" {...s} /></g>); break;
     case 'late': art = (<g><circle cx="50" cy="52" r="26" fill="#fff" {...s} /><path d="M50 52 L50 36 M50 52 L62 58" {...s} fill="none" /><path d="M30 24 L22 18 M70 24 L78 18" {...s} fill="none" /><path d="M16 50 h8 M14 60 h8" stroke="#F08A8A" strokeWidth="3" strokeLinecap="round" /></g>); break;
+    case 'lostPass': art = (<g><rect x="22" y="30" width="56" height="40" rx="8" fill="#FFF" {...s} /><path d="M30 44 h24 M30 56 h16" stroke={L} strokeWidth="3" strokeLinecap="round" /><text x="66" y="62" fontSize="24" fontWeight="900" fill="#F08A8A">?</text></g>); break;
+    case 'dutyFree': art = (<g><path d="M36 32 C36 20 64 20 64 32" {...s} fill="none" /><rect x="26" y="32" width="48" height="46" rx="8" fill="#F7D6B5" {...s} /><circle cx="50" cy="54" r="9" fill="#FFF" {...s} /></g>); break;
     case 'passport': art = (<g><rect x="30" y="20" width="40" height="56" rx="6" fill="#45556C" {...s} /><circle cx="50" cy="42" r="10" fill="none" stroke="#FFE6A7" strokeWidth="2.5" /><path d="M40 60 h20" stroke="#FFE6A7" strokeWidth="2.5" /><text x="76" y="30" fontSize="22" fontWeight="900" fill="#F08A8A">?</text></g>); break;
     case 'wheelchair': art = (<g><circle cx="44" cy="62" r="16" fill="none" {...s} /><circle cx="44" cy="62" r="3" fill={L} /><path d="M40 30 L44 46 L64 46 L72 70" {...s} fill="none" /><circle cx="40" cy="24" r="6" fill="#FFE6A7" {...s} /><path d="M66 18 C66 12 76 12 76 18 C76 24 71 26 71 30" stroke="#F08A8A" strokeWidth="3" fill="none" strokeLinecap="round" /></g>); break;
     case 'gateChange': art = (<g><path d="M24 44 L56 30 L56 70 L24 56 Z" fill="#fff" {...s} /><rect x="16" y="42" width="10" height="16" rx="3" fill="#A8D8EA" {...s} /><path d="M64 38 Q72 50 64 62 M70 32 Q82 50 70 68" {...s} fill="none" /></g>); break;
