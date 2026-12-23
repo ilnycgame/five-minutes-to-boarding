@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.13.1', date: '2026-12-23', channel: 'stable',
+    items: [
+      '星等門檻升級：拿到 3 星除了綜合表現達標，還需零違規、未進入延長登機，且延誤沒有扣分；關門後前 5 秒的處理寬限維持不變。',
+      '結算畫面新增提示：綜合表現已達 3 星標準卻沒拿到 3 星時，會顯示「未達 3 星原因」，讓你知道差在哪裡。',
+    ],
+  },
+  {
     version: '6.13.0', date: '2026-12-23', channel: 'stable',
     items: [
       '第一波輕量版內容：5 條航線選單卡新增「本航線特色」標籤；紐約 JFK 加入中段 30 秒「二次抽檢」與最後 1 分鐘加速提醒，拉開與巴黎的玩法差異。',
