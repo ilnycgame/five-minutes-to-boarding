@@ -2,6 +2,7 @@
 // 只決定怎麼說明、先說哪一句；不改任何數字的計算（計分、星等、遊戲幣、EXP、成就都在 Game.tsx／engine.ts／progress.ts）。
 import type { FlightResult } from './types';
 import { NO_SHOW } from './noShow';
+import { computeStars } from './engine';
 import type { CommentKind, CommentLine } from './progress';
 
 /**
@@ -120,4 +121,22 @@ export function resultDimensions(r: FlightResult): ResultDimension[] {
   })();
 
   return [punctual, service, security];
+}
+
+/**
+ * 星等門檻更新（Iris 2026-12-23）：綜合分 comp 已達 3 星水準（>= 0.84），卻因為 3 星硬門檻沒拿到 3 星時，
+ * 在結算第一層星等下方用一行小字說明原因（進入延長登機、延誤扣分、規範違規，有幾項列幾項）。
+ * comp 本身不到 0.84 就不顯示（差的是綜合分，不是硬門檻）。
+ * 舊結果沒有 overtimeSec／delayPenalty 時視為 0；舊存檔若原本就是 3 星（stars === 3）也不顯示，避免和畫面上的星等矛盾。
+ */
+export function threeStarMissHint(r: Pick<FlightResult, 'stars' | 'violations' | 'overtimeSec' | 'delayPenalty' | 'decisions' | 'correct' | 'eventsTotal' | 'eventsGood' | 'boardable' | 'boarded' | 'sat'>): string | null {
+  if (r.stars >= 3) return null;
+  const { comp } = computeStars(r);
+  if (comp < 0.84) return null;
+  const reasons = [
+    (r.overtimeSec ?? 0) > 0 ? '進入延長登機' : '',
+    (r.delayPenalty ?? 0) > 0 ? '延誤扣分' : '',
+    (r.violations ?? 0) > 0 ? `規範違規 ${r.violations} 次` : '',
+  ].filter(Boolean);
+  return reasons.length ? `未達 3 星原因：${reasons.join('、')}` : null;
 }

@@ -572,6 +572,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .r4-gradetxt { font-weight: 900; font-size: 17px; padding: 3px 14px; border-radius: 999px; }
 .r4-gradetxt.g3 { background: #FFF1C2; color: #8A5A1E; }
 .r4-gradetxt.g2 { background: #E6F6EF; color: #3E9B4F; }
+.r4-starmiss { align-self: center; max-width: 100%; margin: -6px 0 -4px; text-align: center; font-size: 13px; font-weight: 800; line-height: 1.35; color: #B07A6A; background: #FFF4EF; border-radius: 999px; padding: 2px 14px; }
+.m960 .r4-starmiss { font-size: max(12px, var(--fmin)); margin: -5px 0 -4px; padding: 1px 10px; }
 .r4-gradetxt.g1 { background: #F1EEF5; color: #6B7689; }
 .r4-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .r4-main .big { background: linear-gradient(#FFF8F5, #FFF1EC); border-radius: 20px; padding: 12px 18px; }

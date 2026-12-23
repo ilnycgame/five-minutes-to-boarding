@@ -6,7 +6,7 @@ import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
 import { ACHIEVEMENTS, RANK_REWARDS, commentLines } from '../progress';
 import { prepareFlight, holdPrepared, plannedCount, plannedPaxText } from '../flightPrep';
 import { missionRows, NO_MISSION_TEXT } from '../missionView';
-import { splitComment, boardableNote, delayText, resultDimensions, DIMENSION_TONE_TEXT } from '../resultView';
+import { splitComment, boardableNote, delayText, resultDimensions, DIMENSION_TONE_TEXT, threeStarMissHint } from '../resultView';
 import { routeBests, achievementProgress } from '../recordsView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import { UNIFORMS, getUniformDef, purchaseOrEquipUniform, rankAccessoryOf, resolveUniformId } from '../uniforms';
@@ -527,6 +527,8 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
   const reward = rankUp ? RANK_REWARDS[newRank] : null;
   const recap = r.recap.filter((x, i, arr) => arr.findIndex((y) => y.name === x.name && y.ev === x.ev && y.good === x.good) === i).slice(-5);
   const achDefs = r.newAch.map((id) => ACHIEVEMENTS.find((a) => a.id === id)!).filter(Boolean);
+  // 星等門檻更新（Iris 2026-12-23）：comp 達 3 星水準卻沒拿到 3 星時，星等下方一行小字說明原因
+  const starMiss = threeStarMissHint(r);
   const grade = r.stars === 3 ? '優秀' : r.stars === 2 ? '良好' : '待加強';
   const doneMissions = r.missions.filter((m) => m.done);
   return (
@@ -553,6 +555,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
               {delay?.hint && <button type="button" className="r4-delayhint" onClick={openDetail} aria-label={`${delay.hint} 分，看延誤明細`}>{delay.hint}</button>}
             </div>
           </section>
+          {starMiss && <div className="r4-starmiss" data-ui="result-star-miss">{starMiss}</div>}
           {/* 第二層：收穫（遊戲幣、EXP、升職、新成就） */}
           <section className="r4-reward">
             <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{[doneMissions.length > 0 ? `任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}` : '', r.strollerCoins ? `機邊托運 +${r.strollerCoins}` : '', r.wheelchairCoins ? `輪椅交接 +${r.wheelchairCoins}` : ''].filter(Boolean).map((x, i, a) => (i === 0 ? '（含' : '') + x + (i === a.length - 1 ? '）' : '、')).join('')}</small></div>
