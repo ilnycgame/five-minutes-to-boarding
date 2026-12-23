@@ -1,5 +1,6 @@
 // ===== 升職獎勵、每班任務、成就、結算評語（5.3、5.4） =====
 import type { EventId, FlightResult, Save } from './types';
+import type { ArtKey } from './art';
 import { TALK_MISSION_N } from './talk';
 import { STROLLER_ACH } from './stroller';
 import { WHEELCHAIR_ACH } from './wheelchair';
@@ -48,7 +49,7 @@ export function pickMissions(rank: number, talkable = Infinity): string[] {
 }
 
 // ===== 成就 =====
-export interface AchDef { id: string; title: string; desc: string; check: (r: FlightResult, s: Save) => boolean; }
+export interface AchDef { id: string; title: string; desc: string; /** 專屬徽章素材；未指定時沿用星星 p_star */ icon?: ArtKey; check: (r: FlightResult, s: Save) => boolean; }
 export const ACHIEVEMENTS: AchDef[] = [
   { id: 'first', title: '第一次值勤', desc: '完成第一班登機作業', check: () => true },
   { id: 'perfect', title: '完美登機門', desc: '單班獲得 3 星', check: (r) => r.stars === 3 },
@@ -61,11 +62,14 @@ export const ACHIEVEMENTS: AchDef[] = [
   // V6.4：第一次完成娃娃車機邊托運。通常在交接當下就寫入存檔（Game → App），這裡的檢查是結算時的保險
   { id: STROLLER_ACH.id, title: STROLLER_ACH.title, desc: STROLLER_ACH.desc, check: (r) => (r.strollers || 0) >= 1 },
   { id: WHEELCHAIR_ACH.id, title: WHEELCHAIR_ACH.title, desc: WHEELCHAIR_ACH.desc, check: (r) => (r.wheelchairs || 0) >= 1 },
-  { id: 'seoul_shopper', title: '首爾血拚見證者', desc: '在首爾（ICN）單場完成 3 次免稅品／行李相關事件處理', check: (r) => r.dest.id === 'sel' && (r.bagDutyHandled || 0) >= 3 },
-  { id: 'find_everywhere', title: '翻遍全世界', desc: '累計幫 10 位找不到登機證的旅客順利找到登機證並登機', check: (_r, s) => (s.stats?.lostPassHelped || 0) >= 10 },
-  { id: 'jfk_gatekeeper', title: 'JFK 終局守門員', desc: '在紐約（JFK）航線的「二次抽檢」期間，零失誤讓至少 3 位旅客通關', check: (r) => r.dest.id === 'nyc' && (r.jfkSecCheckBoarded || 0) >= JFK_SEC_CHECK.ACH_BOARDED && (r.jfkSecCheckMistakes || 0) === 0 },
-  { id: 'transcontinental_master', title: '跨洲全制霸', desc: '5 條航線（東京／首爾／曼谷／巴黎／紐約）皆拿過 3 星', check: (_r, s) => hasAllRoutesThreeStars(s.best) },
+  { id: 'seoul_shopper', icon: 'badge_seoul_shopper', title: '首爾血拚見證者', desc: '在首爾（ICN）單場完成 3 次免稅品／行李相關事件處理', check: (r) => r.dest.id === 'sel' && (r.bagDutyHandled || 0) >= 3 },
+  { id: 'find_everywhere', icon: 'badge_lost_found', title: '翻遍全世界', desc: '累計幫 10 位找不到登機證的旅客順利找到登機證並登機', check: (_r, s) => (s.stats?.lostPassHelped || 0) >= 10 },
+  { id: 'jfk_gatekeeper', icon: 'badge_jfk_gatekeeper', title: 'JFK 終局守門員', desc: '在紐約（JFK）航線的「二次抽檢」期間，零失誤讓至少 3 位旅客通關', check: (r) => r.dest.id === 'nyc' && (r.jfkSecCheckBoarded || 0) >= JFK_SEC_CHECK.ACH_BOARDED && (r.jfkSecCheckMistakes || 0) === 0 },
+  { id: 'transcontinental_master', icon: 'badge_global_master', title: '跨洲全制霸', desc: '5 條航線（東京／首爾／曼谷／巴黎／紐約）皆拿過 3 星', check: (_r, s) => hasAllRoutesThreeStars(s.best) },
 ];
+
+/** 成就顯示用徽章：第一波 4 個新成就有專屬徽章，其餘沿用星星 */
+export function achievementIcon(a: Pick<AchDef, 'icon'> | undefined): ArtKey { return a?.icon ?? 'p_star'; }
 
 // ===== 結算評語（依實際結果產生） =====
 /** 評語的種類：結算畫面只顯示 1 句最重要的（設計檢查 #6），其餘收進「本班細節」 */

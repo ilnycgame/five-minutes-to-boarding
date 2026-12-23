@@ -3,7 +3,7 @@ import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE } from '../art/skyMask';
 import type { Save, FlightResult, Destination } from '../types';
 import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
-import { ACHIEVEMENTS, RANK_REWARDS, commentLines } from '../progress';
+import { ACHIEVEMENTS, RANK_REWARDS, achievementIcon, commentLines } from '../progress';
 import { prepareFlight, holdPrepared, plannedCount, plannedPaxText } from '../flightPrep';
 import { missionRows, NO_MISSION_TEXT } from '../missionView';
 import { splitComment, boardableNote, delayText, resultDimensions, DIMENSION_TONE_TEXT, threeStarMissHint } from '../resultView';
@@ -379,7 +379,7 @@ export function Staff({ save, setSave, onBack }: { save: Save; setSave: (s: Save
               {ACHIEVEMENTS.map((a) => {
                 const got = (save.achievements || []).includes(a.id);
                 return (<div key={a.id} className={`ucard2 ${got ? '' : 'locked-ach'}`}>
-                  <div className="uc-icon"><Img k="p_star" className={got ? '' : 'star-off'} /></div>
+                  <div className={`uc-icon${a.icon ? ' uc-icon-badge' : ''}`}><Img k={achievementIcon(a)} className={got ? '' : 'star-off'} /></div>
                   <div className="uc-body"><div className="uc-name">{a.title}</div><div className="uc-now">{a.desc}</div></div>
                 </div>);
               })}
@@ -561,7 +561,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
             <div className="rw-coins"><Coin size={36} /><b>+{count}</b><small>遊戲幣{[doneMissions.length > 0 ? `任務 +${doneMissions.reduce((a, m) => a + m.reward, 0)}` : '', r.strollerCoins ? `機邊托運 +${r.strollerCoins}` : '', r.wheelchairCoins ? `輪椅交接 +${r.wheelchairCoins}` : ''].filter(Boolean).map((x, i, a) => (i === 0 ? '（含' : '') + x + (i === a.length - 1 ? '）' : '、')).join('')}</small></div>
             <div className="rw-xp"><b>EXP +{r.xp}</b>{rankUp && <span className="rankup2">升職！{rankUp}</span>}</div>
             <div className="rw-ach">
-              {achDefs.length ? <><span className="rw-ach-label">新成就</span>{achDefs.map((a) => <span key={a.id} className="ach-chip"><Img k="p_star" style={{ height: 22 }} />{a.title}</span>)}</> : <span className="muted small">這班沒有新成就，下一班再挑戰看看！</span>}
+              {achDefs.length ? <><span className="rw-ach-label">新成就</span>{achDefs.map((a) => <span key={a.id} className="ach-chip"><Img k={achievementIcon(a)} className={a.icon ? 'ach-badge' : undefined} style={{ height: 22 }} />{a.title}</span>)}</> : <span className="muted small">這班沒有新成就，下一班再挑戰看看！</span>}
             </div>
           </section>
           {reward && (<section className="r4-rank">
