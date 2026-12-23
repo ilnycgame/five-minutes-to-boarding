@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.13.3', date: '2026-12-23', channel: 'stable',
+    items: [
+      '「選擇今日航班」畫面新增「執勤形象」快選列，可以直接切換女／男地勤和已擁有的制服，不用再進「我的地勤」。',
+      '「第一天上班」教學畫面可以直接選擇女地勤或男地勤。',
+      '制服名稱更新為「冬季大衣款」，說明文字同步更新；遊戲規則、計分與價格維持不變。',
+    ],
+  },
+  {
     version: '6.13.2', date: '2026-12-23', channel: 'stable',
     items: [
       '第一波美術視覺強化：「登機證找不到」與「最後一刻的免稅品加購」換上專屬事件圖示。',
