@@ -2012,3 +2012,162 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .game2.scene-s_day.route-nyc .bg-img { filter: brightness(.86) saturate(.9) sepia(.10); }
 .game2.scene-s_day.route-nyc .scene-grade { background: linear-gradient(180deg, rgba(24,30,86,.50), rgba(70,46,70,.30)); mix-blend-mode: multiply; }
 .game2.scene-s_day.route-nyc .scene-grade::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 80% 70% at 52% 80%, rgba(255,186,90,.70), rgba(255,170,80,.18) 68%, rgba(255,170,80,0) 100%); mix-blend-mode: screen; }
+
+/* ===== 執勤形象快選列（選擇今日航班・左欄航班表下方）＋「第一天上班」女／男地勤切換（Iris 2026-12-23）===== */
+.sel-left { flex: 1.3; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.sel-left .fids-board { flex: 1 1 auto; min-height: 0; }
+.duty-look { flex-shrink: 0; background: #FFFBF8; border: 2px solid #F3E6E3; border-radius: 22px; padding: 6px 14px 8px; box-shadow: 0 2px 0 #F1E3DE, 0 8px 18px rgba(120,90,110,.10); display: flex; flex-direction: column; gap: 3px; }
+.dl-head { display: flex; align-items: center; gap: 10px; min-height: 18px; line-height: 18px; }
+.dl-title { font-weight: 900; font-size: 14px; color: #6B7A9C; letter-spacing: 1px; flex-shrink: 0; }
+.dl-hint { font-weight: 800; font-size: 13px; color: #C4617A; opacity: 0; transition: opacity .15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dl-hint.on { opacity: 1; }
+.dl-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dl-staff { display: flex; gap: 8px; flex-shrink: 0; }
+.dl-g { display: inline-flex; align-items: center; gap: 6px; height: 50px; padding: 3px 14px 3px 4px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 2px #E6DCD8; font-weight: 900; font-size: 19px; color: #45556C; transition: box-shadow .12s, background .12s; }
+.dl-g.on { background: #F2F8FF; box-shadow: 0 0 0 3px #7FB2E6, 0 4px 10px rgba(80,100,160,.18); }
+.dl-g-ava { width: 42px; height: 44px; border-radius: 50%; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; background: linear-gradient(#EAF4FF, #FFF6F3); flex-shrink: 0; }
+.dl-g-ava .staffimg { height: 64px; margin-top: 2px; }
+.dl-g:focus-visible, .dl-uni:focus-visible, .tut-staff-btn:focus-visible { outline: 3px solid #7E66C2; outline-offset: 2px; }
+.dl-sep { width: 2px; height: 34px; border-radius: 2px; background: #F0E2DC; flex-shrink: 0; }
+.dl-unis { display: flex; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; }
+.dl-uni { position: relative; width: 54px; height: 52px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 2px #E6DCD8; padding: 0; transition: box-shadow .12s, transform .08s; }
+.dl-uni.on { background: #FFF8E6; box-shadow: 0 0 0 3px #F2C46A, 0 4px 10px rgba(200,150,60,.22); }
+.dl-uni:active { transform: translateY(2px); }
+.dl-uni-ava { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; background: linear-gradient(180deg, #FFF6EE, #fff); }
+.dl-uni-ava::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--sw, #45556C); opacity: .85; }
+.dl-uni-ava .staffimg { height: 76px; margin-top: 1px; }
+.dl-uni.locked { cursor: default; }
+.dl-uni.locked .dl-uni-ava { filter: grayscale(1); opacity: .5; }
+.dl-uni.locked:active { transform: none; }
+.dl-lock { position: absolute; right: -4px; bottom: -4px; filter: drop-shadow(0 1px 1px rgba(60,60,80,.25)); }
+.dl-check { position: absolute; left: -5px; top: -5px; width: 18px; height: 18px; border-radius: 50%; background: #5DBB72; color: #fff; font-size: 12px; font-weight: 900; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+/* 桌機：航班列可稍微縮短，讓 5 條航班與快選列同時完整顯示 */
+
+/* 手機橫屏 */
+.m960 .sel-left { flex: 1; gap: 8px; }
+.m960 .duty-look { padding: 4px 8px 6px; border-radius: 18px; gap: 2px; }
+.m960 .dl-title, .m960 .dl-hint { font-size: var(--fmin); }
+.m960 .dl-row { gap: 8px; }
+.m960 .dl-staff { gap: 6px; }
+.m960 .dl-g { height: max(58px, var(--tap)); min-width: var(--tap); padding: 3px 10px 3px 3px; font-size: max(18px, var(--fbody)); gap: 4px; }
+.m960 .dl-g-ava { width: 44px; height: 46px; }
+.m960 .dl-g-ava .staffimg { height: 68px; }
+.m960 .dl-unis { gap: 8px; }
+.m960 .dl-uni { width: max(58px, var(--tap)); height: max(58px, var(--tap)); border-radius: 16px; }
+.m960 .dl-uni-ava .staffimg { height: 84px; }
+/* 極小螢幕（568×320）：航班表本來就會捲動，快選列改為單行、按鈕略縮但仍 ≥ 44 CSS px */
+.m960.tiny .sel-left { gap: 6px; }
+.m960.tiny .duty-look { flex-direction: row; align-items: center; gap: 8px; padding: 4px 8px; }
+.m960.tiny .dl-head { flex-direction: column; align-items: flex-start; gap: 0; max-width: 96px; }
+.m960.tiny .dl-hint { white-space: normal; line-height: 1.15; }
+.m960.tiny .dl-row { flex: 1; gap: 6px; }
+.m960.tiny .dl-g { height: max(50px, var(--tap)); padding-right: 8px; }
+.m960.tiny .dl-g-ava { width: 38px; height: 40px; }
+.m960.tiny .dl-g-ava .staffimg { height: 58px; }
+.m960.tiny .dl-uni { width: max(52px, var(--tap)); height: max(50px, var(--tap)); }
+.m960.tiny .dl-uni-ava .staffimg { height: 74px; }
+
+/* 「第一天上班」彈窗內的女／男地勤切換（方案 A） */
+.tut-staff { display: flex; align-items: center; gap: 10px; margin: -6px 0 14px; padding: 6px 12px 6px 14px; border-radius: 20px; background: linear-gradient(#EAF4FF, #FFF6F3); box-shadow: inset 0 0 0 2px #F1E6E2; width: fit-content; max-width: 100%; }
+.tut-staff-label { font-weight: 900; font-size: 17px; color: #6B7A9C; margin-right: 2px; white-space: nowrap; }
+.tut-staff-btn { display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 3px 16px 3px 4px; border-radius: 999px; background: rgba(255,255,255,.75); box-shadow: 0 0 0 2px #E6DCD8; font-weight: 900; font-size: 18px; color: #45556C; transition: box-shadow .12s, background .12s; }
+.tut-staff-btn.on { background: #fff; box-shadow: 0 0 0 3px #7FB2E6, 0 4px 10px rgba(80,100,160,.18); }
+.tut-staff-ava { width: 44px; height: 46px; border-radius: 50%; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; background: #fff; flex-shrink: 0; }
+.tut-staff-ava .staffimg { height: 66px; margin-top: 2px; }
+.m960 .tut-staff { margin: -2px 0 10px; padding: 4px 10px 4px 12px; gap: 8px; }
+.m960 .tut-staff-label { font-size: max(16px, var(--fbody)); }
+.m960 .tut-staff-btn { height: max(56px, var(--tap)); font-size: max(17px, var(--fbody)); }
+.m960 .tut2-body p { margin-bottom: 10px; }
+
+/* 修正：制服小圖示不被壓縮；手機改成單行（標籤在左），讓 844×390 的 5 條航班仍完整顯示 */
+.dl-g, .dl-uni, .dl-staff, .tut-staff-btn { flex-shrink: 0; }
+.frame:not(.m960) .sel-left .fb-row { flex: 0 1 82px; min-height: 60px; }
+.m960 .sel-left .fb-row { flex-shrink: 0; }
+.m960 .sel-left { gap: 8px; }
+.m960 .duty-look { flex-direction: row; align-items: center; gap: 8px; padding: 5px 8px; position: relative; }
+.m960 .dl-head { flex: 0 0 auto; max-width: 62px; }
+.m960 .dl-title { line-height: 1.2; letter-spacing: 0; }
+.m960 .dl-hint { position: absolute; left: 8px; right: 8px; top: -2px; transform: translateY(-100%); background: #FFF1F3; border-radius: 999px; padding: 1px 10px; box-shadow: 0 0 0 2px #F6D3DA; width: fit-content; max-width: calc(100% - 16px); }
+.m960 .dl-hint:not(.on) { display: none; }
+.m960 .dl-row { flex: 1; gap: 8px; justify-content: space-between; }
+.m960 .dl-unis { flex: 0 0 auto; gap: 7px; }
+.m960 .dl-sep { display: none; }
+.m960.tiny .dl-head { max-width: 58px; }
+.m960.tiny .dl-row { gap: 6px; }
+.m960.tiny .dl-staff { gap: 5px; }
+.m960.tiny .dl-unis { gap: 5px; }
+.m960.tiny .dl-g { padding-right: 7px; }
+/* 版面調整：改用 grid。.sel-body 直接子元素＝航班表、右欄詳情、快選列。桌機快選列在左欄航班表下方；手機橫屏快選列橫跨底部一列 */
+.sel-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.sel-body > .fids-board { grid-column: 1; grid-row: 1; min-height: 0; }
+.sel-body > .duty-look { grid-column: 1; grid-row: 2; }
+.sel-body > .card.sd { grid-column: 2; grid-row: 1 / span 2; }
+.frame:not(.m960) .sel-body > .fids-board .fb-row { flex: 0 1 82px; min-height: 60px; }
+.m960 .sel-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; row-gap: 8px; }
+.m960 .sel-body > .duty-look { grid-column: 1 / span 2; grid-row: 2; flex-direction: row; align-items: center; justify-content: center; gap: 14px; padding: 5px 12px; }
+.m960 .sel-body > .card.sd { grid-row: 1; }
+.m960 .sel-body > .fids-board .fb-row { flex-shrink: 0; }
+.m960 .duty-look .dl-head { max-width: none; }
+.m960 .duty-look .dl-row { flex: 0 0 auto; gap: 14px; justify-content: flex-start; }
+.m960 .duty-look .dl-sep { display: block; }
+.m960 .duty-look .dl-unis { gap: 10px; }
+.m960.tiny .sel-body { row-gap: 6px; }
+.m960.tiny .sel-body > .duty-look { gap: 12px; padding: 4px 12px; }
+.m960.tiny .duty-look .dl-row { gap: 12px; }
+/* 手機：未解鎖提示改在「執勤形象」標籤下方顯示，不遮住航班表 */
+.m960 .duty-look .dl-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+.m960 .duty-look .dl-hint { position: static; transform: none; background: none; box-shadow: none; padding: 0; max-width: 150px; white-space: normal; line-height: 1.15; }
+.m960 .duty-look .dl-hint:not(.on) { display: none; }
+.m960 .duty-look .dl-head { flex: 0 0 190px; width: 190px; }
+.m960 .duty-look .dl-hint { max-width: 190px; }
+.m960.tiny .duty-look .dl-head { flex-basis: 210px; width: 210px; }
+.m960.tiny .duty-look .dl-hint { max-width: 210px; }
+
+/* ===== 手機橫屏：執勤形象快選列移到頂列，「選擇今日航班」標題左側放女／男、右側放 4 套制服，把高度還給航班表與右欄（Iris 2026-12-23 驗收意見）===== */
+.m960 .sel-screen .sel-body { grid-template-rows: minmax(0, 1fr); row-gap: 0; }
+.m960 .sel-screen .sel-body > .card.sd { grid-row: 1; }
+.m960 .sel-screen .topbar .sheet-tag.big { padding-left: 12px; padding-right: 12px; }
+.m960 .sel-screen .sel-body > .duty-look { position: absolute; grid-row: 1; grid-column: 1 / span 2; left: 0; right: 0; top: -70px; height: 66px; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; border-radius: 0; display: block; pointer-events: none; z-index: 3; }
+.m960 .sel-screen .duty-look .dl-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.m960 .sel-screen .duty-look .dl-row { display: contents; }
+.m960 .sel-screen .duty-look .dl-sep { display: none; }
+.m960 .sel-screen .duty-look .dl-staff { position: absolute; top: 50%; transform: translateY(-50%); right: calc(50% + var(--dl-title-half, 80px) + 10px); display: flex; gap: 6px; pointer-events: auto; }
+.m960 .sel-screen .duty-look .dl-unis { position: absolute; top: 50%; transform: translateY(-50%); left: calc(50% + var(--dl-title-half, 80px) + 10px); display: flex; gap: 4px; pointer-events: auto; }
+.m960 .sel-screen .duty-look .dl-g { position: relative; width: var(--tap); min-width: 0; height: var(--tap); padding: 0; flex-direction: column; justify-content: flex-end; gap: 0; border-radius: 16px; overflow: visible; background: rgba(255,255,255,.85); }
+.m960 .sel-screen .duty-look .dl-g-ava { width: 100%; height: calc(100% - 17px); border-radius: 14px 14px 0 0; background: none; }
+.m960 .sel-screen .duty-look .dl-g-ava .staffimg { height: 150%; margin-top: 1px; }
+.m960 .sel-screen .duty-look .dl-g > span:last-child { font-size: var(--fmin); line-height: 17px; }
+.m960 .sel-screen .duty-look .dl-uni { width: var(--tap); height: var(--tap); border-radius: 16px; }
+.m960 .sel-screen .duty-look .dl-uni-ava .staffimg { height: 140%; }
+.m960 .sel-screen .duty-look .dl-lock { width: 20px; height: 20px; }
+/* 手機橫屏：標題靠左接在「返回」後面，右邊空出來的位置依序放 女／男 與 4 套制服（靠右、在遊戲幣左邊），各種手機寬度都不會重疊 */
+.m960 .sel-screen .topbar { justify-content: flex-start; gap: 12px; }
+.m960 .sel-screen .topbar .wallet2 { margin-left: auto; }
+.m960 .sel-screen .duty-look .dl-staff { left: auto; right: calc(var(--dl-wallet-w, 134px) + 12px + 4 * var(--tap) + 3 * 4px + 12px); }
+.m960 .sel-screen .duty-look .dl-unis { left: auto; right: calc(var(--dl-wallet-w, 134px) + 12px); }
+/* 觸控高度 var(--tap) 比頂列（66px）高時（如 568×320 的 78px）：按鈕貼齊畫面頂端，往下延伸到航班表上方的留白，不蓋到第一條航班 */
+.m960 .sel-screen .duty-look .dl-staff, .m960 .sel-screen .duty-look .dl-unis { top: max(0px, calc((66px - var(--tap)) / 2)); transform: none; }
+/* 手機的未解鎖提示：浮在頂列下方右側，不擋「開始登機作業」 */
+.m960 .sel-screen .duty-look .dl-hint { position: absolute; right: 12px; top: 70px; transform: none; clip: auto; width: auto; height: auto; max-width: 440px; overflow: visible; background: #FFF1F3; border-radius: 999px; padding: 3px 14px; box-shadow: 0 0 0 2px #F6D3DA, 0 4px 10px rgba(120,90,110,.15); white-space: nowrap; z-index: 5; }
+.m960 .sel-screen .duty-look .dl-hint:not(.on) { display: none; }
+/* 頂列裡的女／男按鈕：只放頭像（裁到上半身），「女／男」由 aria-label 提供，避免小按鈕裡文字被裁切 */
+.m960 .sel-screen .duty-look .dl-g > span:last-child { display: none; }
+.m960 .sel-screen .duty-look .dl-g-ava { height: 100%; border-radius: 14px; }
+.m960 .sel-screen .duty-look .dl-g-ava .staffimg { height: 135%; margin-top: 2px; }
+/* 提示泡泡改以整個頂列寬度定位（原本的 .dl-head 在手機被縮成 1px） */
+.m960 .sel-screen .duty-look .dl-head { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+.m960 .sel-screen .duty-look .dl-title { display: none; }
+.m960 .sel-screen .duty-look .dl-hint { left: auto; right: 12px; }
+/* 568×320 等矮螢幕：航班表上下留白與列距稍微收緊，讓 5 條航班（含換行的鎖定航線文字）都完整顯示，與 main 相同；列高與觸控範圍不變 */
+.m960.tiny .sel-screen .fids-board { padding-top: 4px; padding-bottom: 4px; gap: 4px; }
+
+/* 568×320 等 tiny 螢幕：--tap（78）比頂列到航班表的距離（約 70）高，按鈕本體（＝觸控範圍，維持 78×78）改為透明，外觀改畫在內部 66 高的頭像框上並貼齊頂端，不蓋到航班表標題列 */
+.m960.tiny .sel-screen .duty-look .dl-g, .m960.tiny .sel-screen .duty-look .dl-uni { background: transparent; box-shadow: none; }
+.m960.tiny .sel-screen .duty-look .dl-g-ava, .m960.tiny .sel-screen .duty-look .dl-uni-ava { position: absolute; left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 66px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 2px #E6DCD8; }
+.m960.tiny .sel-screen .duty-look .dl-g-ava { background: linear-gradient(#EAF4FF, #FFF6F3); }
+.m960.tiny .sel-screen .duty-look .dl-uni-ava { background: linear-gradient(180deg, #FFF6EE, #fff); }
+.m960.tiny .sel-screen .duty-look .dl-g.on .dl-g-ava { background: #F2F8FF; box-shadow: 0 0 0 3px #7FB2E6, 0 4px 10px rgba(80,100,160,.18); }
+.m960.tiny .sel-screen .duty-look .dl-uni.on .dl-uni-ava { background: #FFF8E6; box-shadow: 0 0 0 3px #F2C46A, 0 4px 10px rgba(200,150,60,.22); }
+.m960.tiny .sel-screen .duty-look .dl-g:focus-visible, .m960.tiny .sel-screen .duty-look .dl-uni:focus-visible { outline: none; }
+.m960.tiny .sel-screen .duty-look .dl-g:focus-visible .dl-g-ava, .m960.tiny .sel-screen .duty-look .dl-uni:focus-visible .dl-uni-ava { outline: 3px solid #7E66C2; outline-offset: 2px; }
+.m960.tiny .sel-screen .duty-look .dl-lock { bottom: auto; top: 48px; }

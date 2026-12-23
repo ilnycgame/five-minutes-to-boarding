@@ -21,7 +21,7 @@ export const DEFAULT_UNIFORM_ID: UniformId = 'u_navy';
 export const UNIFORMS: readonly UniformDef[] = [
   { id: 'u_navy', style: 'default', name: '經典海軍藍制服', cost: 0, color: '#45556C', desc: '入職配發的標準海軍藍西裝套裝' },
   { id: 'u_summer', style: 'summer', name: '夏季短袖款', cost: 200, color: '#89C4E8', desc: '淺藍短袖襯衫搭海軍藍裙／西褲，清爽俐落' },
-  { id: 'u_longhaul', style: 'longhaul', name: '長程線大衣款', cost: 300, color: '#C69D6B', desc: '駝色長風衣／深藍大衣配白襯衫，跨洋航線氣場' },
+  { id: 'u_longhaul', style: 'longhaul', name: '冬季大衣款', cost: 300, color: '#C69D6B', desc: '駝色長風衣／深藍大衣配白襯衫，冬天值勤暖呼呼' },
   { id: 'u_vintage', style: 'vintage', name: '復古航空風', cost: 300, color: '#7D2F3B', desc: '藥盒帽／船形帽與奶油滾邊套裝，經典黃金年代' },
 ] as const;
 

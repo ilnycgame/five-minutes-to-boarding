@@ -10,6 +10,7 @@ import { splitComment, boardableNote, delayText, resultDimensions, DIMENSION_TON
 import { routeBests, achievementProgress } from '../recordsView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import { UNIFORMS, getUniformDef, purchaseOrEquipUniform, rankAccessoryOf, resolveUniformId } from '../uniforms';
+import { DUTY_LOCK_HINT, pickStaff, quickEquipUniform, quickUniformChips } from '../dutyLook';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
 import { VERSION_TEXT, CHANNEL, CHANNEL_LABEL, RELEASE_DATE, COMMIT } from '../version';
@@ -152,9 +153,10 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
   }, [d.id, r]);
   useLayoutEffect(sdCheck, [save.challenge]);
   return (
-    <div className="screen paper">
+    <div className="screen paper sel-screen">
       <TopBar save={save} onBack={onBack} title="選擇今日航班" />
       <div className="sel-body">
+        {/* 執勤形象快選列（Iris 2026-12-23）：桌機放在左欄航班表下方；手機橫屏左欄放不下，改成橫跨左右欄的底部一列，「選航班 → 換裝 → 開始」 */}
         <div className="fids-board">
           <div className="fb-head"><span>航班</span><span>目的地</span><span>登機門</span><span>狀態</span></div>
           {DESTS.map((x) => {
@@ -169,6 +171,7 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
             );
           })}
         </div>
+        <DutyLookBar save={save} setSave={setSave} rank={r} />
         <div className="card sd">
           {/* Issue #30：詳情區底部的捲動漸層提示（下面還有內容時才顯示，捲到底淡出；不接收點擊） */}
           <div className="sd-scroll-wrap">
@@ -207,6 +210,82 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
           <div className={`sd-fade ${sdMore ? 'on' : ''}`} aria-hidden="true" />
           </div>
           <button className="ubtn u-start wide big" onClick={() => { audio.play('ok'); onStart(d); }}><Glyph name="plane" size={34} />開始登機作業</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 小鎖頭（灰階鎖頭用，純 SVG，不新增圖檔） */
+function LockIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg className="dl-lock" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7.5 10.5 V7.5 a4.5 4.5 0 0 1 9 0 v3" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+      <path d="M7.5 10.5 V7.5 a4.5 4.5 0 0 1 9 0 v3" fill="none" stroke="#6B7280" strokeWidth="2.4" strokeLinecap="round" />
+      <rect x="4.5" y="10" width="15" height="11" rx="3" fill="#8A93A3" stroke="#fff" strokeWidth="1.6" />
+      <circle cx="12" cy="15" r="1.6" fill="#fff" />
+    </svg>
+  );
+}
+
+/** 「執勤形象快選列」：女／男地勤一鍵切換＋已擁有制服快選；未解鎖制服灰階鎖頭，點了只顯示提示，不開購買流程 */
+function DutyLookBar({ save, setSave, rank }: { save: Save; setSave: (s: Save) => void; rank: number }) {
+  const chips = quickUniformChips(save);
+  const equipped = resolveUniformId(save.uniform, save.owned);
+  const [hint, setHint] = useState<string | null>(null);
+  const hintTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
+  const showHint = (name: string) => {
+    setHint(name);
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setHint(null), 2200);
+  };
+  const chooseStaff = (g: 'f' | 'm') => {
+    audio.play('click');
+    const ns = pickStaff(save, g);
+    if (ns !== save) setSave(ns);
+  };
+  const chooseUniform = (c: { id: string; name: string; owned: boolean }) => {
+    if (!c.owned) { audio.play('click'); showHint(c.name); return; }
+    const res = quickEquipUniform(save, c.id);
+    if (res.status === 'equipped') { audio.play('pop'); setSave(res.save); setHint(null); }
+  };
+  return (
+    <div className="duty-look" role="group" aria-label="執勤形象">
+      <div className="dl-head">
+        <span className="dl-title">執勤形象</span>
+        <span className={`dl-hint ${hint ? "on" : ""}`} role="status" aria-live="polite">{hint ? `${hint}：${DUTY_LOCK_HINT}` : ''}</span>
+      </div>
+      <div className="dl-row">
+        <div className="dl-staff" role="group" aria-label="執勤地勤">
+          {(['f', 'm'] as const).map((g) => (
+            <button key={g} type="button" className={`dl-g ${save.staff === g ? "on" : ""}`} aria-pressed={save.staff === g} data-duty-staff={g} aria-label={g === 'f' ? '女地勤' : '男地勤'} onClick={() => chooseStaff(g)}>
+              <span className="dl-g-ava"><StaffImg g={g} uniform={equipped} rank={rank} pose="welcome" /></span>
+              <span>{g === 'f' ? '女' : '男'}</span>
+            </button>
+          ))}
+        </div>
+        <span className="dl-sep" aria-hidden="true" />
+        <div className="dl-unis" role="group" aria-label="制服快選">
+          {chips.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={`dl-uni ${c.equipped ? "on" : ""} ${c.owned ? "" : "locked"}`}
+              aria-pressed={c.equipped}
+              aria-disabled={!c.owned || undefined}
+              aria-label={c.owned ? `換穿${c.name}` : `${c.name}（未解鎖，${DUTY_LOCK_HINT}）`}
+              title={c.owned ? c.name : `${c.name}：${DUTY_LOCK_HINT}`}
+              data-duty-uniform={c.id}
+              onClick={() => chooseUniform(c)}
+            >
+              <span className="dl-uni-ava" style={{ ['--sw' as any]: c.color }}>
+                <StaffImg g={save.staff} uniform={c.id} pose="welcome" />
+              </span>
+              {!c.owned && <LockIcon />}
+              {c.equipped && <span className="dl-check" aria-hidden="true">✓</span>}
+            </button>
+          ))}
         </div>
       </div>
     </div>
@@ -630,7 +709,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
 export const uniformColor = (_s: Save) => '#45556C';
 
 /** V6.3「第一天上班」入口：新玩家第一次按「開始值勤」時顯示（Issue #11） */
-export function TutorialIntro({ save, onStart, onSkip, onBack }: { save: Save; onStart: () => void; onSkip: () => void; onBack: () => void }) {
+export function TutorialIntro({ save, onStart, onSkip, onBack, onPickStaff }: { save: Save; onStart: () => void; onSkip: () => void; onBack: () => void; onPickStaff: (staff: 'f' | 'm') => void }) {
   const [confirm, setConfirm] = useState(false);
   const [backFromConfirm, setBackFromConfirm] = useState(false);
   const senpai = save.staff === 'm' ? 'staff_female' : 'staff_male';
@@ -647,6 +726,17 @@ export function TutorialIntro({ save, onStart, onSkip, onBack }: { save: Save; o
           <div className="tut-sub">東京航線｜5 位教學旅客</div>
           {!confirm ? (<>
             <p>歡迎加入登機門團隊！我是帶你的地勤前輩。今天先在東京 FM 102 登機門，陪你一位一位處理旅客。<b>教學不計時</b>，按錯也沒關係，我會告訴你原因。</p>
+            {/* 方案 A（Iris 2026-12-23）：全新存檔第一次上班前，直接在這個彈窗選女／男地勤，不另外跳彈窗 */}
+            <div className="tut-staff" role="group" aria-label="選擇執勤地勤">
+              <span className="tut-staff-label">選擇執勤地勤</span>
+              {(['f', 'm'] as const).map((g) => (
+                <button key={g} type="button" className={`tut-staff-btn ${save.staff === g ? "on" : ""}`} aria-pressed={save.staff === g} data-tut-staff={g}
+                  onClick={() => { audio.play('click'); if (save.staff !== g) onPickStaff(g); }}>
+                  <span className="tut-staff-ava"><StaffImg g={g} uniform={save.uniform} pose="welcome" /></span>
+                  <span>{g === 'f' ? '女地勤' : '男地勤'}</span>
+                </button>
+              ))}
+            </div>
             <div className="row gap">
               <button className="ubtn u-ghost tut-skip" onClick={() => { audio.play('click'); setConfirm(true); }}>跳過教學</button>
               <button className="ubtn u-start" data-autofocus onClick={() => { audio.play('click'); onStart(); }}>開始第一天上班</button>
