@@ -2143,8 +2143,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 /* 手機橫屏：標題靠左接在「返回」後面，右邊空出來的位置依序放 女／男 與 4 套制服（靠右、在遊戲幣左邊），各種手機寬度都不會重疊 */
 .m960 .sel-screen .topbar { justify-content: flex-start; gap: 12px; }
 .m960 .sel-screen .topbar .wallet2 { margin-left: auto; }
-.m960 .sel-screen .duty-look .dl-staff { left: auto; right: calc(var(--dl-wallet-w, 102px) + 12px + 4 * var(--tap) + 3 * 4px + 12px); }
-.m960 .sel-screen .duty-look .dl-unis { left: auto; right: calc(var(--dl-wallet-w, 102px) + 12px); }
+.m960 .sel-screen .duty-look .dl-staff { left: auto; right: calc(var(--dl-wallet-w, 134px) + 12px + 4 * var(--tap) + 3 * 4px + 12px); }
+.m960 .sel-screen .duty-look .dl-unis { left: auto; right: calc(var(--dl-wallet-w, 134px) + 12px); }
 /* 觸控高度 var(--tap) 比頂列（66px）高時（如 568×320 的 78px）：按鈕貼齊畫面頂端，往下延伸到航班表上方的留白，不蓋到第一條航班 */
 .m960 .sel-screen .duty-look .dl-staff, .m960 .sel-screen .duty-look .dl-unis { top: max(0px, calc((66px - var(--tap)) / 2)); transform: none; }
 /* 手機的未解鎖提示：浮在頂列下方右側，不擋「開始登機作業」 */

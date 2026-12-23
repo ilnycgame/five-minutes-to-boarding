@@ -197,6 +197,14 @@ async def main():
             check(f'全新存檔（{label}）：沒有 JS 錯誤', not errs, errs)
             await ctx.close()
 
+        # ---------- C0. 遊戲幣五位數時，手機頂列仍不重疊 ----------
+        for w, h in [(568, 320), (667, 375), (740, 360), (844, 390)]:
+            ctx, pg, errs = await open_page(b, w, h, True, {**VET, 'coins': 99999})
+            await pg.click('text=開始值勤'); await pg.wait_for_timeout(400)
+            L = await pg.evaluate(LAYOUT)
+            check(f'航班選擇 {w}×{h}：遊戲幣 99999 時快選列不與返回／標題／遊戲幣重疊', not L['topbarOverlap'], L['topbarOverlap'])
+            await ctx.close()
+
         # ---------- C. 三種尺寸截圖與版面 ----------
         for w, h, mob in VPS:
             ctx, pg, errs = await open_page(b, w, h, mob, VET)
