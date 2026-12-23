@@ -23,11 +23,38 @@ LAYOUT = """() => { const f = document.querySelector('.frame'); const fr = f.get
  const sels = ['.sel-body', '.fids-board', '.card.sd', '.sd .u-start', '.duty-look', '.dl-row', '.tut-intro', '.tut-staff', '.tut-intro .u-start', '.tut-intro .u-ghost'];
  for (const s of sels) { const e = document.querySelector(s); if (e) out.items[s] = R(e); }
  for (const e of document.querySelectorAll('.duty-look, .duty-look *, .tut-intro, .tut-intro *')) {
+   if (!e.getClientRects().length || e.clientWidth <= 1) continue; // 手機上刻意隱藏的標籤不算
    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' && !e.classList.contains('dl-hint')) out.overflow.push(e.className + ' sw=' + e.scrollWidth + ' cw=' + e.clientWidth);
  }
  out.btns = [...document.querySelectorAll('.duty-look button, .tut-staff button')].map((e) => ({ k: e.dataset.dutyStaff || e.dataset.dutyUniform || e.dataset.tutStaff, ...R(e), locked: e.classList.contains('locked'), on: e.classList.contains('on') }));
  const dl = document.querySelector('.duty-look'); if (dl) { out.dlScroll = [dl.scrollWidth, dl.clientWidth]; }
- const fb = document.querySelector('.fids-board'); if (fb) { const rows = [...document.querySelectorAll('.fb-row')]; out.rowsVisible = rows.filter((r) => r.getBoundingClientRect().bottom <= fb.getBoundingClientRect().bottom + 1).length; out.rows = rows.length; out.fbScroll = [fb.scrollHeight, fb.clientHeight]; }
+ if (document.querySelector('.duty-look')) {
+ const btEls = [...document.querySelectorAll('.duty-look button')];
+ out.btnBoxes = btEls.map((e) => ({ k: e.dataset.dutyStaff || e.dataset.dutyUniform, ...R(e) }));
+ out.hits = btEls.map((e) => { const r = e.getBoundingClientRect(); return { k: e.dataset.dutyStaff || e.dataset.dutyUniform, l: r.left, t: r.top, r: r.right, b: r.bottom, cssW: +r.width.toFixed(1), cssH: +r.height.toFixed(1) }; });
+ out.hitOverlap = [];
+ const others = [...document.querySelectorAll('.topbar .back2, .topbar .wallet2, .fb-row')].map((e) => ({ k: e.className, r: e.getBoundingClientRect() }));
+ for (let i = 0; i < out.hits.length; i++) { const a = out.hits[i];
+   for (let j = i + 1; j < out.hits.length; j++) { const b = out.hits[j]; if (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5) out.hitOverlap.push(a.k + '/' + b.k); }
+   for (const o of others) { const q = o.r; if (a.l < q.right - 0.5 && q.left < a.r - 0.5 && a.t < q.bottom - 0.5 && q.top < a.b - 0.5) out.hitOverlap.push(a.k + '/' + o.k); } }
+ const tb = ['.topbar .back2', '.topbar .sheet-tag', '.topbar .wallet2'].map((q) => ({ k: q, r: document.querySelector(q).getBoundingClientRect() }));
+ out.topbarOverlap = [];
+ for (const b of btEls) { const a = b.getBoundingClientRect(); for (const o of tb) { const q = o.r; if (a.left < q.right - 0.5 && q.left < a.right - 0.5 && a.top < q.bottom - 0.5 && q.top < a.bottom - 0.5) out.topbarOverlap.push((b.dataset.dutyStaff || b.dataset.dutyUniform) + '/' + o.k); } }
+ out.title = R(document.querySelector('.topbar .sheet-tag'));
+ out.topbar = R(document.querySelector('.topbar')); }
+ if (document.querySelector('.duty-look')) {
+ // 外觀框：按鈕本身；tiny 螢幕外觀改畫在內部頭像框（按鈕本體透明、仍是觸控範圍）
+ out.visual = [...document.querySelectorAll('.duty-look button')].map((e) => { const inner = e.querySelector('.dl-g-ava, .dl-uni-ava'); const useInner = inner && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'; const r = (useInner ? inner : e).getBoundingClientRect(); return { k: e.dataset.dutyStaff || e.dataset.dutyUniform, l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+ const hd = document.querySelector('.fb-head').getBoundingClientRect(); const bd = document.querySelector('.fids-board').getBoundingClientRect();
+ out.visualOverlap = [];
+ for (const v of out.visual) { if (v.l < hd.right - 0.5 && hd.left < v.r - 0.5 && v.t < hd.bottom - 0.5 && hd.top < v.b - 0.5) out.visualOverlap.push(v.k + '/.fb-head'); else if (v.t < bd.bottom && bd.top < v.b - 0.5 && v.l < bd.right && bd.left < v.r) out.visualOverlap.push(v.k + '/.fids-board'); }
+ }
+ const fb = document.querySelector('.fids-board'); if (fb) { const rows = [...document.querySelectorAll('.fb-row')]; const fbr = fb.getBoundingClientRect();
+   const frac = rows.map((rw) => { const q = rw.getBoundingClientRect(); return Math.max(0, Math.min(q.bottom, fbr.bottom - 2) - Math.max(q.top, fbr.top)) / q.height; });
+   out.rowFrac = frac.map((v) => +v.toFixed(2)); out.rowsVisible = frac.filter((v) => v > 0.98).length; out.rows = rows.length; out.fbScroll = [fb.scrollHeight, fb.clientHeight];
+   out.stateClip = rows.filter((rw) => { const st = rw.querySelector('.fb-state'); if (!st) return false; const a = st.getBoundingClientRect(), b = rw.getBoundingClientRect(); return st.scrollWidth > st.clientWidth + 1 || a.bottom > b.bottom + 0.5 || a.top < b.top - 0.5 || a.right > b.right + 0.5; }).map((rw) => rw.textContent.trim());
+   const sd = document.querySelector('.sd-scroll'); const m = document.querySelector('.sd-missions');
+   if (m && sd) { const a = m.getBoundingClientRect(), q = sd.getBoundingClientRect(); out.missionsVisible = +(Math.max(0, Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top)) / a.height).toFixed(2); } }
  // 元素是否超出畫面框
  out.outside = out.btns.filter((b) => b.l < -0.5 || b.t < -0.5 || b.r > f.offsetWidth + 0.5 || b.b > f.offsetHeight + 0.5).map((b) => b.k);
  const st = document.querySelector('.sd .u-start'); if (st) { const r = st.getBoundingClientRect(); out.startVisible = r.top >= fr.top && r.bottom <= fr.bottom + 1; }
@@ -49,23 +76,33 @@ async def tap(pg, sel, mob):
     else: await pg.click(sel)
     await pg.wait_for_timeout(250)
 
-def layout_checks(label, L, mob, kind):
+def layout_checks(label, L, mob, kind, w=0):
     check(f'{label}：頁面沒有水平溢出', not L['docOX'])
     check(f'{label}：快選元件內部沒有水平溢出', not L['overflow'], L['overflow'])
     check(f'{label}：按鈕都在畫面框內', not L['outside'], L['outside'])
     if kind == 'select':
         d = L['items']['.duty-look']
-        check(f'{label}：快選列內容寬度不超過自身', L['dlScroll'][0] <= L['dlScroll'][1] + 1, L['dlScroll'])
         check(f'{label}：「開始登機作業」完整可見、不用捲動', L.get('startVisible'))
+        check(f'{label}：鎖定航線的「需：…」文字沒有被裁切或超出該列', not L['stateClip'], L['stateClip'])
+        check(f'{label}：快選列觸控範圍彼此不重疊、也不與返回／遊戲幣／航班列重疊', not L['hitOverlap'], L['hitOverlap'])
+        check(f'{label}：快選列外觀不蓋到航班表或航班表標題列', not L['visualOverlap'], L['visualOverlap'])
         if mob:
-            small = [b['k'] for b in L['btns'] if b['cssH'] < 44 or b['cssW'] < 44]
-            check(f'{label}：快選列按鈕觸控範圍 ≥ 44 CSS px', not small, [(b['k'], round(b['cssW'], 1), round(b['cssH'], 1)) for b in L['btns']])
-            sd = L['items']['.card.sd']
-            check(f'{label}：快選列在左右兩欄下方、不與右欄重疊', d['t'] >= sd['b'] - 1, (d['t'], sd['b']))
+            small = [b['k'] for b in L['hits'] if b['cssH'] < 44 or b['cssW'] < 44]
+            check(f'{label}：快選列按鈕觸控範圍 ≥ 44 CSS px', not small, [(b['k'], b['cssW'], b['cssH']) for b in L['hits']])
+            tbar = L['topbar']
+            check(f'{label}：快選列位於頂列（不與返回／標題／遊戲幣重疊）', all(b['t'] >= -0.5 and b['b'] <= tbar['b'] + 14 for b in L['btnBoxes']) and not L['topbarOverlap'], (L['topbarOverlap'], [(b['k'], round(b['t'], 1), round(b['b'], 1)) for b in L['btnBoxes']]))
+            if w <= 600:
+                check(f'{label}：5 條航班完整可見（main 實測也是 5 條）', L['rowsVisible'] >= 5, f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
+                check(f'{label}：右欄「本班任務」可見比例不低於 main（main 實測 0.74）', (L.get('missionsVisible') or 0) >= 0.74, L.get('missionsVisible'))
+            else:
+                check(f'{label}：5 條航班全部完整可見（紐約不被裁切）', L['rowsVisible'] == 5, f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
+                check(f'{label}：右欄「本班任務」完整可見', (L.get('missionsVisible') or 0) >= 0.99, L.get('missionsVisible'))
         else:
+            check(f'{label}：快選列內容寬度不超過自身', L['dlScroll'][0] <= L['dlScroll'][1] + 1, L['dlScroll'])
             fb = L['items']['.fids-board']
             check(f'{label}：快選列位於左欄航班表下方', d['t'] >= fb['b'] - 1 and abs(d['l'] - fb['l']) < 1, (d['t'], fb['b']))
-        check(f'{label}：航班列可見數', True, f"{L['rowsVisible']}/{L['rows']} scroll={L['fbScroll']}")
+            check(f'{label}：標題「選擇今日航班」仍置中', abs((L['title']['l'] + L['title']['r']) / 2 - L['fw'] / 2) < 8, ((L['title']['l'] + L['title']['r']) / 2, L['fw'] / 2))
+            check(f'{label}：5 條航班全部完整可見', L['rowsVisible'] == 5, f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
     else:
         t = L['items'].get('.tut-intro')
         check(f'{label}：「第一天上班」彈窗完整在畫面內', t and t['l'] >= -0.5 and t['t'] >= -0.5 and t['r'] <= L['fw'] + 0.5 and t['b'] <= L['fh'] + 0.5, t)
@@ -165,10 +202,13 @@ async def main():
             ctx, pg, errs = await open_page(b, w, h, mob, VET)
             await pg.click('text=開始值勤'); await pg.wait_for_timeout(500)
             L = await pg.evaluate(LAYOUT)
-            layout_checks(f'航班選擇 {w}×{h}', L, mob, 'select')
+            layout_checks(f'航班選擇 {w}×{h}', L, mob, 'select', w)
             await pg.screenshot(path=OUT + f'select_{w}x{h}.png')
             await pg.click('[data-duty-uniform="u_vintage"]', force=True); await pg.wait_for_timeout(300)
             await pg.screenshot(path=OUT + f'select_locked_hint_{w}x{h}.png')
+            H = await pg.evaluate("""() => { const e = document.querySelector('.dl-hint'); const r = e.getBoundingClientRect(); const st = document.querySelector('.sd .u-start').getBoundingClientRect(); const shown = e.classList.contains('on') && getComputedStyle(e).display !== 'none' && r.width > 20; const overlap = r.left < st.right && st.left < r.right && r.top < st.bottom && st.top < r.bottom; return { shown, text: e.textContent, overlap, inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, w: Math.round(r.width) }; }""")
+            check(f'航班選擇 {w}×{h}：未解鎖提示清楚顯示且在畫面內', H['shown'] and '需至「我的地勤」解鎖' in H['text'] and H['inView'], H)
+            check(f'航班選擇 {w}×{h}：未解鎖提示不遮住「開始登機作業」', not H['overlap'], H)
             s = await save_of(pg)
             check(f'航班選擇 {w}×{h}：點未解鎖制服不會換穿', s['uniform'] == 'u_navy', s['uniform'])
             await tap(pg, '[data-duty-staff="m"]', mob)
@@ -181,11 +221,11 @@ async def main():
             ctx, pg, errs = await open_page(b, w, h, mob, None)
             await pg.click('text=開始值勤'); await pg.wait_for_timeout(500)
             L = await pg.evaluate(LAYOUT)
-            layout_checks(f'第一天上班 {w}×{h}', L, mob, 'intro')
+            layout_checks(f'第一天上班 {w}×{h}', L, mob, 'intro', w)
             await pg.screenshot(path=OUT + f'intro_{w}x{h}.png')
             await tap(pg, '[data-tut-staff="m"]', mob)
             L = await pg.evaluate(LAYOUT)
-            layout_checks(f'第一天上班（男地勤）{w}×{h}', L, mob, 'intro')
+            layout_checks(f'第一天上班（男地勤）{w}×{h}', L, mob, 'intro', w)
             await pg.screenshot(path=OUT + f'intro_male_{w}x{h}.png')
             check(f'第一天上班 {w}×{h}：沒有 JS 錯誤', not errs, errs)
             await ctx.close()

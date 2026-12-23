@@ -2122,3 +2122,52 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .duty-look .dl-hint { max-width: 190px; }
 .m960.tiny .duty-look .dl-head { flex-basis: 210px; width: 210px; }
 .m960.tiny .duty-look .dl-hint { max-width: 210px; }
+
+/* ===== 手機橫屏：執勤形象快選列移到頂列，「選擇今日航班」標題左側放女／男、右側放 4 套制服，把高度還給航班表與右欄（Iris 2026-12-23 驗收意見）===== */
+.m960 .sel-screen .sel-body { grid-template-rows: minmax(0, 1fr); row-gap: 0; }
+.m960 .sel-screen .sel-body > .card.sd { grid-row: 1; }
+.m960 .sel-screen .topbar .sheet-tag.big { padding-left: 12px; padding-right: 12px; }
+.m960 .sel-screen .sel-body > .duty-look { position: absolute; grid-row: 1; grid-column: 1 / span 2; left: 0; right: 0; top: -70px; height: 66px; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; border-radius: 0; display: block; pointer-events: none; z-index: 3; }
+.m960 .sel-screen .duty-look .dl-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.m960 .sel-screen .duty-look .dl-row { display: contents; }
+.m960 .sel-screen .duty-look .dl-sep { display: none; }
+.m960 .sel-screen .duty-look .dl-staff { position: absolute; top: 50%; transform: translateY(-50%); right: calc(50% + var(--dl-title-half, 80px) + 10px); display: flex; gap: 6px; pointer-events: auto; }
+.m960 .sel-screen .duty-look .dl-unis { position: absolute; top: 50%; transform: translateY(-50%); left: calc(50% + var(--dl-title-half, 80px) + 10px); display: flex; gap: 4px; pointer-events: auto; }
+.m960 .sel-screen .duty-look .dl-g { position: relative; width: var(--tap); min-width: 0; height: var(--tap); padding: 0; flex-direction: column; justify-content: flex-end; gap: 0; border-radius: 16px; overflow: visible; background: rgba(255,255,255,.85); }
+.m960 .sel-screen .duty-look .dl-g-ava { width: 100%; height: calc(100% - 17px); border-radius: 14px 14px 0 0; background: none; }
+.m960 .sel-screen .duty-look .dl-g-ava .staffimg { height: 150%; margin-top: 1px; }
+.m960 .sel-screen .duty-look .dl-g > span:last-child { font-size: var(--fmin); line-height: 17px; }
+.m960 .sel-screen .duty-look .dl-uni { width: var(--tap); height: var(--tap); border-radius: 16px; }
+.m960 .sel-screen .duty-look .dl-uni-ava .staffimg { height: 140%; }
+.m960 .sel-screen .duty-look .dl-lock { width: 20px; height: 20px; }
+/* 手機橫屏：標題靠左接在「返回」後面，右邊空出來的位置依序放 女／男 與 4 套制服（靠右、在遊戲幣左邊），各種手機寬度都不會重疊 */
+.m960 .sel-screen .topbar { justify-content: flex-start; gap: 12px; }
+.m960 .sel-screen .topbar .wallet2 { margin-left: auto; }
+.m960 .sel-screen .duty-look .dl-staff { left: auto; right: calc(var(--dl-wallet-w, 102px) + 12px + 4 * var(--tap) + 3 * 4px + 12px); }
+.m960 .sel-screen .duty-look .dl-unis { left: auto; right: calc(var(--dl-wallet-w, 102px) + 12px); }
+/* 觸控高度 var(--tap) 比頂列（66px）高時（如 568×320 的 78px）：按鈕貼齊畫面頂端，往下延伸到航班表上方的留白，不蓋到第一條航班 */
+.m960 .sel-screen .duty-look .dl-staff, .m960 .sel-screen .duty-look .dl-unis { top: max(0px, calc((66px - var(--tap)) / 2)); transform: none; }
+/* 手機的未解鎖提示：浮在頂列下方右側，不擋「開始登機作業」 */
+.m960 .sel-screen .duty-look .dl-hint { position: absolute; right: 12px; top: 70px; transform: none; clip: auto; width: auto; height: auto; max-width: 440px; overflow: visible; background: #FFF1F3; border-radius: 999px; padding: 3px 14px; box-shadow: 0 0 0 2px #F6D3DA, 0 4px 10px rgba(120,90,110,.15); white-space: nowrap; z-index: 5; }
+.m960 .sel-screen .duty-look .dl-hint:not(.on) { display: none; }
+/* 頂列裡的女／男按鈕：只放頭像（裁到上半身），「女／男」由 aria-label 提供，避免小按鈕裡文字被裁切 */
+.m960 .sel-screen .duty-look .dl-g > span:last-child { display: none; }
+.m960 .sel-screen .duty-look .dl-g-ava { height: 100%; border-radius: 14px; }
+.m960 .sel-screen .duty-look .dl-g-ava .staffimg { height: 135%; margin-top: 2px; }
+/* 提示泡泡改以整個頂列寬度定位（原本的 .dl-head 在手機被縮成 1px） */
+.m960 .sel-screen .duty-look .dl-head { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+.m960 .sel-screen .duty-look .dl-title { display: none; }
+.m960 .sel-screen .duty-look .dl-hint { left: auto; right: 12px; }
+/* 568×320 等矮螢幕：航班表上下留白與列距稍微收緊，讓 5 條航班（含換行的鎖定航線文字）都完整顯示，與 main 相同；列高與觸控範圍不變 */
+.m960.tiny .sel-screen .fids-board { padding-top: 4px; padding-bottom: 4px; gap: 4px; }
+
+/* 568×320 等 tiny 螢幕：--tap（78）比頂列到航班表的距離（約 70）高，按鈕本體（＝觸控範圍，維持 78×78）改為透明，外觀改畫在內部 66 高的頭像框上並貼齊頂端，不蓋到航班表標題列 */
+.m960.tiny .sel-screen .duty-look .dl-g, .m960.tiny .sel-screen .duty-look .dl-uni { background: transparent; box-shadow: none; }
+.m960.tiny .sel-screen .duty-look .dl-g-ava, .m960.tiny .sel-screen .duty-look .dl-uni-ava { position: absolute; left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 66px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 2px #E6DCD8; }
+.m960.tiny .sel-screen .duty-look .dl-g-ava { background: linear-gradient(#EAF4FF, #FFF6F3); }
+.m960.tiny .sel-screen .duty-look .dl-uni-ava { background: linear-gradient(180deg, #FFF6EE, #fff); }
+.m960.tiny .sel-screen .duty-look .dl-g.on .dl-g-ava { background: #F2F8FF; box-shadow: 0 0 0 3px #7FB2E6, 0 4px 10px rgba(80,100,160,.18); }
+.m960.tiny .sel-screen .duty-look .dl-uni.on .dl-uni-ava { background: #FFF8E6; box-shadow: 0 0 0 3px #F2C46A, 0 4px 10px rgba(200,150,60,.22); }
+.m960.tiny .sel-screen .duty-look .dl-g:focus-visible, .m960.tiny .sel-screen .duty-look .dl-uni:focus-visible { outline: none; }
+.m960.tiny .sel-screen .duty-look .dl-g:focus-visible .dl-g-ava, .m960.tiny .sel-screen .duty-look .dl-uni:focus-visible .dl-uni-ava { outline: 3px solid #7E66C2; outline-offset: 2px; }
+.m960.tiny .sel-screen .duty-look .dl-lock { bottom: auto; top: 48px; }
