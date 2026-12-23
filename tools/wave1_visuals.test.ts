@@ -1,0 +1,54 @@
+// 第一波美術視覺強化（Iris 2026-12-23）單元測試：新事件專屬圖示、4 個新成就專屬徽章、5 條航線背景氛圍 CSS
+// npx esbuild tools/wave1_visuals.test.ts --bundle --platform=node --loader:.png=dataurl --loader:.webp=dataurl | node
+// （PNG 以 dataurl 載入，才能比較兩張圖是否為不同素材）
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { ART } from '../src/art';
+import { ACHIEVEMENTS, achievementIcon } from '../src/progress';
+import { DESTS } from '../src/data';
+
+let fail = 0;
+const ok = (name: string, cond: boolean, info = '') => {
+  console.log((cond ? 'PASS ' : 'FAIL ') + name + (info ? ' ' + info : ''));
+  if (!cond) fail++;
+};
+const isImg = (v: unknown) => typeof v === 'string' && (v as string).length > 0;
+
+// 1. 新事件專屬圖示
+ok('ART.ev_dutyFree 已定義', isImg(ART.ev_dutyFree) && isImg(ART.ev_bigBag));
+ok('ART.ev_lostPass 已定義', isImg(ART.ev_lostPass) && isImg(ART.ev_scanFail));
+ok('ev_dutyFree 不再複用 ev_bigBag', ART.ev_dutyFree !== ART.ev_bigBag);
+ok('ev_lostPass 不再複用 ev_scanFail', ART.ev_lostPass !== ART.ev_scanFail);
+
+// 2. 成就徽章
+const expectBadge: Record<string, string> = {
+  seoul_shopper: 'badge_seoul_shopper',
+  find_everywhere: 'badge_lost_found',
+  jfk_gatekeeper: 'badge_jfk_gatekeeper',
+  transcontinental_master: 'badge_global_master',
+};
+for (const [id, key] of Object.entries(expectBadge)) {
+  const a = ACHIEVEMENTS.find((x) => x.id === id);
+  ok(`成就 ${id} 使用專屬徽章 ${key}`, !!a && achievementIcon(a) === key && isImg((ART as Record<string, string>)[key]));
+}
+const older = ACHIEVEMENTS.filter((a) => !(a.id in expectBadge));
+ok('既有成就沿用星星 p_star', older.length === ACHIEVEMENTS.length - 4 && older.every((a) => !a.icon && achievementIcon(a) === 'p_star'), `older=${older.length}`);
+ok('achievementIcon(undefined) 回傳 p_star', achievementIcon(undefined) === 'p_star');
+const menus = readFileSync(resolve(process.cwd(), 'src/screens/Menus.tsx'), 'utf8');
+ok('成就分頁使用 achievementIcon', /tab === 'ach'[\s\S]*?achievementIcon\(a\)/.test(menus));
+ok('結算「新成就」晶片使用 achievementIcon', /className="ach-chip"><Img k=\{achievementIcon\(a\)\}/.test(menus));
+
+// 3. 航線背景氛圍 CSS
+const css = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
+const ids = DESTS.map((d) => d.id);
+ok('航線 id 為 tyo/sel/bkk/par/nyc', ['tyo', 'sel', 'bkk', 'par', 'nyc'].every((x) => ids.includes(x)) && ids.length === 5, ids.join(','));
+for (const id of ['tyo', 'sel', 'bkk', 'par', 'nyc']) {
+  ok(`CSS 有 .game2.scene-s_day.route-${id} 的背景調色與疊色`, css.includes(`.game2.scene-s_day.route-${id} .bg-img`) && css.includes(`.game2.scene-s_day.route-${id} .scene-grade`));
+}
+const routeRules = css.split('\n').filter((l) => /\.route-(tyo|sel|bkk|par|nyc)\b/.test(l));
+ok('所有航線調色規則都限定 .game2.scene-s_day（不影響黃昏／夜間場景）', routeRules.length > 0 && routeRules.every((l) => l.trim().startsWith('.game2.scene-s_day.route-')), `rules=${routeRules.length}`);
+const game = readFileSync(resolve(process.cwd(), 'src/screens/Game.tsx'), 'utf8');
+ok('Game.tsx 的 .game2 加上 route-${dest.id}', game.includes('game2 scene-${save.scene} route-${dest.id}'));
+
+console.log(`\nSUMMARY ${fail === 0 ? 'ALL PASS' : fail + ' FAIL'}`);
+process.exit(fail ? 1 : 0);

@@ -1986,3 +1986,29 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   border-color: #E65C6E !important;
   animation: jfkUrgentPulse 1.3s ease-in-out infinite;
 }
+
+/* ===== 第一波美術視覺強化（Iris 2026-12-23）===== */
+/* 成就專屬徽章（128×128 正方形）：在成就卡圖框與結算「新成就」晶片內等比例縮放，不變形 */
+.uc-icon.uc-icon-badge img { width: 64px; height: 64px; object-fit: contain; }
+.m960 .uc-icon.uc-icon-badge img { width: 50px; height: 50px; }
+.ach-chip img.ach-badge { width: 22px; height: 22px; object-fit: contain; }
+
+/* 5 條航線背景氛圍：只在預設白天場景（.scene-s_day）套用，玩家購買的黃昏／夜間場景維持原本外觀。
+   調色只套在兩張 .bg-img（底圖與 .bg-fg 前景遮罩）與 .scene-grade 疊色層；地勤、旅客、櫃檯在 DOM 中位於其後，不會被染色。 */
+/* 東京 NRT：晨間簡潔感：清爽偏冷的晨光、空氣感天空 */
+.game2.scene-s_day.route-tyo .bg-img { filter: saturate(.90) brightness(1.05) contrast(1.03); }
+.game2.scene-s_day.route-tyo .scene-grade { background: linear-gradient(180deg, rgba(176,220,255,.34), rgba(236,247,255,.14)); mix-blend-mode: screen; }
+/* 首爾 ICN：明亮購物熱線：明亮、活潑、略帶粉彩的現代航廈光感 */
+.game2.scene-s_day.route-sel .bg-img { filter: saturate(1.22) brightness(1.06) contrast(1.03); }
+.game2.scene-s_day.route-sel .scene-grade { background: linear-gradient(180deg, rgba(255,180,220,.50), rgba(190,245,225,.34)); mix-blend-mode: soft-light; }
+/* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
+.game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
+.game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
+/* 巴黎 CDG：優雅柔光長程：柔和薰衣草與香檳色的長程線氛圍 */
+.game2.scene-s_day.route-par .bg-img { filter: saturate(.86) brightness(1.03); }
+.game2.scene-s_day.route-par .scene-grade { background: linear-gradient(180deg, rgba(206,170,240,.30), rgba(255,214,186,.24)); mix-blend-mode: multiply; }
+.game2.scene-s_day.route-par .scene-grade::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(214,186,246,.42), rgba(255,226,200,.34)); mix-blend-mode: soft-light; }
+/* 紐約 JFK：紅眼偏暗暖黃燈光：整體偏暗的夜航氛圍，地面與室內帶暖金黃燈光 */
+.game2.scene-s_day.route-nyc .bg-img { filter: brightness(.86) saturate(.9) sepia(.10); }
+.game2.scene-s_day.route-nyc .scene-grade { background: linear-gradient(180deg, rgba(24,30,86,.50), rgba(70,46,70,.30)); mix-blend-mode: multiply; }
+.game2.scene-s_day.route-nyc .scene-grade::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 80% 70% at 52% 80%, rgba(255,186,90,.70), rgba(255,170,80,.18) 68%, rgba(255,170,80,0) 100%); mix-blend-mode: screen; }

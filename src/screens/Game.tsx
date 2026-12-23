@@ -1143,7 +1143,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   if (T && tutKey !== lastTutKey.current) { lastTutKey.current = tutKey; if (nudge) window.setTimeout(() => setNudge(null), 0); }
 
   return (
-    <div className={`game2 scene-${save.scene}`}>
+    <div className={`game2 scene-${save.scene} route-${dest.id}`}>
       {/* ===== 場景層 ===== */}
       <div className="world">
         {/* Issue #24：手機長螢幕加寬時，整個場景往右平移（--wxl），背景圖兩側露出更多；桌面與 16:9 不變 */}
