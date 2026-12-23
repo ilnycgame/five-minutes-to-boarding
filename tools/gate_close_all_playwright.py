@@ -92,10 +92,10 @@ async def main():
                 check(f'{tag} {city} B：人數恆等式成立', identity(r), r)
                 check(f'{tag} {city} B 沒有程式錯誤', not errs, errs)
                 await ctx.close()
-        # ===== C. Issue #45 方案 B：叫不來的未到旅客（只在沒有協尋的航線：東京、首爾、曼谷，每班 30%）=====
+        # ===== C. Issue #45 方案 B：叫不來的未到旅客（只在沒有協尋的航線：東京、首爾、曼谷，每班 50%）=====
         for rid, city in CITIES[:3]:
             pg = ctx = None
-            for attempt in range(25):  # 30% 機率，開到有為止
+            for attempt in range(25):  # 50% 機率，開到有為止
                 ctx, pg, errs = await ctx_with(b, REL)
                 await start(pg, city); await pg.wait_for_timeout(200)
                 if await ev(pg, "__fmb.late.some((p) => p.unreachable)"): break
