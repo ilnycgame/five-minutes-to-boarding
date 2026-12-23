@@ -52,6 +52,9 @@ export function SearchPanel(p: SearchPanelProps) {
   const idle = crewIdle(p.crew);
   const busyEta = idle ? 0 : crewEta(p.crew, p.t, p.rpg);
   const tight = p.remainSec < NO_SHOW.DISPATCH_COST + NO_SHOW.OPTIMAL_SEARCH_SEC + FINAL_CALL.ARRIVE_CUTOFF;
+  const odds =
+    `選對：${NO_SHOW.DISPATCH_COST + NO_SHOW.OPTIMAL_SEARCH_SEC} 秒・找到率 ${Math.round(NO_SHOW.OPTIMAL_FOUND_RATE * 100)}%` +
+    `｜選錯：${NO_SHOW.DISPATCH_COST + NO_SHOW.NON_OPTIMAL_SEARCH_SEC} 秒・找到率 ${Math.round(NO_SHOW.NON_OPTIMAL_FOUND_RATE * 100)}%`;
 
   return (
     <>
@@ -77,8 +80,8 @@ export function SearchPanel(p: SearchPanelProps) {
           </div>
           <div className="sp-clue-sub">
             {tight
-              ? '剩餘時間緊迫，選對符合線索的方法（約 30 秒）才較有機會趕上；找到後仍要掃證。'
-              : '依線索選對方法較快（約 30 秒）且找到率更高；每班限選 1 次協尋，倒數繼續。'}
+              ? <><span className="sp-odds">剩餘時間緊迫｜{odds}。</span><span className="sp-note">找到後仍要掃證。</span></>
+              : <><span className="sp-odds">{odds}。</span><span className="sp-note">每班限選 1 次協尋，倒數繼續。</span></>}
           </div>
         </div>
 
