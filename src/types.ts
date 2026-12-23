@@ -20,7 +20,7 @@ export interface Look {
 
 export type IssueId =
   | 'wrongGate' | 'scanFail' | 'dupSeat' | 'bigBag' | 'seatChange'
-  | 'late' | 'passport' | 'wheelchair';
+  | 'late' | 'passport' | 'wheelchair' | 'lostPass' | 'dutyFree';
 
 export type GlobalEventId = 'gateChange' | 'captain';
 export type EventId = IssueId | GlobalEventId;
@@ -131,6 +131,7 @@ export interface Destination {
   globals: GlobalEventId[];
   challenge?: string;
   color: string;
+  trait: string;
   blurb: string;
   reward: number;
   kinds: PaxKind[];
@@ -156,7 +157,7 @@ export interface Save {
   wheelchairTutorial?: 'done';
   staff: 'f' | 'm';
   achievements: string[];
-  stats: { assisted: number; stories: number; routes: string[] };
+  stats: { assisted: number; stories: number; routes: string[]; lostPassHelped?: number };
   challenge: boolean; // 主管挑戰模式
 }
 
@@ -217,6 +218,11 @@ export interface FlightResult {
   wheelchairPending?: number;
   /** 航班中途已解鎖並寫入存檔的成就（例：第一次交接娃娃車），結算畫面一起顯示 */
   midAch?: string[];
+  /** 第一波輕量版：本班免稅品／行李事件處理次數、找不到登機證成功登機人數、紐約二次抽檢零失誤通關統計 */
+  bagDutyHandled?: number;
+  lostPassHelped?: number;
+  jfkSecCheckBoarded?: number;
+  jfkSecCheckMistakes?: number;
   /** V6.5 未到旅客處理（Issue #45 起關門核對適用所有航線；找人只在紐約）：派人找人的結果、關門後的延誤（實際秒）與扣分、卸下的行李件數、拉掉的旅客數 */
   search?: 'found' | 'notFound' | null;
   closeDelay?: number;

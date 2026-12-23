@@ -198,6 +198,7 @@ export default function App() {
       assisted: (save.stats?.assisted || 0) + r.referred,
       stories: (save.stats?.stories || 0) + r.stories.filter((x) => x.good).length,
       routes: Array.from(new Set([...(save.stats?.routes || []), r.dest.id])),
+      lostPassHelped: (save.stats?.lostPassHelped || 0) + (r.lostPassHelped || 0),
     };
     // 升職獎勵：解鎖新的機場場景
     const owned = [...save.owned];

@@ -1,7 +1,7 @@
 // 事件規則單元測試：npx esbuild tools/event_rules.test.ts --bundle --platform=node --loader:.png=empty | node
 import { EVENTS } from '../src/data';
 let fail = 0; const ok = (name: string, cond: boolean, info = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (info ? ' ' + info : '')); if (!cond) fail++; };
-const PAX_EVENTS = ['wrongGate', 'scanFail', 'dupSeat', 'bigBag', 'seatChange', 'late', 'passport', 'wheelchair'];
+const PAX_EVENTS = ['wrongGate', 'scanFail', 'dupSeat', 'bigBag', 'seatChange', 'late', 'passport', 'wheelchair', 'lostPass', 'dutyFree'];
 const fake: any = { name: '測試旅客', flightNo: 'FM 731', dest: '大阪', seat: '12A', scanFailedOnce: false };
 for (const id of Object.keys(EVENTS)) {
   const opts = EVENTS[id].options(fake);

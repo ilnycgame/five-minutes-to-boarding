@@ -29,6 +29,7 @@ import { SearchPanel } from './SearchPanel';
 import { isNoShowRoute, isGateCheckRoute, NEVER, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchMethodInfo, searchFeedbackText, formatClueText, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose, type SearchMethodId } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
+import { planJfkSecCheck, shouldStartSecCheck, startSecCheck, isSecCheckActive, secCheckRemainSec, scanDurationForSecCheck, jfkLastMinReminderStep, isJfkUrgentLastMin, isBagDutyEvent, type JfkSecCheckState } from '../wave1';
 
 type Modal =
   | { kind: 'pax'; ev: EventId; paxId: number; phase: 'choose' | 'result'; opts: EventOption[]; opt?: EventOption; outcome?: string }
@@ -67,6 +68,8 @@ interface G {
   fx?: NoShowFixture | null;
   /** 設計檢查第 9 項：已用橫幅公告到第幾組（只影響畫面，不影響組別開放時間） */
   bannerGroup?: number;
+  /** 第一波輕量版：紐約二次抽檢、最後 1 分鐘加速提醒進度、免稅品／行李處理數 */
+  secCheck: JfkSecCheckState | null; jfkUrgentStep: number; bagDutyHandled: number;
 }
 
 /** Issue #65：按下「通報…並關艙」後，無線電確認訊息停留多久才進結算（實際毫秒；處理完不再自動結算） */
@@ -134,6 +137,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: false, wcDone: 0, wcAch: false,
       noShow: false, gateCheck: false, crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null,
+      secCheck: null, jfkUrgentStep: 0, bagDutyHandled: 0,
     };
   }
   if (!gRef.current) {
@@ -165,6 +169,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
       noShow: isNoShowRoute(dest.id), gateCheck: isGateCheckRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
+      secCheck: planJfkSecCheck(dest.id, total), jfkUrgentStep: 0, bagDutyHandled: 0,
     };
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
@@ -281,6 +286,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const finishPax = (p: Pax) => { g.served.add(p.id); };
   // 完成登機：boarded（一般）或 referred（由協助人員陪同登機）
   const boardPax = (p: Pax, thank = false, referred = false) => {
+    if (isSecCheckActive(g.secCheck, g.t)) g.secCheck!.boarded++;
     p.state = 'boarding'; p.boarded = true; p.status = referred ? 'referred' : 'boarded';
     p.expr = thank ? 'thankful' : 'happy'; p.line = thank ? '謝謝你！' : undefined; finishPax(p); g.scanOk = null;
     p.note = referred ? '已由協助人員陪同登機' : '已完成登機';
@@ -619,7 +625,11 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       offloadedBags: g.gateClose ? g.gateClose.rows.reduce((a, r) => a + r.bagState.filter((b) => b === 'done').length, 0) : 0,
       pulledPax: g.gateClose ? g.gateClose.rows.length : 0,
       overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, rebooked: g.pax.filter((p) => p.rebooked).length,
-      gateCloseReported: g.gateClose ? g.gateClose.reportedAt !== undefined : undefined };
+      gateCloseReported: g.gateClose ? g.gateClose.reportedAt !== undefined : undefined,
+      bagDutyHandled: g.bagDutyHandled,
+      lostPassHelped: appeared.filter((p) => p.origIssue === 'lostPass' && p.boarded).length,
+      jfkSecCheckBoarded: g.secCheck?.boarded || 0,
+      jfkSecCheckMistakes: g.secCheck?.mistakes || 0 };
     const { stars } = computeStars(base0);
     const forCheck = { ...base0, stars, coins: 0, xp: 0 } as FlightResult;
     const missions = g.missions.map((id) => { const m = MISSIONS.find((x) => x.id === id)!; return { id, title: m.title, reward: m.reward, done: m.check(forCheck) }; });
@@ -746,11 +756,35 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (!g.finalCalled && finalCall() && !g.stroller && !g.wc) startFinalCall('time');
     // 新組別開放時櫃檯 LED 跑一次跑馬燈（最後登機之後不再公告組別）；托運／輪椅畫面關閉後才發布，不和它們搶畫面
     { const cg = currentGroup(); if (cg > (g.bannerGroup ?? 1) && !g.stroller && !g.wc) { g.bannerGroup = cg; if (!g.finalCalled) playLed(counterLedMarquee({ kind: 'group', n: cg, allOpen: cg >= dest.groups })); } }
+    // 第一波輕量版：紐約 JFK 登機中段 30 秒二次抽檢（沿用現有 LED 跑馬燈與地勤廣播，不加新卡）
+    if (shouldStartSecCheck(g.secCheck, g.t, g.total, !!g.ot || !!g.stroller || !!g.wc || !!g.modal)) {
+      g.secCheck = startSecCheck(g.secCheck!, g.t, RPG);
+      audio.play('pa');
+      playLed('JFK 二次抽檢・隨身行李加強查驗 30 秒');
+      showFb('廣播：JFK 航線加強隨身行李二次抽檢（30 秒），查驗略慢請謹慎核對！', 'info', 'staff', 4200);
+      g.log.push('JFK 二次抽檢廣播啟動（30 秒）');
+    }
+    if (g.secCheck && g.secCheck.endsAt !== null && !g.secCheck.endedLogged && g.t >= g.secCheck.endsAt) {
+      g.secCheck.endedLogged = true;
+      g.log.push(`JFK 二次抽檢結束（通關 ${g.secCheck.boarded} 位、失誤 ${g.secCheck.mistakes} 次）`);
+    }
     if (!g.warned && remainGame <= 60 && !g.stroller && !g.wc) {
       g.warned = true; audio.play('warn');
       const inScene = g.pax.filter((p) => classifyPax(p) === 'notBoarded').length;
       const miss = missingPassengers(g.late).length;
       showFb(`最後一分鐘！場內尚未登機 ${inScene} 位${miss ? `、尚未抵達登機門 ${miss} 位` : ''}，即將停止登機。`, 'info', 'staff', 3000);
+    }
+    // 紐約最後 1 分鐘加速提醒（沿用現有廣播與提示，不新增卡片）
+    if (!g.ot && !g.stroller && !g.wc && !g.modal) {
+      const missN = missingPassengers(g.late).length;
+      const stepN = jfkLastMinReminderStep(dest.id, remainGame, missN, g.jfkUrgentStep);
+      if (stepN) {
+        g.jfkUrgentStep = stepN;
+        audio.play('warn');
+        const msg = `JFK 最後 ${Math.max(1, Math.ceil(remainGame))} 秒！還有 ${missN} 位旅客未抵達，快再次廣播或看線索協尋！`;
+        if (calm) fcNote.current = { text: `剩 ${Math.max(1, Math.ceil(remainGame))} 秒・尚有 ${missN} 位未到`, until: performance.now() + 4500 };
+        else showFb(msg, 'info', 'staff', 3400);
+      }
     }
     // 結束判定：倒數歸零＝停止登機。Issue #40：場內還有旅客、或已聯繫的旅客正在趕來 → 延長登機（最多 30 實際秒）
     if (g.ot) {
@@ -822,7 +856,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (!p || p.scanned || g.scanning || g.modal || g.ended || g.stroller || g.wc) return;
     if (needsTalk(p)) return; // 有話想說的旅客要先完成對話才能掃描（Issue #9）
     audio.play('click');
-    g.scanning = { id: p.id, prog: 0, dur: SCAN_DUR[up.scanner || 0] };
+    g.scanning = { id: p.id, prog: 0, dur: scanDurationForSecCheck(SCAN_DUR[up.scanner || 0], g.secCheck, g.t) };
     redraw();
   };
 
@@ -846,7 +880,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.talkTotal++; g.decisions++;
     if (o.good === 'best') { g.talkGood++; g.correct++; p.talkGood = true; audio.play('ok'); addScore(20); }
     else if (o.good === 'ok') { g.correct += 0.5; audio.play('pop'); }
-    else { audio.play('err'); addScore(-15); }
+    else { audio.play('err'); addScore(-15); if (isSecCheckActive(g.secCheck, g.t)) g.secCheck!.mistakes++; }
     p.patience = clamp(p.patience + o.patience); p.sat += o.sat;
     p.expr = o.good === 'best' ? 'happy' : o.good === 'bad' ? 'confused' : 'neutral';
     staffAct(o.good === 'best' ? 'happy' : o.good === 'bad' ? 'nervous' : 'happy', 1200);
@@ -880,7 +914,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       g.correct++; audio.play('ok');
       addScore(100 + Math.round(p.patience / 100 * 30));
       p.sat += action === 'assist' ? 14 : 6;
-    } else { audio.play('err'); addScore(-40); p.sat -= 15; }
+    } else { audio.play('err'); addScore(-40); p.sat -= 15; if (isSecCheckActive(g.secCheck, g.t)) g.secCheck!.mistakes++; }
 
     if (action === 'board') {
       if (ok) { showFb(`${p.name} 完成登機！`, 'good'); boardPax(p); }
@@ -920,6 +954,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const pts = { best: 150, ok: 40, bad: -30, violation: -100 }[opt.good];
     if (opt.good === 'best') { g.eventsGood++; g.correct++; }
     else if (opt.good === 'ok') { g.eventsGood += 0.5; g.correct += 0.5; }
+    if ((opt.good === 'bad' || opt.good === 'violation') && isSecCheckActive(g.secCheck, g.t)) g.secCheck!.mistakes++;
+    if (m.kind === 'pax' && isBagDutyEvent(m.ev) && outcome !== 'stay' && opt.good !== 'bad' && opt.good !== 'violation') g.bagDutyHandled++;
     if (opt.good === 'violation') { g.violations++; if (mp) mp.violated = true; staffAct('nervous', 1800); }
     else if (opt.good === 'best') staffAct('happy', 1200);
     if (mp && outcome !== 'stay') mp.bestEv = opt.good === 'best';
@@ -961,7 +997,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     switch (m.outcome) {
       case 'resolve':
         resolvePax(p);
-        p.note = ({ scanFail: '人工核對完成，登機資格已確認', dupSeat: `座位已調整為 ${p.seat}`, bigBag: '行李問題已處理，符合規定', seatChange: '座位已依系統處理', late: '查驗完成，仍在登機時間內' } as Record<string, string>)[ev] || '異常已解決';
+        p.note = ({ scanFail: '人工核對完成，登機資格已確認', dupSeat: `座位已調整為 ${p.seat}`, bigBag: '行李問題已處理，符合規定', seatChange: '座位已依系統處理', late: '查驗完成，仍在登機時間內', lostPass: '電子登機證已核對完成', dutyFree: '免稅品攜帶已確認符合規定' } as Record<string, string>)[ev] || '異常已解決';
         if (ev === 'dupSeat' || (ev === 'seatChange' && good === 'best')) p.seat = `${Math.floor(rnd(3, 42))}${'ABCDEFGHJK'[Math.floor(rnd(0, 10))]}`;
         if (ev === 'dupSeat') p.note = `座位已調整為 ${p.seat}`;
         showFb('問題已解決。請再確認登機組別，完成登機流程。', 'info', 'staff', 2600);
@@ -984,6 +1020,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           if (r < pFound) { p.returnAt = g.t + rnd(28, 46) * RPG; p.issue = null; p.wasResolved = true; p.line = '找到護照了！謝謝你！'; }
           else if (r < pFound + pSearch) { p.validDenial = true; p.line = undefined; } // 仍在尋找，未能登機
           else { p.denyAt = g.t + rnd(24, 36) * RPG; }
+        } else if (ev === 'lostPass') {
+          holdPax(p, g.t + rnd(14, 22) * RPG); p.issue = null; p.wasResolved = true; p.note = '找到登機證後將回到隊伍';
         } else if (ev === 'dupSeat') {
           holdPax(p, g.t + rnd(16, 24) * RPG); p.issue = null; p.wasResolved = true; p.seat = `${Math.floor(rnd(3, 42))}${'ABCDEFGHJK'[Math.floor(rnd(0, 10))]}`;
         } else holdPax(p, g.t + rnd(16, 24) * RPG);
@@ -1209,10 +1247,16 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           );
           return (
             // 評分不在值勤中顯示（計分不變，結算才出現）
-            <div key={k} className={`hcard timer primary t-${tColor} ${g.stroller?.teach || g.wc?.teach ? 'st-paused' : ''}`}>
-              <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach || g.wc?.teach ? '教學中・倒數暫停' : '距離停止登機'}</div>
-              <div className="htime">{mm}:{ss}</div>
-            </div>
+            (() => {
+              const secOn = isSecCheckActive(g.secCheck, g.t);
+              const secLeft = secCheckRemainSec(g.secCheck, g.t, RPG);
+              return (
+                <div key={k} className={`hcard timer primary t-${tColor} ${g.stroller?.teach || g.wc?.teach ? 'st-paused' : ''} ${secOn ? 'sec-check' : ''}`}>
+                  <div className="htag pink"><Img k="ic_timer" style={{ height: 20 }} />{g.stroller?.teach || g.wc?.teach ? '教學中・倒數暫停' : secOn ? `二次抽檢 ${secLeft}s` : '距離停止登機'}</div>
+                  <div className="htime">{mm}:{ss}</div>
+                </div>
+              );
+            })()
           );
         })}
         <button className="hpause" disabled={closing} onClick={() => { if (g.ended) return; audio.play('click'); setPaused(true); }} aria-label="暫停"><Glyph name="pause" size={26} /></button>
@@ -1225,6 +1269,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         const can = canReannounce(callState());
         const left = FC.MAX_MANUAL - g.manualCalls;
         const miss = missingPassengers(g.late);
+        const jfkUrgent = isJfkUrgentLastMin(dest.id, remain / RPG, miss.length, !!g.ot);
         if (calm) {
           // ===== Phase 2 手機橫向（巴黎／紐約）：緊湊狀態列＋2 顆鈕；點「協尋線索」開啟 5 種方法面板 =====
           const tg = clueTarget(); const lateTg = clueLate();
@@ -1248,7 +1293,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             : pending ? '有協尋線索'
             : `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
           return (
-            <div className={`fc-card calm ${fcOpen ? 'open' : ''} ${busyCounter ? 'secondary' : ''}`} aria-label="最後登機">
+            <div className={`fc-card calm ${fcOpen ? 'open' : ''} ${busyCounter ? 'secondary' : ''} ${jfkUrgent ? 'jfk-urgent' : ''}`} aria-label="最後登機">
               <div className={`fc-bar s-${suggest ? 'suggest' : k !== 'idle' ? 'busy' : g.clue?.result ?? (pending ? 'clue' : 'none')}`}>
                 <b className="fc-chip">最後登機</b>
                 <span className="fc-status" role="status">{status}</span>
@@ -1270,7 +1315,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           );
         }
         return (
-          <div className={`fc-card ${fcOpen ? 'open' : ''}`} aria-label="最後登機">
+          <div className={`fc-card ${fcOpen ? 'open' : ''} ${jfkUrgent ? 'jfk-urgent' : ''}`} aria-label="最後登機">
             <button className="fc-head" aria-expanded={fcOpen} onClick={() => { audio.play('click'); setFcOpen((o) => !o); }}>
               <b>最後登機</b>
               <span><span className="fc-long">尚未抵達</span><span className="fc-short">未抵達</span> <em>{sum.missing}</em> 位</span>
@@ -1429,7 +1474,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               <div className={hint1 && vp === cp && groupMismatch && vp.scanned ? 'warnf' : ''}><label><span className="lf">登機</span>組別</label><b>{vp.group === 0 ? '優先' : `第 ${vp.group} 組`}</b></div>
             </div>
             <div className="ps-foot">
-              <span className={`stamp ${!vp.scanned ? 'wait' : g.scanOk === false ? 'bad' : 'ok'}`}>{vp !== cp ? (vp.state === 'waiting' ? '等候中' : '排隊中') : g.scanning ? '掃描中…' : !vp.scanned ? '尚未掃描' : g.scanOk === false ? '掃描失敗' : vp.status === 'resolved' ? '問題已解決・待確認登機' : '掃描完成'}</span>
+              <span className={`stamp ${!vp.scanned ? 'wait' : g.scanOk === false ? 'bad' : 'ok'}`}>{vp !== cp ? (vp.state === 'waiting' ? '等候中' : '排隊中') : g.scanning ? (isSecCheckActive(g.secCheck, g.t) ? '二次抽檢核對中…' : '掃描中…') : !vp.scanned ? '尚未掃描' : g.scanOk === false ? '掃描失敗' : vp.status === 'resolved' ? '問題已解決・待確認登機' : '掃描完成'}</span>
               <span className="ps-note">{vp !== cp ? (vp.note || '尚未查驗') : vp.note || (vp.scanned ? '' : needsTalk(vp) ? '旅客有話想說，請先與旅客對話' : '請先掃描登機證')}</span>
             </div>
             {g.scanning && <div className="scan-prog"><div style={{ width: `${Math.min(100, g.scanning.prog * 100)}%` }} /></div>}
@@ -1444,7 +1489,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               // 有話想說的旅客：先對話，掃描暫時不出現（Issue #9）
               <button className={`ubtn u-talk big talk-first${tcls('talk')}`} onClick={talk}><Glyph name="chat" size={34} /><span className="tf-main">與旅客對話</span><small>旅客有話想說……</small></button>
             ) : (
-              <button className={`ubtn u-scan big${tcls('scan')}`} onClick={doScan} disabled={!!g.scanning}><Glyph name="scan" size={34} />{g.scanning ? '掃描中…' : '掃描登機證'}</button>
+              <button className={`ubtn u-scan big${tcls('scan')}`} onClick={doScan} disabled={!!g.scanning}><Glyph name="scan" size={34} />{g.scanning ? (isSecCheckActive(g.secCheck, g.t) ? '二次抽檢中…' : '掃描中…') : '掃描登機證'}</button>
             )) : vp.stroller && !vp.strollerDone ? (
               // 娃娃車旅客：查驗通過後在機邊托運畫面完成，不顯示「確認登機」（托運畫面意外關閉時可重新開啟）
               <button className="ubtn u-board big st-reopen" disabled={!!g.stroller} onClick={() => { if (canOpenStroller(vp)) { audio.play('click'); startStroller(vp); redraw(); } }}><Img k="stroller_empty" className="bicon" />機邊托運娃娃車</button>

@@ -36,25 +36,25 @@ export const PERSONAS: Record<string, Persona> = {
   pax_business: {
     sprite: 'pax_business', kind: 'business', label: '商務旅客', short: '商務', weight: 3,
     names: [...N.zhM, ...N.krM, 'Noah Wilson', 'Lucas Martin'],
-    issues: ['scanFail', 'seatChange', 'passport', 'bigBag', 'late'],
+    issues: ['scanFail', 'seatChange', 'passport', 'bigBag', 'late', 'lostPass', 'dutyFree'],
     stories: ['下飛機後兩小時就要簡報，講稿還塞在西裝口袋。', '這是這個月第六趟出差，空服員都快認得我了。', '希望在飛機上補個眠，昨晚改簡報到凌晨。'],
   },
   pax_vacation: {
     sprite: 'pax_vacation', kind: 'vacation', label: '度假旅客', short: '度假', weight: 3,
     names: [...N.zhF, ...N.jpF],
-    issues: ['bigBag', 'seatChange', 'scanFail', 'passport', 'dupSeat'],
+    issues: ['bigBag', 'seatChange', 'scanFail', 'passport', 'dupSeat', 'dutyFree', 'lostPass'],
     stories: ['存了一整年的旅費，終於可以出國玩了！', '我準備了三套拍照的衣服，連帽子都配好了。', '朋友說當地的甜點必吃，我已經排好十家店。'],
   },
   pax_family: {
     sprite: 'pax_family', kind: 'family', label: '親子旅客', short: '親子', weight: 2, priority: true,
     names: N.zhF,
-    issues: ['dupSeat', 'seatChange', 'bigBag', 'scanFail'],
+    issues: ['dupSeat', 'seatChange', 'bigBag', 'scanFail', 'dutyFree'],
     stories: ['兒子第一次搭飛機，一直問雲是不是棉花糖。', '我們要去看外婆，兒子畫了一張卡片要送她。', '兒子說長大要當機長，今天特別興奮。'],
   },
   pax_rush: {
     sprite: 'pax_rush', kind: 'rush', label: '趕時間旅客', short: '趕時間', weight: 2, extraBag: true,
     names: [...N.zhM, ...N.krM],
-    issues: ['late', 'scanFail', 'passport', 'bigBag'],
+    issues: ['late', 'scanFail', 'passport', 'bigBag', 'lostPass'],
     stories: ['剛剛轉機差點來不及，一路從另一個航廈跑過來。', '鬧鐘沒響，計程車司機簡直是賽車手。', '還好趕上了，下次一定提早出門……大概吧。'],
   },
   pax_special: {
@@ -66,7 +66,7 @@ export const PERSONAS: Record<string, Persona> = {
   pax_foreign: {
     sprite: 'pax_foreign', kind: 'foreign', label: '外籍旅客', short: '外籍', weight: 1, need: 'language', extraBag: true,
     names: N.enM,
-    issues: ['wrongGate', 'passport', 'scanFail'],
+    issues: ['wrongGate', 'passport', 'scanFail', 'lostPass'],
     stories: ['I love Taiwan! 珍珠奶茶已經喝了第五杯。', 'This is my first trip to Asia. 謝謝你們這麼親切！', '我只會說「謝謝」和「好吃」，但很夠用！'],
   },
   pax_lost: {
@@ -79,13 +79,13 @@ export const PERSONAS: Record<string, Persona> = {
   v5_pax_businesswoman: {
     sprite: 'v5_pax_businesswoman', scale: 1.12, kind: 'business', label: '商務旅客', short: '商務', weight: 3,
     names: [...N.zhF, ...N.jpF, ...N.krF, 'Sophie Laurent'],
-    issues: ['scanFail', 'seatChange', 'passport', 'dupSeat', 'late'],
+    issues: ['scanFail', 'seatChange', 'passport', 'dupSeat', 'late', 'lostPass', 'dutyFree'],
     stories: ['這趟要去談一筆合作案，簡報已經在腦中排練三遍了。', '飛機上是我唯一不用回訊息的時間，好珍惜。', '行李箱裡放了兩套正式服裝，以防萬一。'],
   },
   v5_pax_tourist: {
     sprite: 'v5_pax_tourist', scale: 1.12, kind: 'vacation', label: '觀光客', short: '觀光', weight: 3,
     names: [...N.zhM, ...N.jpM, ...N.krM],
-    issues: ['bigBag', 'seatChange', 'scanFail', 'wrongGate'],
+    issues: ['bigBag', 'seatChange', 'scanFail', 'wrongGate', 'dutyFree'],
     stories: ['相機記憶卡帶了四張，這次一定要拍到滿。', '我的行程表排到每十五分鐘一格，朋友說我是行程魔人。', '第一次自助旅行，背包比我還重。'],
   },
   v5_pax_parent_child: {
@@ -104,7 +104,7 @@ export const PERSONAS: Record<string, Persona> = {
   v5_pax_late: {
     sprite: 'v5_pax_late', scale: 1.12, kind: 'rush', label: '趕時間旅客', short: '趕時間', weight: 2,
     names: [...N.zhM, ...N.jpM],
-    issues: ['late', 'scanFail', 'passport'],
+    issues: ['late', 'scanFail', 'passport', 'lostPass'],
     stories: ['前一班延誤，我一路看著手錶跑過來。', '安檢排了好久，還好登機門還沒關。', '下次真的要提早兩小時出門了……'],
   },
   v5_pax_senior: {
