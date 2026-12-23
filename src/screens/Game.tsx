@@ -17,7 +17,7 @@ import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, clas
 import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } from '../timing';
 import { talkRequired, needsTalk } from '../talk';
 import { useFocusTrap } from '../focusTrap';
-import { COUNTER_LED_MARQUEE_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, counterLedMarquee, counterLedText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow } from '../mainHud';
+import { COUNTER_LED_MARQUEE_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, counterLedMarquee, counterLedText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow, boardingPassNote } from '../mainHud';
 import { FG_STYLE } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
@@ -1475,7 +1475,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             </div>
             <div className="ps-foot">
               <span className={`stamp ${!vp.scanned ? 'wait' : g.scanOk === false ? 'bad' : 'ok'}`}>{vp !== cp ? (vp.state === 'waiting' ? '等候中' : '排隊中') : g.scanning ? (isSecCheckActive(g.secCheck, g.t) ? '二次抽檢核對中…' : '掃描中…') : !vp.scanned ? '尚未掃描' : g.scanOk === false ? '掃描失敗' : vp.status === 'resolved' ? '問題已解決・待確認登機' : '掃描完成'}</span>
-              <span className="ps-note">{vp !== cp ? (vp.note || '尚未查驗') : vp.note || (vp.scanned ? '' : needsTalk(vp) ? '旅客有話想說，請先與旅客對話' : '請先掃描登機證')}</span>
+              <span className="ps-note">{boardingPassNote({ note: vp.note, isCounter: vp === cp, scanned: vp.scanned, needsTalk: needsTalk(vp) })}</span>
             </div>
             {g.scanning && <div className="scan-prog"><div style={{ width: `${Math.min(100, g.scanning.prog * 100)}%` }} /></div>}
           </div>

@@ -93,3 +93,16 @@ export function showStandaloneWcRow(o: { pending: boolean; finalCalled: boolean;
   if (!o.pending || o.closing || o.gateClose) return false;
   return !showFinalCallCard(o);
 }
+
+/**
+ * 登機證下方的查驗說明（只決定顯示文字）。
+ * 掃描成功會寫入「登機證確認完成，請核對登機組別」等「已確認」說明；之後若請旅客稍候，holdPax 會把 scanned 重設為 false，
+ * 但說明沒清掉，旅客回到櫃檯時會出現「尚未掃描」配「登機證確認完成…」。未掃描時這類說明已過時，改顯示目前該做的動作；
+ * 稍候原因（如「等候第 N 組開始登機」）與已解決問題的說明仍保留。
+ */
+const SCAN_CONFIRMED_NOTES = new Set(['登機證確認完成，請核對登機組別', '登機資格已確認・娃娃車要在登機門托運', '登機資格已確認・自有輪椅要在登機門托運']);
+export function boardingPassNote(o: { note?: string; isCounter: boolean; scanned: boolean; needsTalk: boolean }): string {
+  const note = !o.scanned && o.note && SCAN_CONFIRMED_NOTES.has(o.note) ? undefined : o.note;
+  if (!o.isCounter) return note || '尚未查驗';
+  return note || (o.scanned ? '' : o.needsTalk ? '旅客有話想說，請先與旅客對話' : '請先掃描登機證');
+}
