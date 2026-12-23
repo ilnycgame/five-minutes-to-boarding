@@ -9,6 +9,7 @@ import { RANKS, rankOf } from './data';
 import { ACHIEVEMENTS, RANK_SCENES } from './progress';
 import { audio } from './audio';
 import Game from './screens/Game';
+import { pickStaff } from './dutyLook';
 import { Home, FlightSelect, Staff, Records, Settings, Result, ChangelogDialog, TutorialIntro } from './screens/Menus';
 import { isNewPlayer, saveAfterTutorial, TUTORIAL_DEST_ID } from './tutorial';
 import { DESTS } from './data';
@@ -224,7 +225,7 @@ export default function App() {
   switch (screen) {
     case 'home': body = <>
       <Home save={save} go={goHome} />
-      {intro && <TutorialIntro save={save} onStart={startTutorial} onSkip={skipTutorial} onBack={() => setIntro(false)} />}
+      {intro && <TutorialIntro save={save} onStart={startTutorial} onSkip={skipTutorial} onBack={() => setIntro(false)} onPickStaff={(staff) => setSave(pickStaff(save, staff))} />}
     </>; break;
     case 'select': body = <FlightSelect save={save} setSave={setSave} onBack={() => setScreen('home')} onStart={start} />; break;
     case 'staff': body = <Staff save={save} setSave={setSave} onBack={() => setScreen(result ? 'home' : 'home')} />; break;

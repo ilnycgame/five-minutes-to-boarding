@@ -41,7 +41,7 @@ const ok = (name: string, cond: boolean, info?: unknown) => {
     rReEquip.status === 'equipped' && rReEquip.save.coins === 300 && rReEquip.save.uniform === 'u_summer', rReEquip);
 
   const r2 = purchaseOrEquipUniform(rReEquip.save, 'u_longhaul');
-  ok('剛好 300 幣可購買長程線大衣款，餘額歸 0',
+  ok('剛好 300 幣可購買冬季大衣款，餘額歸 0',
     r2.status === 'purchased' && r2.save.coins === 0 && r2.save.uniform === 'u_longhaul', r2);
 
   const rPoor = purchaseOrEquipUniform(r2.save, 'u_vintage');

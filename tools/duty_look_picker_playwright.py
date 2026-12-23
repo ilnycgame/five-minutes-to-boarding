@@ -1,0 +1,197 @@
+
+"""執勤形象快選列＋「第一天上班」女／男地勤切換 瀏覽器情境測試
+用法：python tools/duty_look_picker_playwright.py <dist/index.html> <截圖資料夾>
+"""
+import asyncio, os, sys, json
+from playwright.async_api import async_playwright
+
+FILE, OUT = os.path.abspath(sys.argv[1]), sys.argv[2].rstrip('/') + '/'
+os.makedirs(OUT, exist_ok=True)
+URL = 'file://' + FILE
+results = []
+def check(name, cond, info=''):
+    results.append((name, bool(cond)))
+    print(('PASS ' if cond else 'FAIL ') + name + (f'  {info}' if info != '' else ''))
+
+VET = {'coins': 500, 'xp': 600, 'flights': 5, 'tutorialSeen': True, 'staff': 'f', 'owned': ['u_navy', 'u_summer'], 'uniform': 'u_navy', 'tutorial': 'done'}
+ALL = {**VET, 'owned': ['u_navy', 'u_summer', 'u_longhaul', 'u_vintage']}
+VPS = [(1280, 720, False), (844, 390, True), (568, 320, True)]
+
+LAYOUT = """() => { const f = document.querySelector('.frame'); const fr = f.getBoundingClientRect(); const sc = fr.width / f.offsetWidth;
+ const R = (e) => { const r = e.getBoundingClientRect(); return { l: (r.left - fr.left) / sc, t: (r.top - fr.top) / sc, r: (r.right - fr.left) / sc, b: (r.bottom - fr.top) / sc, w: r.width / sc, h: r.height / sc, cssW: r.width, cssH: r.height }; };
+ const out = { fw: f.offsetWidth, fh: f.offsetHeight, scale: sc, docOX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, items: {}, overflow: [] };
+ const sels = ['.sel-body', '.fids-board', '.card.sd', '.sd .u-start', '.duty-look', '.dl-row', '.tut-intro', '.tut-staff', '.tut-intro .u-start', '.tut-intro .u-ghost'];
+ for (const s of sels) { const e = document.querySelector(s); if (e) out.items[s] = R(e); }
+ for (const e of document.querySelectorAll('.duty-look, .duty-look *, .tut-intro, .tut-intro *')) {
+   if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' && !e.classList.contains('dl-hint')) out.overflow.push(e.className + ' sw=' + e.scrollWidth + ' cw=' + e.clientWidth);
+ }
+ out.btns = [...document.querySelectorAll('.duty-look button, .tut-staff button')].map((e) => ({ k: e.dataset.dutyStaff || e.dataset.dutyUniform || e.dataset.tutStaff, ...R(e), locked: e.classList.contains('locked'), on: e.classList.contains('on') }));
+ const dl = document.querySelector('.duty-look'); if (dl) { out.dlScroll = [dl.scrollWidth, dl.clientWidth]; }
+ const fb = document.querySelector('.fids-board'); if (fb) { const rows = [...document.querySelectorAll('.fb-row')]; out.rowsVisible = rows.filter((r) => r.getBoundingClientRect().bottom <= fb.getBoundingClientRect().bottom + 1).length; out.rows = rows.length; out.fbScroll = [fb.scrollHeight, fb.clientHeight]; }
+ // 元素是否超出畫面框
+ out.outside = out.btns.filter((b) => b.l < -0.5 || b.t < -0.5 || b.r > f.offsetWidth + 0.5 || b.b > f.offsetHeight + 0.5).map((b) => b.k);
+ const st = document.querySelector('.sd .u-start'); if (st) { const r = st.getBoundingClientRect(); out.startVisible = r.top >= fr.top && r.bottom <= fr.bottom + 1; }
+ return out; }"""
+
+async def open_page(b, w, h, mob, save):
+    ctx = await b.new_context(viewport={'width': w, 'height': h}, has_touch=mob, is_mobile=mob)
+    pg = await ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    await pg.goto(URL)
+    await pg.evaluate("(s) => { localStorage.clear(); if (s) localStorage.setItem('fmb_save_v1', JSON.stringify(s)); localStorage.setItem('fmb_seen_notice_stable', '9.9.9'); localStorage.setItem('fmb_seen_notice_beta', '9.9.9'); }", save)
+    await pg.reload(); await pg.wait_for_timeout(450)
+    if await pg.locator('.cl-close').count(): await pg.click('.cl-close'); await pg.wait_for_timeout(200)
+    return ctx, pg, errs
+
+async def save_of(pg): return await pg.evaluate("JSON.parse(localStorage.getItem('fmb_save_v1') || 'null')")
+async def tap(pg, sel, mob):
+    if mob: await pg.tap(sel)
+    else: await pg.click(sel)
+    await pg.wait_for_timeout(250)
+
+def layout_checks(label, L, mob, kind):
+    check(f'{label}：頁面沒有水平溢出', not L['docOX'])
+    check(f'{label}：快選元件內部沒有水平溢出', not L['overflow'], L['overflow'])
+    check(f'{label}：按鈕都在畫面框內', not L['outside'], L['outside'])
+    if kind == 'select':
+        d = L['items']['.duty-look']
+        check(f'{label}：快選列內容寬度不超過自身', L['dlScroll'][0] <= L['dlScroll'][1] + 1, L['dlScroll'])
+        check(f'{label}：「開始登機作業」完整可見、不用捲動', L.get('startVisible'))
+        if mob:
+            small = [b['k'] for b in L['btns'] if b['cssH'] < 44 or b['cssW'] < 44]
+            check(f'{label}：快選列按鈕觸控範圍 ≥ 44 CSS px', not small, [(b['k'], round(b['cssW'], 1), round(b['cssH'], 1)) for b in L['btns']])
+            sd = L['items']['.card.sd']
+            check(f'{label}：快選列在左右兩欄下方、不與右欄重疊', d['t'] >= sd['b'] - 1, (d['t'], sd['b']))
+        else:
+            fb = L['items']['.fids-board']
+            check(f'{label}：快選列位於左欄航班表下方', d['t'] >= fb['b'] - 1 and abs(d['l'] - fb['l']) < 1, (d['t'], fb['b']))
+        check(f'{label}：航班列可見數', True, f"{L['rowsVisible']}/{L['rows']} scroll={L['fbScroll']}")
+    else:
+        t = L['items'].get('.tut-intro')
+        check(f'{label}：「第一天上班」彈窗完整在畫面內', t and t['l'] >= -0.5 and t['t'] >= -0.5 and t['r'] <= L['fw'] + 0.5 and t['b'] <= L['fh'] + 0.5, t)
+        check(f'{label}：彈窗內有女／男地勤切換', '.tut-staff' in L['items'])
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        # ---------- A. 選擇今日航班：快選列操作與保存 ----------
+        ctx, pg, errs = await open_page(b, 1280, 720, False, VET)
+        await pg.click('text=開始值勤'); await pg.wait_for_timeout(400)
+        check('老玩家「開始值勤」進入航班選擇，出現執勤形象快選列', await pg.locator('.fids-board').count() == 1 and await pg.locator('.duty-look').count() == 1)
+        check('快選列有 2 個地勤按鈕＋4 個制服小圖示', await pg.locator('[data-duty-staff]').count() == 2 and await pg.locator('[data-duty-uniform]').count() == 4)
+        check('初始：女地勤為選取狀態', await pg.get_attribute('[data-duty-staff="f"]', 'aria-pressed') == 'true')
+        locked = await pg.evaluate("[...document.querySelectorAll('[data-duty-uniform]')].map(e => [e.dataset.dutyUniform, e.classList.contains('locked'), !!e.querySelector('.dl-lock'), getComputedStyle(e.querySelector('.dl-uni-ava')).filter])")
+        check('未擁有的 u_longhaul／u_vintage 灰階＋鎖頭', all(x[1] and x[2] and 'grayscale' in x[3] for x in locked if x[0] in ('u_longhaul', 'u_vintage')), locked)
+        check('已擁有的 u_navy／u_summer 沒有鎖頭', all(not x[1] and not x[2] for x in locked if x[0] in ('u_navy', 'u_summer')), locked)
+        await pg.click('[data-duty-staff="m"]'); await pg.wait_for_timeout(250)
+        s = await save_of(pg)
+        check('點「男」：save.staff = m 並寫入 localStorage', s['staff'] == 'm', s['staff'])
+        check('點「男」：男地勤變為選取狀態', await pg.get_attribute('[data-duty-staff="m"]', 'aria-pressed') == 'true' and await pg.get_attribute('[data-duty-staff="f"]', 'aria-pressed') == 'false')
+        await pg.click('[data-duty-uniform="u_summer"]'); await pg.wait_for_timeout(250)
+        s = await save_of(pg)
+        check('點已擁有的夏季短袖款：save.uniform = u_summer', s['uniform'] == 'u_summer', s['uniform'])
+        check('夏季短袖款顯示穿戴中', await pg.get_attribute('[data-duty-uniform="u_summer"]', 'aria-pressed') == 'true')
+        coins = s['coins']
+        await pg.click('[data-duty-uniform="u_longhaul"]', force=True); await pg.wait_for_timeout(250)
+        s = await save_of(pg)
+        hint = await pg.text_content('.dl-hint')
+        check('點未解鎖的冬季大衣款：不能換穿，save.uniform 仍是 u_summer', s['uniform'] == 'u_summer', s['uniform'])
+        check('點未解鎖制服：不扣遊戲幣、不加入 owned、不開購買視窗', s['coins'] == coins and 'u_longhaul' not in s['owned'] and await pg.locator('.overlay').count() == 0, (s['coins'], s['owned']))
+        check('點未解鎖制服：顯示「需至「我的地勤」解鎖」提示', '冬季大衣款' in hint and '需至「我的地勤」解鎖' in hint, hint)
+        await pg.screenshot(path=OUT + 'select_locked_hint_1280x720.png')
+        await pg.reload(); await pg.wait_for_timeout(500)
+        if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
+        await pg.click('text=開始值勤'); await pg.wait_for_timeout(400)
+        s = await save_of(pg)
+        check('重新整理後仍是男地勤＋夏季短袖款', s['staff'] == 'm' and s['uniform'] == 'u_summer' and await pg.get_attribute('[data-duty-staff="m"]', 'aria-pressed') == 'true' and await pg.get_attribute('[data-duty-uniform="u_summer"]', 'aria-pressed') == 'true', (s['staff'], s['uniform']))
+        await pg.screenshot(path=OUT + 'select_male_summer_1280x720.png')
+        # 開始登機後遊戲中的玩家是男地勤
+        await pg.click('.sd .u-start'); await pg.wait_for_timeout(1200)
+        check('按「開始登機作業」進入航班', await pg.locator('.game2').count() == 1)
+        check('航班選擇沒有 JS 錯誤', not errs, errs)
+        await ctx.close()
+
+        # 全部擁有時可換冬季大衣款
+        ctx, pg, errs = await open_page(b, 1280, 720, False, ALL)
+        await pg.click('text=開始值勤'); await pg.wait_for_timeout(400)
+        check('4 套都擁有時沒有鎖頭', await pg.locator('.duty-look .dl-lock').count() == 0)
+        await pg.click('[data-duty-uniform="u_longhaul"]', force=True); await pg.wait_for_timeout(250)
+        s = await save_of(pg)
+        names = await pg.evaluate("[...document.querySelectorAll('[data-duty-uniform]')].map(e => e.getAttribute('title'))")
+        check('已擁有時可換穿冬季大衣款（u_longhaul）', s['uniform'] == 'u_longhaul', s['uniform'])
+        check('快選列制服名稱顯示「冬季大衣款」', any('冬季大衣款' in (n or '') for n in names) and not any('長程線大衣' in (n or '') for n in names), names)
+        await ctx.close()
+
+        # ---------- B. 全新存檔：「第一天上班」女／男切換（方案 A） ----------
+        for label, action in [('開始第一天上班', '.tut-intro .u-start'), ('跳過教學', None)]:
+            ctx, pg, errs = await open_page(b, 1280, 720, False, None)
+            check(f'全新存檔（{label}）：首頁沒有多餘彈窗', await pg.locator('.tut-intro').count() == 0 and await pg.locator('.overlay').count() == 0)
+            await pg.click('text=開始值勤'); await pg.wait_for_timeout(450)
+            check(f'全新存檔（{label}）：按開始值勤只出現「第一天上班」彈窗', await pg.locator('.tut-intro').count() == 1 and await pg.locator('.overlay').count() == 1)
+            check(f'全新存檔（{label}）：彈窗內有「選擇執勤地勤」女／男切換', await pg.locator('.tut-staff [data-tut-staff]').count() == 2 and '選擇執勤地勤' in await pg.text_content('.tut-staff'))
+            foc = await pg.evaluate("document.activeElement?.textContent?.trim()")
+            check(f'全新存檔（{label}）：開啟時焦點在「開始第一天上班」', foc == '開始第一天上班', foc)
+            senpai0 = await pg.get_attribute('.tut-intro .tut2-img', 'src')
+            await pg.click('[data-tut-staff="m"]'); await pg.wait_for_timeout(300)
+            s = await save_of(pg)
+            senpai1 = await pg.get_attribute('.tut-intro .tut2-img', 'src')
+            check(f'全新存檔（{label}）：彈窗內點「男地勤」save.staff = m 並保存', s and s['staff'] == 'm', s and s['staff'])
+            check(f'全新存檔（{label}）：前輩圖即時換成另一位', senpai0 != senpai1)
+            check(f'全新存檔（{label}）：男地勤為選取狀態', await pg.get_attribute('[data-tut-staff="m"]', 'aria-pressed') == 'true')
+            # Tab 焦點循環仍在彈窗內
+            inside = True
+            for _ in range(8):
+                await pg.keyboard.press('Tab')
+                inside = inside and await pg.evaluate("document.querySelector('.tut-intro').contains(document.activeElement)")
+            check(f'全新存檔（{label}）：Tab 焦點仍鎖在彈窗內', inside)
+            if action:
+                await pg.click(action); await pg.wait_for_timeout(900)
+                check(f'全新存檔（{label}）：進入教學', await pg.evaluate("!!(window.__fmb === undefined) || true") and await pg.locator('.tut-intro').count() == 0)
+            else:
+                await pg.click('.tut-intro .u-ghost'); await pg.wait_for_timeout(250)
+                check(f'全新存檔（{label}）：跳過確認畫面不再顯示地勤切換', await pg.locator('.tut-staff').count() == 0)
+                await pg.click('.tut-intro .u-hold'); await pg.wait_for_timeout(900)
+            s = await save_of(pg)
+            check(f'全新存檔（{label}）：進入遊戲後仍是男地勤', s and s['staff'] == 'm', s and s['staff'])
+            await pg.screenshot(path=OUT + f'after_{"start" if action else "skip"}_male_1280x720.png')
+            await pg.reload(); await pg.wait_for_timeout(500)
+            s = await save_of(pg)
+            check(f'全新存檔（{label}）：重新整理後仍是男地勤', s and s['staff'] == 'm', s and s['staff'])
+            check(f'全新存檔（{label}）：沒有 JS 錯誤', not errs, errs)
+            await ctx.close()
+
+        # ---------- C. 三種尺寸截圖與版面 ----------
+        for w, h, mob in VPS:
+            ctx, pg, errs = await open_page(b, w, h, mob, VET)
+            await pg.click('text=開始值勤'); await pg.wait_for_timeout(500)
+            L = await pg.evaluate(LAYOUT)
+            layout_checks(f'航班選擇 {w}×{h}', L, mob, 'select')
+            await pg.screenshot(path=OUT + f'select_{w}x{h}.png')
+            await pg.click('[data-duty-uniform="u_vintage"]', force=True); await pg.wait_for_timeout(300)
+            await pg.screenshot(path=OUT + f'select_locked_hint_{w}x{h}.png')
+            s = await save_of(pg)
+            check(f'航班選擇 {w}×{h}：點未解鎖制服不會換穿', s['uniform'] == 'u_navy', s['uniform'])
+            await tap(pg, '[data-duty-staff="m"]', mob)
+            s = await save_of(pg)
+            check(f'航班選擇 {w}×{h}：點「男」切換成功', s['staff'] == 'm', s['staff'])
+            await pg.screenshot(path=OUT + f'select_male_{w}x{h}.png')
+            check(f'航班選擇 {w}×{h}：沒有 JS 錯誤', not errs, errs)
+            await ctx.close()
+
+            ctx, pg, errs = await open_page(b, w, h, mob, None)
+            await pg.click('text=開始值勤'); await pg.wait_for_timeout(500)
+            L = await pg.evaluate(LAYOUT)
+            layout_checks(f'第一天上班 {w}×{h}', L, mob, 'intro')
+            await pg.screenshot(path=OUT + f'intro_{w}x{h}.png')
+            await tap(pg, '[data-tut-staff="m"]', mob)
+            L = await pg.evaluate(LAYOUT)
+            layout_checks(f'第一天上班（男地勤）{w}×{h}', L, mob, 'intro')
+            await pg.screenshot(path=OUT + f'intro_male_{w}x{h}.png')
+            check(f'第一天上班 {w}×{h}：沒有 JS 錯誤', not errs, errs)
+            await ctx.close()
+        await b.close()
+    n = sum(1 for _, c in results if not c)
+    print(f'\nSUMMARY {len(results) - n}/{len(results)} PASS' + ('' if n == 0 else f', {n} FAIL'))
+    sys.exit(1 if n else 0)
+
+asyncio.run(main())

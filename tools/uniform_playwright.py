@@ -99,7 +99,7 @@ async def main():
         await page.locator('[data-uniform-btn="u_longhaul"]').click()
         await page.wait_for_timeout(150)
         c2 = await page.locator('.wallet2').inner_text()
-        ok('購買長程線大衣款扣 300 幣（餘 400）', '400' in c2, c2)
+        ok('購買冬季大衣款扣 300 幣（餘 400）', '400' in c2, c2)
 
         await page.locator('[data-uniform-btn="u_vintage"]').click()
         await page.wait_for_timeout(250)
@@ -131,7 +131,7 @@ async def main():
         ok('桌面端流程無 JS 錯誤', len(errs) == 0, errs)
         await ctx.close()
 
-        # 2. Mobile Landscape (844x390): 長程線大衣款 + 登機門督導 (rank 3, 一槓銀色肩章)
+        # 2. Mobile Landscape (844x390): 冬季大衣款 + 登機門督導 (rank 3, 一槓銀色肩章)
         save_m = {
             **save_d, 'coins': 450, 'xp': 1600, 'staff': 'm',
             'owned': ['u_navy', 'u_summer', 'u_longhaul', 's_day'], 'uniform': 'u_longhaul',
