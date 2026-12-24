@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '6.13.4', date: '2026-12-24', channel: 'stable',
+    items: [
+      '櫃檯旅客說話時，對話框不會再遮住掃描槍。',
+      '在手機上查看登機證時，「第 N 組」登機組別會完整顯示，不再被截斷。',
+      '請旅客稍候、之後再回到櫃檯時，不會再顯示過時的「登機證確認完成」。',
+    ],
+  },
+  {
     version: '6.13.3', date: '2026-12-23', channel: 'stable',
     items: [
       '「選擇今日航班」畫面新增「執勤形象」快選列，可以直接切換女／男地勤和已擁有的制服，不用再進「我的地勤」。',
