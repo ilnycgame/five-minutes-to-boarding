@@ -107,6 +107,8 @@ A browser-based airport ground staff simulation game.
 | 邏輯回歸（10 班） | `python3 tools/logic_test_playwright.py` |
 | 登機門標示 | `python3 tools/gate_sign_check.py` |
 | 手機頁面 | `python3 tools/mobile_pages_check.py` |
+| 登機證說明文字（單元） | `npx esbuild tools/boarding_pass_note.test.ts --bundle --platform=node --loader:.png=empty \| node` |
+| 櫃檯對話泡泡不遮掃描槍、登機證組別與說明完整顯示（瀏覽器） | `python3 tools/scanner_bubble_playwright.py <dist/index.html> <截圖資料夾>` |
 
 Playwright 測試腳本預設讀取本機建置檔的路徑，執行前請改成自己環境的 `dist/index.html`。
 

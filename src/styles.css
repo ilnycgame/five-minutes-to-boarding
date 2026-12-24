@@ -971,7 +971,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .m960.tiny .home2 .home-chars { width: 560px; }
 .m960 .step i { font-size: var(--fmin); width: calc(var(--fmin) * 1.45); height: calc(var(--fmin) * 1.45); }
 .m960 .pc-need { -webkit-line-clamp: 2; }
-.m960.tiny .ps-grid .lf { display: none; }
+/* 手機登機證：右欄「登機組別 第 N 組」原本會超出卡片右緣被切掉，手機一律把「登機」省略成「組別」（原本只有極小螢幕如此） */
+.m960 .ps-grid .lf { display: none; }
 .m960.tiny .ps-grid > div { gap: 4px; padding: 2px 6px; }
 .m960.tiny .dlg { max-width: 360px; }
 .m960.tiny .dlg.who-staff { right: 150px; top: 76px; }
@@ -2097,7 +2098,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .dl-staff { gap: 5px; }
 .m960.tiny .dl-unis { gap: 5px; }
 .m960.tiny .dl-g { padding-right: 7px; }
-/* 版面調整：改用 grid。.sel-body 直接子元素＝航班表、右欄詳情、快選列。桌機快選列在左欄航班表下方；手機橫屏快選列橫跨底部一列 */
+/* 版面調整：改用 grid。.sel-body 直接子元素＝航班表、右欄詳情、快選列。桌機快選列在左欄航班表下方；手機橫屏快選列改放進頂列（見下方 .m960 .sel-screen 規則） */
 .sel-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
 .sel-body > .fids-board { grid-column: 1; grid-row: 1; min-height: 0; }
 .sel-body > .duty-look { grid-column: 1; grid-row: 2; }
@@ -2171,3 +2172,15 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .sel-screen .duty-look .dl-g:focus-visible, .m960.tiny .sel-screen .duty-look .dl-uni:focus-visible { outline: none; }
 .m960.tiny .sel-screen .duty-look .dl-g:focus-visible .dl-g-ava, .m960.tiny .sel-screen .duty-look .dl-uni:focus-visible .dl-uni-ava { outline: 3px solid #7E66C2; outline-offset: 2px; }
 .m960.tiny .sel-screen .duty-look .dl-lock { bottom: auto; top: 48px; }
+
+/* 櫃檯旅客的對話泡泡（Iris 2026-12-23）：原本從旅客右側往右延伸，長句會蓋住櫃檯上的掃描槍。
+   改成右緣固定在掃描槍左側，泡泡往左、往上長；尾巴移到右側，仍指向櫃檯旅客。排隊／候機旅客的泡泡不變 */
+.pax2.active .bubble2 { left: auto; right: -152px; }
+.pax2.active .bubble2::after { left: auto; right: 22px; }
+/* 極小螢幕（如 568×320）字級較大、最後登機廣播卡拉到較低：長句改成最多約 2 行的寬泡泡，放在掃描槍上方，不碰到廣播卡與登機門牌 */
+.m960.tiny .pax2.active .bubble2 { white-space: normal; width: max-content; max-width: 320px; text-align: center; line-height: 1.25; top: auto; bottom: 250px; right: -300px; }
+/* 極小螢幕的尾巴改放在泡泡下方偏左，指向櫃檯旅客的頭頂 */
+.m960.tiny .pax2.active .bubble2::after { right: 160px; }
+
+/* 手機登機證下方說明只顯示 1 行，「旅客有話想說，請先與旅客對話」會被截成「旅客有話想說…」，看不到要做的動作；改成最多 2 行 */
+.m960 .ps-note { -webkit-line-clamp: 2; }

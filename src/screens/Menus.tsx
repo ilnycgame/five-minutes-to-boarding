@@ -156,7 +156,7 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
     <div className="screen paper sel-screen">
       <TopBar save={save} onBack={onBack} title="選擇今日航班" />
       <div className="sel-body">
-        {/* 執勤形象快選列（Iris 2026-12-23）：桌機放在左欄航班表下方；手機橫屏左欄放不下，改成橫跨左右欄的底部一列，「選航班 → 換裝 → 開始」 */}
+        {/* 執勤形象快選列（Iris 2026-12-23）：桌機放在左欄航班表下方；手機橫屏左欄放不下，改放進頂列（標題兩側：左邊選女／男地勤、右邊選制服，靠近遊戲幣），「選航班 → 換裝 → 開始」 */}
         <div className="fids-board">
           <div className="fb-head"><span>航班</span><span>目的地</span><span>登機門</span><span>狀態</span></div>
           {DESTS.map((x) => {
