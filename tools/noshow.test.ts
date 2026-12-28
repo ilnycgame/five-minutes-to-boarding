@@ -17,7 +17,7 @@ const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
 const RPG = 0.6;
 
 // ---- 範圍與數值 ----
-ok('協尋（看線索選方法）開放巴黎與紐約兩條長程線（Issue #5 Phase 2）', JSON.stringify([...NO_SHOW_ROUTES]) === '["par","nyc"]' && isNoShowRoute('par') && isNoShowRoute('nyc') && !isNoShowRoute('tyo') && !isNoShowRoute('sel') && !isNoShowRoute('bkk'));
+ok('協尋（看線索選方法）開放巴黎與紐約兩條長程線（Issue #5 Phase 2）', JSON.stringify([...NO_SHOW_ROUTES]) === '["par","nyc"]' && isNoShowRoute('par') && isNoShowRoute('nyc') && !isNoShowRoute('tyo') && !isNoShowRoute('sel') && !isNoShowRoute('hkg') && !isNoShowRoute('bkk'));
 ok('關艙行李核對：所有航線（Issue #45）', DESTS.every((d) => isGateCheckRoute(d.id)) && GATE_CHECK_ROUTES.length === DESTS.length, GATE_CHECK_ROUTES);
 ok('數值：選對 25 秒／85%、選錯 45 秒／45%、卸載 5 秒（實際）', NO_SHOW.OPTIMAL_SEARCH_SEC === 25 && NO_SHOW.OPTIMAL_FOUND_RATE === 0.85 && NO_SHOW.NON_OPTIMAL_SEARCH_SEC === 45 && NO_SHOW.NON_OPTIMAL_FOUND_RATE === 0.45 && NO_SHOW.OFFLOAD_MS === 5000);
 ok('再廣播的回應率不變（55／25／20）', (() => { const c = [0, 0, 0]; for (let i = 0; i < 20000; i++) c[planLateArrival(100, Math.random).respondOnCall]++; const r1 = c[1] / 20000, r2 = c[2] / 20000, r0 = c[0] / 20000; return Math.abs(r1 - 0.55) < 0.02 && Math.abs(r2 - 0.25) < 0.02 && Math.abs(r0 - 0.2) < 0.02; })());
@@ -172,7 +172,7 @@ ok('延誤扣分有上限 250（Issue #40 由 150 提高）', delayPenalty(500).
 ok('延誤秒數保留一位小數', delayPenalty(12.345).delaySec === 12.3);
 
 // ---- Issue #45 方案 B：叫不來的未到旅客 ----
-ok('叫不來的未到旅客：非協尋三條航線（東京／首爾／曼谷）、機率 50%', JSON.stringify([...UNREACHABLE_ROUTES]) === '["tyo","sel","bkk"]' && UNREACHABLE_CHANCE === 0.5);
+ok('叫不來的未到旅客：非協尋四條航線（東京／首爾／香港／曼谷）、機率 50%', JSON.stringify([...UNREACHABLE_ROUTES]) === '["tyo","sel","hkg","bkk"]' && UNREACHABLE_CHANCE === 0.5);
 ok('抽籤：< 0.5 出現、≥ 0.5 不出現；紐約、遲到旅客未解鎖時不出現',
   rollUnreachable('tyo', true, () => 0.49) && !rollUnreachable('tyo', true, () => 0.5) && !rollUnreachable('nyc', true, () => 0) && !rollUnreachable('par', false, () => 0));
 {
@@ -193,7 +193,7 @@ ok('抽籤：< 0.5 出現、≥ 0.5 不出現；紐約、遲到旅客未解鎖�
     rate[d.id] = n / N;
     for (let i = 0; i < 300; i++) if (generateFlight(d, { ...defaultSave(), xp: 0 } as any, 0).late.some((p) => p.unreachable)) lowRank++;
   }
-  ok('非協尋航線（東京／首爾／曼谷）約 50%（±3%）多 1 位叫不來的未到旅客；巴黎與紐約不會', ['tyo', 'sel', 'bkk'].every((k) => Math.abs(rate[k] - 0.5) < 0.03) && rate.par === 0 && rate.nyc === 0, rate);
+  ok('非協尋航線（東京／首爾／香港／曼谷）約 50%（±3%）多 1 位叫不來的未到旅客；巴黎與紐約不會', ['tyo', 'sel', 'hkg', 'bkk'].every((k) => Math.abs(rate[k] - 0.5) < 0.03) && rate.par === 0 && rate.nyc === 0, rate);
   ok('每班最多 1 位、名字不和其他旅客重複（關艙名單分得清楚）、一定有 1～2 件托運、狀態是未抵達、沒有異常事件', twoGhost === 0 && badName === 0 && badBags === 0, { twoGhost, badName, badBags });
   ok('職級 0（遲到旅客尚未解鎖）不會出現', lowRank === 0, lowRank);
 }
