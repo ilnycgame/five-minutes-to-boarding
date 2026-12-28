@@ -619,7 +619,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       const needBest = p.featured === 'couple' || p.featured === 'lost_foreigner';
       // 香港商務哥：選了「安撫，請他照常排隊」不算妥善處理（Iris 2026-12-24 拍板）
       const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred') && !isTransferRushSnubbed(p);
-      return { title: st.title, text: good ? st.goodEnd : st.badEnd, good };
+      return { id: st.id, title: st.title, text: good ? st.goodEnd : st.badEnd, good };
     });
     const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, unreachable: ghosts.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
       validDenied, playerDenied, talkGood: g.talkGood, talkTotal: g.talkTotal, stories, recap: g.recap, missions: [] as FlightResult['missions'], newAch: [] as string[], rankBefore: g.rank, challenge: g.challenge,
@@ -628,7 +628,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       search: g.clue?.used ? (g.clue.result ?? null) : null, closeDelay: g.closeDelay, delayPenalty: g.delayPenalty,
       offloadedBags: g.gateClose ? g.gateClose.rows.reduce((a, r) => a + r.bagState.filter((b) => b === 'done').length, 0) : 0,
       pulledPax: g.gateClose ? g.gateClose.rows.length : 0,
-      overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, rebooked: g.pax.filter((p) => p.rebooked).length,
+      overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, overtimeEntered: !!g.ot, rebooked: g.pax.filter((p) => p.rebooked).length,
       gateCloseReported: g.gateClose ? g.gateClose.reportedAt !== undefined : undefined,
       bagDutyHandled: g.bagDutyHandled,
       transferRushHandled: g.transferRushHandled, transferRushQueued: g.transferRushQueued,

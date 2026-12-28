@@ -207,7 +207,8 @@ export interface FlightResult {
   playerDenied: number;
   talkGood: number;
   talkTotal: number;
-  stories: { title: string; text: string; good: boolean }[];
+  /** id＝故事旅客 id（FEATURED.id，例：transfer_rush）；舊結果沒有這個欄位 */
+  stories: { id?: string; title: string; text: string; good: boolean }[];
   recap: { ev: string; title: string; name: string; good: 'best' | 'ok' | 'bad' | 'violation'; text: string }[];
   missions: { id: string; title: string; reward: number; done: boolean }[];
   newAch: string[];
@@ -239,6 +240,8 @@ export interface FlightResult {
   pulledPax?: number;
   /** Issue #40：延長登機的實際秒數（已含在 closeDelay）、延長登機上限到時改搭下一班的在場旅客數 */
   overtimeSec?: number;
+  /** 香港 PR 3：本班是否進入過延長登機（不論秒數多短；舊結果沒有這個欄位，改看 overtimeSec） */
+  overtimeEntered?: boolean;
   rebooked?: number;
   /** Issue #65：有關艙面板的班次，玩家是否按下「通報裝載組與督導並關艙」（沒有關艙面板＝undefined；舊結果沒有這個欄位） */
   gateCloseReported?: boolean;
