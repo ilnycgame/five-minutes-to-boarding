@@ -8,6 +8,7 @@ import { eventsUnlocked, MISSIONS } from '../progress';
 import { prepareFlight, takePrepared } from '../flightPrep';
 import { liveMissions, missionBadgeText, newlyDone } from '../missionView';
 import { FEATURED, PERSONAS } from '../personas';
+import { TRANSFER_RUSH, rollTransferUrge, transferRushChoice, isTransferRushHandled, isTransferRushSnubbed } from '../transferRush';
 import { computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
 import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
 import { paxArt } from '../art/expressions';
@@ -70,6 +71,8 @@ interface G {
   bannerGroup?: number;
   /** 第一波輕量版：紐約二次抽檢、最後 1 分鐘加速提醒進度、免稅品／行李處理數 */
   secCheck: JfkSecCheckState | null; jfkUrgentStep: number; bagDutyHandled: number;
+  /** 香港商務哥：妥善處理（督導優先通道／現場核對）次數、選「安撫，請他照常排隊」次數 */
+  transferRushHandled: number; transferRushQueued: number;
 }
 
 /** Issue #65：按下「通報…並關艙」後，無線電確認訊息停留多久才進結算（實際毫秒；處理完不再自動結算） */
@@ -137,7 +140,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: false, wcDone: 0, wcAch: false,
       noShow: false, gateCheck: false, crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null,
-      secCheck: null, jfkUrgentStep: 0, bagDutyHandled: 0,
+      secCheck: null, jfkUrgentStep: 0, bagDutyHandled: 0, transferRushHandled: 0, transferRushQueued: 0,
     };
   }
   if (!gRef.current) {
@@ -169,7 +172,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
       noShow: isNoShowRoute(dest.id), gateCheck: isGateCheckRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
-      secCheck: planJfkSecCheck(dest.id, total), jfkUrgentStep: 0, bagDutyHandled: 0,
+      secCheck: planJfkSecCheck(dest.id, total), jfkUrgentStep: 0, bagDutyHandled: 0, transferRushHandled: 0, transferRushQueued: 0,
     };
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
@@ -614,7 +617,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const stories = [...appeared, ...g.late].filter((p) => p.featured).map((p) => {
       const st = FEATURED.find((f) => f.id === p.featured)!;
       const needBest = p.featured === 'couple' || p.featured === 'lost_foreigner';
-      const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred');
+      // 香港商務哥：選了「安撫，請他照常排隊」不算妥善處理（Iris 2026-12-24 拍板）
+      const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred') && !isTransferRushSnubbed(p);
       return { title: st.title, text: good ? st.goodEnd : st.badEnd, good };
     });
     const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, unreachable: ghosts.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
@@ -627,6 +631,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, rebooked: g.pax.filter((p) => p.rebooked).length,
       gateCloseReported: g.gateClose ? g.gateClose.reportedAt !== undefined : undefined,
       bagDutyHandled: g.bagDutyHandled,
+      transferRushHandled: g.transferRushHandled, transferRushQueued: g.transferRushQueued,
       lostPassHelped: appeared.filter((p) => p.origIssue === 'lostPass' && p.boarded).length,
       jfkSecCheckBoarded: g.secCheck?.boarded || 0,
       jfkSecCheckMistakes: g.secCheck?.mistakes || 0 };
@@ -718,6 +723,12 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         awayPax(p, 'denied', true);
         showFb(`${p.name} 無法提出有效的旅行證件，依規定不得登機。已協助旅客聯繫航空公司櫃檯後續處理。`, 'info', 'staff', 3200);
         g.log.push(`${p.name}：無有效證件，不得登機`);
+      }
+      // 香港商務哥被請回隊伍後再次催促（25%，只一次；用現有對話泡泡，不加新卡）
+      if (p.state === 'waiting' && p.urgeAt !== undefined && g.t >= p.urgeAt) {
+        p.urgeAt = undefined; p.sat += TRANSFER_RUSH.URGE_SAT; p.patience = clamp(p.patience + TRANSFER_RUSH.URGE_PATIENCE); p.expr = 'anxious';
+        p.line = TRANSFER_RUSH.URGE_LINE; p.lineUntil = performance.now() + 2500;
+        g.log.push(`${p.name}：再次催促`);
       }
       if (p.state === 'waiting' && p.returnAt !== undefined && g.t >= p.returnAt) {
         p.state = 'queue'; p.returnAt = undefined; g.order.set(p.id, g.nextOrder++);
@@ -834,7 +845,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       g.scanOk = p.issue === 'scanFail' ? false : null;
       if (p.issue === 'scanFail') { audio.play('err'); flashScan(false); } else audio.play('scan');
       g.modal = { kind: 'pax', ev: p.issue, paxId: p.id, phase: 'choose', opts: shuffle(EVENTS[p.issue].options(p)) };
-      p.expr = p.issue === 'wrongGate' ? 'confused' : p.issue === 'passport' || p.issue === 'late' ? 'anxious' : p.expr;
+      p.expr = p.issue === 'wrongGate' ? 'confused' : p.issue === 'passport' || p.issue === 'late' || p.issue === 'transferRush' ? 'anxious' : p.expr;
     } else {
       g.scanOk = true; audio.play('scan'); flashScan(true); p.note = p.wasResolved ? p.note : '登機證確認完成，請核對登機組別';
       // V6.4：娃娃車旅客查驗通過 → 開啟機邊托運（旅客先不計入已登機）
@@ -955,6 +966,12 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (opt.good === 'best') { g.eventsGood++; g.correct++; }
     else if (opt.good === 'ok') { g.eventsGood += 0.5; g.correct += 0.5; }
     if ((opt.good === 'bad' || opt.good === 'violation') && isSecCheckActive(g.secCheck, g.t)) g.secCheck!.mistakes++;
+    if (m.kind === 'pax' && m.ev === 'transferRush') {
+      // 香港商務哥：督導優先通道／現場核對才算妥善處理；「安撫，請他照常排隊」另計，不計入妥善處理
+      const choice = transferRushChoice(o);
+      if (isTransferRushHandled(choice)) g.transferRushHandled++;
+      else if (choice === 'queue') g.transferRushQueued++;
+    }
     if (m.kind === 'pax' && isBagDutyEvent(m.ev) && outcome !== 'stay' && opt.good !== 'bad' && opt.good !== 'violation') g.bagDutyHandled++;
     if (opt.good === 'violation') { g.violations++; if (mp) mp.violated = true; staffAct('nervous', 1800); }
     else if (opt.good === 'best') staffAct('happy', 1200);
@@ -997,7 +1014,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     switch (m.outcome) {
       case 'resolve':
         resolvePax(p);
-        p.note = ({ scanFail: '人工核對完成，登機資格已確認', dupSeat: `座位已調整為 ${p.seat}`, bigBag: '行李問題已處理，符合規定', seatChange: '座位已依系統處理', late: '查驗完成，仍在登機時間內', lostPass: '電子登機證已核對完成', dutyFree: '免稅品攜帶已確認符合規定' } as Record<string, string>)[ev] || '異常已解決';
+        p.note = ({ scanFail: '人工核對完成，登機資格已確認', dupSeat: `座位已調整為 ${p.seat}`, bigBag: '行李問題已處理，符合規定', seatChange: '座位已依系統處理', late: '查驗完成，仍在登機時間內', transferRush: '第二段登機證與轉機時間已核對', lostPass: '電子登機證已核對完成', dutyFree: '免稅品攜帶已確認符合規定' } as Record<string, string>)[ev] || '異常已解決';
         if (ev === 'dupSeat' || (ev === 'seatChange' && good === 'best')) p.seat = `${Math.floor(rnd(3, 42))}${'ABCDEFGHJK'[Math.floor(rnd(0, 10))]}`;
         if (ev === 'dupSeat') p.note = `座位已調整為 ${p.seat}`;
         showFb('問題已解決。請再確認登機組別，完成登機流程。', 'info', 'staff', 2600);
@@ -1024,6 +1041,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           holdPax(p, g.t + rnd(14, 22) * RPG); p.issue = null; p.wasResolved = true; p.note = '找到登機證後將回到隊伍';
         } else if (ev === 'dupSeat') {
           holdPax(p, g.t + rnd(16, 24) * RPG); p.issue = null; p.wasResolved = true; p.seat = `${Math.floor(rnd(3, 42))}${'ABCDEFGHJK'[Math.floor(rnd(0, 10))]}`;
+        } else if (ev === 'transferRush') {
+          // 安撫，請他照常排隊：問題不再開事件卡、不算妥善處理；25% 機率在候機區再次催促一次
+          holdPax(p, g.t + rnd(16, 24) * RPG); p.issue = null; p.transferSnub = true; p.note = '已請旅客依組別排隊';
+          if (rollTransferUrge()) p.urgeAt = g.t + rnd(TRANSFER_RUSH.URGE_DELAY[0], TRANSFER_RUSH.URGE_DELAY[1]) * RPG;
         } else holdPax(p, g.t + rnd(16, 24) * RPG);
         break;
       case 'stay':

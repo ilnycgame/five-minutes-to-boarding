@@ -10,7 +10,7 @@ const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 // 依職級解鎖的事件（升職會讓遊戲內容逐漸增加）
 export const RANK_EVENTS: EventId[][] = [
   ['scanFail', 'bigBag', 'seatChange', 'wrongGate', 'lostPass', 'dutyFree'],
-  ['dupSeat', 'late'],
+  ['dupSeat', 'late', 'transferRush'], // transferRush：香港專屬商務哥事件卡，只隨故事旅客出現（不在任何航線的事件權重裡）
   ['passport', 'wheelchair'],
   ['gateChange', 'captain'],
   [],

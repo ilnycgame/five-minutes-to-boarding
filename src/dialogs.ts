@@ -115,6 +115,15 @@ export function getDialog(p: Pax, ctx: { groupOpen: boolean; group: number }): D
         ],
       };
     }
+    // 香港商務哥：先對話時就說出趕轉機的訴求；最佳回應是馬上查驗登機證，掃描後再開事件卡選擇處理方式
+    case 'transferRush': return {
+      line: '我到香港接下一班轉機只剩 50 分鐘！能讓我先上嗎？',
+      options: [
+        o({ text: '我先幫您確認兩段登機證與轉機時間。', good: 'best', reply: '他立刻把兩段登機證一起遞過來。', action: 'scan', patience: 10, sat: 5, time: 1 }),
+        o({ text: '轉機來不及的話，您到香港再改票就好。', good: 'bad', reply: '還沒確認就叫旅客自己改票，他更急了。', action: 'none', patience: -12, sat: -8, time: 1 }),
+        o({ text: '請稍等，我等一下再處理。', good: 'ok', reply: '他一直看手錶。', action: 'none', patience: -5, sat: -3, time: 1 }),
+      ],
+    };
     case 'late': return {
       line: '對不起！我還來得及嗎？前一班飛機延誤了……',
       options: [

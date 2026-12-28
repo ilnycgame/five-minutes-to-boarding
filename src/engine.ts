@@ -1,6 +1,7 @@
 import type { Destination, IssueId, Pax, Save, FlightResult } from './types';
 import { DESTS } from './data';
 import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory } from './personas';
+import { TRANSFER_RUSH, transferRushOn } from './transferRush';
 import { eventsUnlocked } from './progress';
 import { isStrollerRoute, strollerSlot, STROLLER_PER_FLIGHT, STROLLER_SLOT_MAX } from './stroller';
 import { isGateCheckRoute, makeCheckedBags, rollUnreachable } from './noShow';
@@ -80,7 +81,12 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
   const count: Record<string, number> = {};
   // 今日故事旅客：每班 2 位（依職級解鎖的事件決定可出現的故事）
   const lateOn = Math.random() < lateChanceFor(dest, rank);
-  const stories = FEATURED.filter((f) => f.minRank <= rank && (!f.issue || allowed.has(f.issue)) && (f.issue !== 'late' || lateOn)).sort(() => Math.random() - 0.5).slice(0, 2);
+  const eligible = FEATURED.filter((f) => f.minRank <= rank && (!f.issue || allowed.has(f.issue)) && (f.issue !== 'late' || lateOn)
+    && (!f.onlyRoutes || f.onlyRoutes.includes(dest.id)) && !(f.skipRoutes || []).includes(dest.id));
+  // 航線專屬故事旅客（香港商務哥）：前 2 班必出、之後 50%；出現時佔兩位故事旅客的其中一位
+  const routeDone = (save.records || []).filter((r) => r.flightNo === dest.flightNo).length;
+  const forced = eligible.filter((f) => f.onlyRoutes && (f.id !== TRANSFER_RUSH.ID || transferRushOn(routeDone)));
+  const stories = [...forced, ...eligible.filter((f) => !f.onlyRoutes).sort(() => Math.random() - 0.5)].slice(0, 2);
   const lateStory = stories.find((f) => f.issue === 'late');
   const inQueueStories = stories.filter((f) => f.issue !== 'late');
 
@@ -108,6 +114,8 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
     return makePax(dest, pickPersona(cands, count, !sl.issue), sl.issue, dest.groups);
   });
   if (pax[0].group > 1) pax[0].group = 1;
+  // 香港商務哥排在第 2～3 組（還沒輪到他，才有「能讓我先上嗎」的情境）
+  pax.forEach((p) => { if (p.featured === TRANSFER_RUSH.ID) p.group = Math.min(dest.groups, ri(TRANSFER_RUSH.GROUPS[0], TRANSFER_RUSH.GROUPS[1])); });
   // 同一航班內姓名不重複
   const used = new Set<string>();
   pax.forEach((p) => {
