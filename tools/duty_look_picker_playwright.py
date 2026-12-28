@@ -95,14 +95,14 @@ def layout_checks(label, L, mob, kind, w=0):
                 check(f'{label}：5 條航班完整可見（main 實測也是 5 條）', L['rowsVisible'] >= 5, f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
                 check(f'{label}：右欄「本班任務」可見比例不低於 main（main 實測 0.74）', (L.get('missionsVisible') or 0) >= 0.74, L.get('missionsVisible'))
             else:
-                check(f'{label}：5 條航班全部完整可見（紐約不被裁切）', L['rowsVisible'] == 5, f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
+                check(f'{label}：全部航班（含香港 ≥ 6 條）完整可見（紐約不被裁切）', L['rows'] >= 6 and L['rowsVisible'] == L['rows'], f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
                 check(f'{label}：右欄「本班任務」完整可見', (L.get('missionsVisible') or 0) >= 0.99, L.get('missionsVisible'))
         else:
             check(f'{label}：快選列內容寬度不超過自身', L['dlScroll'][0] <= L['dlScroll'][1] + 1, L['dlScroll'])
             fb = L['items']['.fids-board']
             check(f'{label}：快選列位於左欄航班表下方', d['t'] >= fb['b'] - 1 and abs(d['l'] - fb['l']) < 1, (d['t'], fb['b']))
             check(f'{label}：標題「選擇今日航班」仍置中', abs((L['title']['l'] + L['title']['r']) / 2 - L['fw'] / 2) < 8, ((L['title']['l'] + L['title']['r']) / 2, L['fw'] / 2))
-            check(f'{label}：5 條航班全部完整可見', L['rowsVisible'] == 5, f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
+            check(f'{label}：全部航班（含香港 ≥ 6 條）完整可見', L['rows'] >= 6 and L['rowsVisible'] == L['rows'], f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
     else:
         t = L['items'].get('.tut-intro')
         check(f'{label}：「第一天上班」彈窗完整在畫面內', t and t['l'] >= -0.5 and t['t'] >= -0.5 and t['r'] <= L['fw'] + 0.5 and t['b'] <= L['fh'] + 0.5, t)
