@@ -2041,7 +2041,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 
 .ck-card { width: 920px; max-width: 100%; max-height: 100%; background: #FFFBF8; border-radius: 30px; padding: 18px 26px 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 0 0 4px #fff, 0 16px 40px rgba(60,40,80,.3); animation: cardin .3s cubic-bezier(.2,1.4,.4,1); }
 .ck-head { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
-.ck-head .ev2-title { margin-top: 0; line-height: 1.1; }
+.ck-head .ev2-title { margin-top: 0; line-height: 1.16; }
 .ck-sub { font-weight: 800; font-size: 17px; color: #8A93A8; }
 .ck-wallet { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 20px; color: #8A5A1E; background: linear-gradient(#FFF6D6, #FFE3A0); border-radius: 999px; padding: 4px 16px; box-shadow: 0 0 0 2px #F2C46A; }
 .ck-main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; height: 430px; min-height: 0; flex: 0 1 auto; }
@@ -2066,7 +2066,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .ck-uni-ava .staffimg { height: 150px; margin-top: 2px; }
 .ck-uni.locked .ck-uni-ava .staffimg { filter: grayscale(.85); opacity: .6; }
 .ck-uni.locked.trying .ck-uni-ava .staffimg { filter: none; opacity: 1; }
-.ck-uni-name { align-self: end; font-weight: 900; font-size: 18px; color: #45556C; line-height: 1.2; }
+.ck-uni-name { align-self: end; font-weight: 900; font-size: 18px; color: #45556C; line-height: 1.26; }
 .ck-uni-state { align-self: start; justify-self: start; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; font-weight: 800; font-size: 14px; color: #6B7A9C; background: #F4EEEA; border-radius: 999px; padding: 1px 10px; }
 .ck-uni.on .ck-uni-state { background: #5DBB72; color: #fff; }
 .ck-uni.trying .ck-uni-state { background: #7FB2E6; color: #fff; }
@@ -2103,7 +2103,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .ck-uni { min-height: max(96px, var(--tap)); grid-template-columns: 70px minmax(0, 1fr); column-gap: 8px; padding: 5px 8px 5px 5px; border-radius: 18px; }
 .m960 .ck-uni-ava { height: 84px; }
 .m960 .ck-uni-ava .staffimg { height: 138px; }
-.m960 .ck-uni-name { font-size: max(16px, var(--fbody)); line-height: 1.12; }
+.m960 .ck-uni-name { font-size: max(16px, var(--fbody)); line-height: 1.18; }
 .m960 .ck-uni-state { font-size: var(--fmin); margin-top: 2px; }
 .m960 .ck-lock { left: 52px; top: 66px; }
 .m960 .ck-buy, .m960 .ck-note { min-height: calc(var(--tap) + 8px); padding: 4px 4px 4px 12px; gap: 8px; border-radius: 18px; }
@@ -2134,3 +2134,6 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 
 /* 568×320 等極小螢幕：--tap（78）比頂列（66）高，置中的「換裝」頭像入口會跨到 −6～72；內容區往下 2px，入口與返回鈕都不再壓到航班表與右欄 */
 .m960.tiny .sel-screen .sel-body { top: 72px; }
+/* 568×320 等矮螢幕：航班表上下留白與列距稍微收緊，讓 5 條航班（含換行的鎖定航線文字）都完整顯示，與 main 相同；列高與觸控範圍不變。
+   移除執勤形象快選列時一起被刪掉，系統字型（Google Fonts 沒載入）下表頭較高，第 5 條只露出約 91%，故加回 */
+.m960.tiny .sel-screen .fids-board { padding-top: 4px; padding-bottom: 4px; gap: 4px; }

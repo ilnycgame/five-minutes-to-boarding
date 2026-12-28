@@ -44,7 +44,75 @@ async def tap(pg, sel, mob):
 async def to_select(pg):
     await pg.click('text=開始值勤'); await pg.wait_for_timeout(650)  # 等彈窗進場動畫結束再量
 
-LAYOUT = """() => { const f = document.querySelector('.frame'); const fr = f.getBoundingClientRect(); const sc = fr.width / f.offsetWidth;
+# 「文字都在自己的框內（沒有被裁切）」的判定。舊做法拿 Range.getClientRects() 的高度和元素框比，但那個高度是字型的
+# font bounding box（ascent＋descent），不是實際筆畫：Google Fonts 沒載入、退回系統的 Noto Sans CJK TC 時，標題 Range 高約 36、
+# 行高只有 28.6，就算文字完整顯示也會被判成裁切（Muse 機器上 10 項失敗的原因）。改成只看「實際筆畫」是否被裁掉／跑出框：
+# 1. 筆畫範圍：對每個文字節點的每一行（Range 的每個 client rect）——
+#    水平：直接用 Range 矩形左右緣（排版後的字寬；text-overflow: ellipsis 時 Range 仍是完整文字寬，被省略的部分會落在框外）。
+#    垂直：用 canvas measureText（同一個 computed font）取 fontBoundingBoxAscent/Descent，按比例在 Range 矩形中找出基線，
+#          再用 actualBoundingBoxAscent/Descent 得到這段文字實際筆畫的上下緣（比例換算，所以和 .frame 的 transform 縮放無關）。
+#          多行文字用整段文字的筆畫極值，是偏保守的上界。
+# 2. 溢出：筆畫不可超出被檢查元素自己的 border box（容許 1px）——抓 overflow: visible 時文字跑出框、壓到別的區塊。
+# 3. 裁切：從文字所在元素往上走到 body，每個 overflow 不是 visible 的元素（含被檢查元素本身）都在 padding box 裁切，逐軸判斷：
+#    - hidden／clip：筆畫必須完整在 padding box 內（容許 0.5px）。
+#    - auto／scroll（捲動容器，例如 .ck-unis 制服格）：筆畫只要落在可捲動範圍內就算看得到（不能大於容器可視區、不能在負向溢出區），
+#      接著把筆畫「捲到最近的可見位置」（等同 scrollIntoView nearest）再往外檢查，所以捲動容器本身被外層祖先裁掉仍會被抓到。
+#    - position: absolute 時跳過到包含塊之間的非定位祖先（它們不裁切這個元素）；遇到 position: fixed 之後只看 viewport。
+#    最後筆畫要在 viewport 內。
+TEXT_SEL = '.ck-uni-name, .ck-uni-state, .ck-tag, .ck-buy-text, .ck-note, .ck-g, .ck-confirm, .ck-buy-btn, .ev2-title, .ck-wallet'
+TEXT_CLIP_JS = r"""
+ const inkCv = document.createElement('canvas').getContext('2d');
+ const isCB = (el) => { const s = getComputedStyle(el); return s.position !== 'static' || s.transform !== 'none' || s.filter !== 'none' || s.perspective !== 'none' || /paint|layout|strict|content/.test(s.contain) || /transform|filter/.test(s.willChange); };
+ const padBox = (el) => { const r = el.getBoundingClientRect(); const sx = el.offsetWidth ? r.width / el.offsetWidth : 1, sy = el.offsetHeight ? r.height / el.offsetHeight : 1; const l = r.left + el.clientLeft * sx, t = r.top + el.clientTop * sy; return { l, t, r: l + el.clientWidth * sx, b: t + el.clientHeight * sy, sx, sy }; };
+ // 逐軸裁切；回傳 null＝被裁掉，否則回傳（可能已捲到可見位置的）筆畫範圍
+ const clipAxis = (ink, el, P, ov, lo, hi, scroll, size, s) => {
+   if (ov === 'hidden' || ov === 'clip') return ink[lo] < P[lo] - 0.5 || ink[hi] > P[hi] + 0.5 ? null : ink;
+   if (ov !== 'auto' && ov !== 'scroll') return ink;
+   const a = P[lo] - el[scroll] * s, z = a + el[size] * s;            // 可捲動範圍（scrollWidth/Height，起點在 scrollLeft/Top＝0 的位置）
+   if (ink[lo] < a - 0.5 || ink[hi] > z + 0.5 || ink[hi] - ink[lo] > P[hi] - P[lo] + 0.5) return null;
+   const dv = ink[lo] < P[lo] ? P[lo] - ink[lo] : ink[hi] > P[hi] ? P[hi] - ink[hi] : 0;
+   return { ...ink, [lo]: ink[lo] + dv, [hi]: ink[hi] + dv };
+ };
+ const textClipped = (e) => {
+   if (!e.getClientRects().length) return [];
+   const eb = e.getBoundingClientRect(), bad = [];
+   const tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+   for (let tn; (tn = tw.nextNode());) {
+     const txt = tn.data.trim(), pe = tn.parentElement;
+     if (!txt || !pe.getClientRects().length) continue;
+     const cs = getComputedStyle(pe); inkCv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+     const m = inkCv.measureText(txt), fa = m.fontBoundingBoxAscent, fd = m.fontBoundingBoxDescent;
+     const g = document.createRange(); g.selectNodeContents(tn);
+     for (const q of g.getClientRects()) {
+       if (!q.width || !q.height) continue;
+       const k = q.height / (fa + fd), base = q.top + fa * k;
+       let ink = { l: q.left, r: q.right, t: base - m.actualBoundingBoxAscent * k, b: base + m.actualBoundingBoxDescent * k };
+       const tag = e.className + ':' + txt.slice(0, 12);
+       const fmt = (o) => [o.l, o.t, o.r, o.b].map((v) => +v.toFixed(1)).join(',');
+       if (ink.l < eb.left - 1 || ink.r > eb.right + 1 || ink.t < eb.top - 1 || ink.b > eb.bottom + 1) { bad.push(`${tag} 筆畫超出自己的框 ink=${fmt(ink)} box=${fmt({ l: eb.left, t: eb.top, r: eb.right, b: eb.bottom })}`); break; }
+       let el = pe, pos = '', by = '';
+       while (el && el !== document.body && el !== document.documentElement) {
+         const s = getComputedStyle(el);
+         if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+           const P = padBox(el);
+           ink = ink && clipAxis(ink, el, P, s.overflowX, 'l', 'r', 'scrollLeft', 'scrollWidth', P.sx);
+           ink = ink && clipAxis(ink, el, P, s.overflowY, 't', 'b', 'scrollTop', 'scrollHeight', P.sy);
+           if (!ink) { by = el.className || el.tagName; break; }
+         }
+         pos = s.position;
+         if (pos === 'fixed') break;
+         el = el.parentElement;
+         if (pos === 'absolute') while (el && el !== document.body && !isCB(el)) el = el.parentElement;  // 非定位祖先不裁切絕對定位的子孫
+       }
+       if (!by && (ink.l < -0.5 || ink.t < -0.5 || ink.r > innerWidth + 0.5 || ink.b > innerHeight + 0.5)) by = 'viewport';
+       if (by) { bad.push(`${tag} 筆畫被 ${by} 裁切`); break; }
+     }
+   }
+   return bad;
+ };
+"""
+
+LAYOUT = """() => { /*TEXT_CLIP*/ const TEXT_SEL = '__TEXT_SEL__'; const f = document.querySelector('.frame'); const fr = f.getBoundingClientRect(); const sc = fr.width / f.offsetWidth;
  const R = (e) => { const r = e.getBoundingClientRect(); return { l: (r.left - fr.left) / sc, t: (r.top - fr.top) / sc, r: (r.right - fr.left) / sc, b: (r.bottom - fr.top) / sc, cssW: r.width, cssH: r.height }; };
  const Q = (s) => { const e = document.querySelector(s); return e ? R(e) : null; };
  const ov = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
@@ -60,8 +128,7 @@ LAYOUT = """() => { const f = document.querySelector('.frame'); const fr = f.get
    out.zoneOverlap = [['left', 'right'], ['left', 'confirm'], ['right', 'confirm'], ['head', 'left'], ['head', 'unis']].filter(([a, b]) => ov(out[a], out[b])).map((x) => x.join('/'));
    // 文字不被裁切：可見元素內部沒有水平溢出（.ck-uni-ava／.ck-stage 是立繪的裁切框，刻意只露出上半身，不算）
    out.overflow = [...d.querySelectorAll('*')].filter((e) => !e.matches('.ck-uni-ava, .ck-stage') && e.getClientRects().length && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.className + ' sw=' + e.scrollWidth + ' cw=' + e.clientWidth);
-   const textOut = []; for (const e of d.querySelectorAll('.ck-uni-name, .ck-uni-state, .ck-tag, .ck-buy-text, .ck-note, .ck-g, .ck-confirm, .ck-buy-btn, .ev2-title, .ck-wallet')) { if (!e.getClientRects().length) continue; const p = e.getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(e); for (const q of g.getClientRects()) { if (q.width && (q.left < p.left - 1 || q.right > p.right + 1 || q.top < p.top - 1 || q.bottom > p.bottom + 1)) { textOut.push(e.className + ':' + e.textContent.trim().slice(0, 12)); break; } } }
-   out.textOut = textOut;
+   out.textOut = [...d.querySelectorAll(TEXT_SEL)].flatMap(textClipped);
    // 制服卡彼此不重疊、都在可捲動區內（可捲動，捲到後可見）
    const cards = [...d.querySelectorAll('[data-ck-uniform]')].map((e) => ({ k: e.dataset.ckUniform, ...R(e) }));
    out.cardOverlap = []; for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) if (ov(cards[i], cards[j])) out.cardOverlap.push(cards[i].k + '/' + cards[j].k);
@@ -89,6 +156,7 @@ LAYOUT = """() => { const f = document.querySelector('.frame'); const fr = f.get
    out.legacyBar = !!document.querySelector('.duty-look, [data-duty-staff], [data-duty-uniform]');
  }
  return out; }"""
+LAYOUT = LAYOUT.replace('/*TEXT_CLIP*/', TEXT_CLIP_JS).replace('__TEXT_SEL__', TEXT_SEL)
 
 def dialog_layout_checks(label, L, mob):
     check(f'{label}：頁面沒有溢出（無捲軸）', not L['docOX'])
