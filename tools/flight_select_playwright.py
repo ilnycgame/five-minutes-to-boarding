@@ -3,6 +3,7 @@
 # 設計檢查 #10 之後，主管挑戰開關在「航線細節」裡（預設收合），檢查前會先展開。
 # 用法：npx vite build && python3 tools/flight_select_playwright.py dist/index.html <截圖資料夾> [修前 index.html]
 # 給了修前版本時，另外比對低職級東京的開始按鈕位置（應該完全相同）。
+# Iris 2026-12-28：另外檢查預設選取（.fb-row.on）——flights 0 → 東京；否則第一條已解鎖但還沒飛過；已解鎖全都飛過 → 最後一條已解鎖。
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
 SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
@@ -64,6 +65,28 @@ async def main():
                 check(f'{w}x{h} 低職級東京：開始按鈕位置與修前相同（±2px）', r0 and all(abs(a - c) <= 2 for a, c in zip(r0['rect'], r['rect'])), {'before': r0 and r0['rect'], 'after': r['rect']})
                 await c2.close()
             await ctx.close()
+        # Iris 2026-12-28：預設選取（看 .fb-row.on 是哪一列）
+        base = {'coins': 0, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'wheelchairTutorial': 'done'}
+        CASES = [
+            ('flights 0 → 東京', {**base, 'xp': 0, 'flights': 0}, '東京'),
+            ('flights 0、最高職級 → 東京', {**base, 'xp': 99999, 'flights': 0}, '東京'),
+            ('Lv.2 東京/首爾/香港飛過、曼谷未飛 → 曼谷（不是巴黎）', {**base, 'xp': 700, 'flights': 3, 'best': {'tyo': 2, 'sel': 1, 'hkg': 3}}, '曼谷'),
+            ('Lv.1 東京/首爾飛過、香港未飛 → 香港', {**base, 'xp': 250, 'flights': 2, 'best': {'tyo': 1, 'sel': 2}}, '香港'),
+            ('東京飛過、首爾未飛 → 首爾', {**base, 'xp': 0, 'flights': 1, 'best': {'tyo': 1}}, '首爾'),
+            ('Lv.1 已解鎖全部飛過 → 曼谷（最後一條已解鎖）', {**base, 'xp': 250, 'flights': 4, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1}}, '曼谷'),
+            ('Lv.2 已解鎖全部飛過 → 巴黎（最後一條已解鎖）', {**base, 'xp': 700, 'flights': 5, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1, 'par': 1}}, '巴黎'),
+            ('最高職級全部飛過 → 紐約', {**base, 'xp': 99999, 'flights': 9, 'best': {'tyo': 3, 'sel': 3, 'hkg': 3, 'bkk': 3, 'par': 3, 'nyc': 3}}, '紐約'),
+            ('舊存檔沒有 best 欄位、flights 2 → 東京', {**base, 'xp': 250, 'flights': 2}, '東京'),
+        ]
+        for w, h in [(1280, 720), (844, 390)]:
+            for name, save, city in CASES:
+                ctx, pg, errs = await open_select(b, SRC, save, w, h)
+                on = await pg.evaluate("() => [...document.querySelectorAll('.fb-row.on')].map((e) => e.textContent)")
+                check(f'{w}x{h} 預設選取：{name}', len(on) == 1 and city in on[0], on)
+                ttl = await pg.evaluate("() => (document.querySelector('.sd') || {}).textContent || ''")
+                check(f'{w}x{h} 預設選取：{name}（右側詳情同步顯示{city}）', city in ttl, ttl[:60])
+                check(f'{w}x{h} 預設選取：{name}（沒有程式錯誤）', not errs, errs)
+                await ctx.close()
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')
     if F: sys.exit(1)

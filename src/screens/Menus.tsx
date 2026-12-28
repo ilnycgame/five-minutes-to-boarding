@@ -16,6 +16,7 @@ import { audio } from '../audio';
 import { VERSION_TEXT, CHANNEL, CHANNEL_LABEL, RELEASE_DATE, COMMIT } from '../version';
 import { visibleChangelog, type ChangelogEntry } from '../changelog';
 import { flightGameSeconds, fmtGameTime, fmtRealTime } from '../timing';
+import { defaultFlightSelection } from '../flightSelectDefault';
 
 /** PR #51 留下的細節：分母說明「（另有…，不計入）」換行時，把收尾的「入）」綁在一起，避免「）」單獨掉到下一行（只改顯示，文字不變） */
 function keepCloseParen(text: string) {
@@ -128,8 +129,8 @@ const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_los
 // ================= 航班選擇 =================
 export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onStart: (d: Destination) => void }) {
   const r = rankOf(save.xp);
-  // 第一次正式值勤預選東京（Issue #11）；之後預設最新解鎖的航線，玩家都可以自由選擇
-  const [sel, setSel] = useState(save.flights === 0 ? 'tyo' : DESTS.filter((d) => d.minRank <= r).slice(-1)[0].id);
+  // 第一次正式值勤預選東京（Issue #11）；之後預設第一條已解鎖但還沒飛過的航線，全都飛過才選最後一條已解鎖航線（Iris 2026-12-28），玩家都可以自由選擇
+  const [sel, setSel] = useState(() => defaultFlightSelection(save, r));
   const d = DESTS.find((x) => x.id === sel)!;
   // 設計檢查 #8：選好航線時就先準備這一班（旅客與任務），右欄直接顯示本班任務；按開始時 Game 沿用同一班
   const challengeOn = !!save.challenge && r >= 4;
