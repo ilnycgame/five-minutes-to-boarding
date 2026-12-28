@@ -4,7 +4,7 @@ import type { ArtKey } from './art';
 import { TALK_MISSION_N } from './talk';
 import { STROLLER_ACH } from './stroller';
 import { WHEELCHAIR_ACH } from './wheelchair';
-import { hasAllRoutesThreeStars, JFK_SEC_CHECK } from './wave1';
+import { distinctRoutesFlown, threeStarRouteCount, ROUTE_MILESTONES, JFK_SEC_CHECK } from './wave1';
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 // 依職級解鎖的事件（升職會讓遊戲內容逐漸增加）
@@ -20,7 +20,7 @@ export const eventsUnlocked = (rank: number): Set<EventId> => new Set(RANK_EVENT
 export interface RankReward { routes: string[]; events: string[]; scenes: string[]; features: string[]; }
 export const RANK_REWARDS: RankReward[] = [
   { routes: ['東京', '首爾'], events: ['登機證掃描失敗', '隨身行李超出限制', '旅客要求換座位', '旅客走錯登機門', '登機證找不到', '最後一刻的免稅品加購'], scenes: ['晴空白天航廈'], features: ['基本登機門作業'] },
-  { routes: ['曼谷'], events: ['座位分配衝突', '旅客趕到登機門'], scenes: ['黃昏航廈（免費解鎖）'], features: ['制服配件：名牌加銀色細邊', '每班任務（完成可得額外遊戲幣）'] },
+  { routes: ['香港', '曼谷'], events: ['座位分配衝突', '旅客趕到登機門'], scenes: ['黃昏航廈（免費解鎖）'], features: ['制服配件：名牌加銀色細邊', '每班任務（完成可得額外遊戲幣）'] },
   { routes: ['巴黎'], events: ['旅客找不到護照', '需要特殊登機協助'], scenes: ['夜間航廈（免費解鎖）'], features: ['制服配件：領巾／領帶換薄荷綠', '每班任務增加為 3 項'] },
   { routes: ['紐約'], events: ['航班臨時更換登機門', '停止登機時間調整'], scenes: [], features: ['制服配件：加一槓銀色肩章', '督導任務：零缺失挑戰（獎勵加倍）'] },
   { routes: [], events: [], scenes: [], features: ['制服配件：金色領巾＋兩槓金色肩章', '主管挑戰模式：旅客與異常增加，報酬 ×1.5'] },
@@ -58,14 +58,16 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'helper', title: '貼心協助', desc: '累計為 10 位旅客安排登機協助', check: (_r, s) => (s.stats?.assisted || 0) >= 10 },
   { id: 'storyteller', title: '溫暖的故事', desc: '累計妥善處理 5 位今日故事旅客', check: (_r, s) => (s.stats?.stories || 0) >= 5 },
   { id: 'all_clear', title: '一個都不漏', desc: '提前處理完所有旅客', check: (r) => r.early && r.waitingLeft === 0 },
-  { id: 'world', title: '飛遍五條航線', desc: '每條航線都至少完成一班', check: (_r, s) => (s.stats?.routes || []).length >= 5 },
+  // 航線數成就：固定數字里程碑（Iris 2026-12-24 定案；7 條階隨札幌上線再加）
+  { id: 'world_3', title: '飛遍三條航線', desc: '在 3 條不同航線各至少完成一班', check: (_r, s) => distinctRoutesFlown(s.stats?.routes) >= ROUTE_MILESTONES.WORLD_3 },
+  { id: 'world', title: '飛遍五條航線', desc: '在 5 條不同航線各至少完成一班', check: (_r, s) => distinctRoutesFlown(s.stats?.routes) >= ROUTE_MILESTONES.WORLD_5 },
   // V6.4：第一次完成娃娃車機邊托運。通常在交接當下就寫入存檔（Game → App），這裡的檢查是結算時的保險
   { id: STROLLER_ACH.id, title: STROLLER_ACH.title, desc: STROLLER_ACH.desc, check: (r) => (r.strollers || 0) >= 1 },
   { id: WHEELCHAIR_ACH.id, title: WHEELCHAIR_ACH.title, desc: WHEELCHAIR_ACH.desc, check: (r) => (r.wheelchairs || 0) >= 1 },
   { id: 'seoul_shopper', icon: 'badge_seoul_shopper', title: '首爾血拚見證者', desc: '在首爾（ICN）單場完成 3 次免稅品／行李相關事件處理', check: (r) => r.dest.id === 'sel' && (r.bagDutyHandled || 0) >= 3 },
   { id: 'find_everywhere', icon: 'badge_lost_found', title: '翻遍全世界', desc: '累計幫 10 位找不到登機證的旅客順利找到登機證並登機', check: (_r, s) => (s.stats?.lostPassHelped || 0) >= 10 },
   { id: 'jfk_gatekeeper', icon: 'badge_jfk_gatekeeper', title: 'JFK 終局守門員', desc: '在紐約（JFK）航線的「二次抽檢」期間，零失誤讓至少 3 位旅客通關', check: (r) => r.dest.id === 'nyc' && (r.jfkSecCheckBoarded || 0) >= JFK_SEC_CHECK.ACH_BOARDED && (r.jfkSecCheckMistakes || 0) === 0 },
-  { id: 'transcontinental_master', icon: 'badge_global_master', title: '跨洲全制霸', desc: '5 條航線（東京／首爾／曼谷／巴黎／紐約）皆拿過 3 星', check: (_r, s) => hasAllRoutesThreeStars(s.best) },
+  { id: 'transcontinental_master', icon: 'badge_global_master', title: '跨洲全制霸', desc: '在 5 條不同航線拿過 3 星', check: (_r, s) => threeStarRouteCount(s.best) >= ROUTE_MILESTONES.THREE_STAR_5 },
 ];
 
 /** 成就顯示用徽章：第一波 4 個新成就有專屬徽章，其餘沿用星星 */

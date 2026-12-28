@@ -26,8 +26,8 @@ ok('每多一級剛好少 2 秒（單調）', [0, 1, 2, 3].every((s) => equipmen
 // 本班倒數（Node 沒有 location，?fsec 覆寫自動略過）
 const tyo = DESTS.find((d) => d.id === 'tyo')!, nyc = DESTS.find((d) => d.id === 'nyc')!;
 ok('未傳設備時與航線設定相同（向下相容）', DESTS.every((d) => flightGameSeconds(d) === d.flightSec));
-ok('Lv.0 時五條航線倒數＝航線設定', DESTS.every((d) => flightGameSeconds(d, LV0) === d.flightSec));
-ok('全滿：東京 162、首爾 202、曼谷 207、巴黎 267、紐約 297', DESTS.map((d) => flightGameSeconds(d, FULL)).join() === '162,202,207,267,297', DESTS.map((d) => flightGameSeconds(d, FULL)));
+ok('Lv.0 時各航線倒數＝航線設定', DESTS.every((d) => flightGameSeconds(d, LV0) === d.flightSec));
+ok('全滿：東京 162、首爾 202、香港 202、曼谷 207、巴黎 267、紐約 297', DESTS.map((d) => flightGameSeconds(d, FULL)).join() === '162,202,202,207,267,297', DESTS.map((d) => flightGameSeconds(d, FULL)));
 ok('東京掃描器 1 級 → 178 秒；紐約麥克風 2 級 → 311 秒', flightGameSeconds(tyo, { scanner: 1 }) === 178 && flightGameSeconds(nyc, { mic: 2 }) === 311);
 
 // ?fsec QA 覆寫：直接使用指定長度，不再套用設備縮短

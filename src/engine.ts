@@ -19,7 +19,7 @@ function weighted(w: Partial<Record<IssueId, number>>): IssueId {
   return entries[0][0];
 }
 
-const OTHER_FLIGHTS = [['FM 731', '大阪'], ['FM 615', '香港'], ['FM 842', '新加坡'], ['FM 509', '福岡'], ['FM 923', '雪梨']];
+const OTHER_FLIGHTS = [['FM 731', '大阪'], ['FM 615', '名古屋'], ['FM 842', '新加坡'], ['FM 509', '福岡'], ['FM 923', '雪梨']];
 const LETTERS = 'ABCDEFGHJK';
 
 let uid = 1;
