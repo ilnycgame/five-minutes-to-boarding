@@ -161,9 +161,9 @@ for (const done of [0, 1]) {
   ok('職級 Lv.0 不會出現商務哥', hit === 0, hit);
 }
 
-// ---- 8. 範圍：既有成就清單不變（PR 2 不新增成就） ----
-ok('成就清單與 main 相同（PR 2 不新增任何成就）',
-  JSON.stringify(ACHIEVEMENTS.map((a) => a.id)) === JSON.stringify(['first', 'perfect', 'clean', 'listener', 'helper', 'storyteller', 'all_clear', 'world_3', 'world', 'stroller', 'wheelchair_handover', 'seoul_shopper', 'find_everywhere', 'jfk_gatekeeper', 'transcontinental_master']),
+// ---- 8. 範圍：既有成就清單只多了 PR 3 的【轉機不掉棒】（排在跨洲全制霸前） ----
+ok('成就清單：既有成就不變，只在 transcontinental_master 前加入 hkg_transfer（PR 3）',
+  JSON.stringify(ACHIEVEMENTS.map((a) => a.id)) === JSON.stringify(['first', 'perfect', 'clean', 'listener', 'helper', 'storyteller', 'all_clear', 'world_3', 'world', 'stroller', 'wheelchair_handover', 'seoul_shopper', 'find_everywhere', 'jfk_gatekeeper', 'hkg_transfer', 'transcontinental_master']),
   ACHIEVEMENTS.map((a) => a.id));
 
 console.log(fail ? `\n${fail} 項失敗` : '\n全部通過');

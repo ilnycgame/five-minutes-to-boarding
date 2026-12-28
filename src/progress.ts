@@ -4,6 +4,7 @@ import type { ArtKey } from './art';
 import { TALK_MISSION_N } from './talk';
 import { STROLLER_ACH } from './stroller';
 import { WHEELCHAIR_ACH } from './wheelchair';
+import { TRANSFER_ACH, transferAchDone } from './transferRush';
 import { distinctRoutesFlown, threeStarRouteCount, ROUTE_MILESTONES, JFK_SEC_CHECK } from './wave1';
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
@@ -67,6 +68,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'seoul_shopper', icon: 'badge_seoul_shopper', title: '首爾血拚見證者', desc: '在首爾（ICN）單場完成 3 次免稅品／行李相關事件處理', check: (r) => r.dest.id === 'sel' && (r.bagDutyHandled || 0) >= 3 },
   { id: 'find_everywhere', icon: 'badge_lost_found', title: '翻遍全世界', desc: '累計幫 10 位找不到登機證的旅客順利找到登機證並登機', check: (_r, s) => (s.stats?.lostPassHelped || 0) >= 10 },
   { id: 'jfk_gatekeeper', icon: 'badge_jfk_gatekeeper', title: 'JFK 終局守門員', desc: '在紐約（JFK）航線的「二次抽檢」期間，零失誤讓至少 3 位旅客通關', check: (r) => r.dest.id === 'nyc' && (r.jfkSecCheckBoarded || 0) >= JFK_SEC_CHECK.ACH_BOARDED && (r.jfkSecCheckMistakes || 0) === 0 },
+  { id: TRANSFER_ACH.id, title: TRANSFER_ACH.title, desc: TRANSFER_ACH.desc, check: (r) => transferAchDone(r) },
   { id: 'transcontinental_master', icon: 'badge_global_master', title: '跨洲全制霸', desc: '在 5 條不同航線拿過 3 星', check: (_r, s) => threeStarRouteCount(s.best) >= ROUTE_MILESTONES.THREE_STAR_5 },
 ];
 
