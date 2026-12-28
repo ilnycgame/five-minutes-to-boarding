@@ -1994,7 +1994,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .uc-icon.uc-icon-badge img { width: 50px; height: 50px; }
 .ach-chip img.ach-badge { width: 22px; height: 22px; object-fit: contain; }
 
-/* 5 條航線背景氛圍：只在預設白天場景（.scene-s_day）套用，玩家購買的黃昏／夜間場景維持原本外觀。
+/* 各航線背景氛圍：只在預設白天場景（.scene-s_day）套用，玩家購買的黃昏／夜間場景維持原本外觀。
    調色只套在兩張 .bg-img（底圖與 .bg-fg 前景遮罩）與 .scene-grade 疊色層；地勤、旅客、櫃檯在 DOM 中位於其後，不會被染色。 */
 /* 東京 NRT：晨間簡潔感：清爽偏冷的晨光、空氣感天空 */
 .game2.scene-s_day.route-tyo .bg-img { filter: saturate(.90) brightness(1.05) contrast(1.03); }
@@ -2002,6 +2002,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 /* 首爾 ICN：明亮購物熱線：明亮、活潑、略帶粉彩的現代航廈光感 */
 .game2.scene-s_day.route-sel .bg-img { filter: saturate(1.22) brightness(1.06) contrast(1.03); }
 .game2.scene-s_day.route-sel .scene-grade { background: linear-gradient(180deg, rgba(255,180,220,.50), rgba(190,245,225,.34)); mix-blend-mode: soft-light; }
+/* 香港 HKG：日間轉機尖峰：俐落明亮、略帶夕陽暖光（暫定色調，沿用 bg_gate，美術出圖後替換） */
+.game2.scene-s_day.route-hkg .bg-img { filter: saturate(1.08) brightness(1.06) contrast(1.05); }
+.game2.scene-s_day.route-hkg .scene-grade { background: linear-gradient(180deg, rgba(255,226,170,.26), rgba(255,196,150,.18)); mix-blend-mode: soft-light; }
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }

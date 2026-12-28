@@ -52,6 +52,16 @@ export const DESTS: Destination[] = [
     blurb: '應援團與免稅血拚熱線！座位協調與大包小包特別多。',
   },
   {
+    id: 'hkg', city: '香港', cityEn: 'HONG KONG', code: 'HKG', flightNo: 'FM 208', minRank: 1,
+    pax: 13, flightSec: 220, groups: 4, // 第二批新航線：倒數 3:40（Iris 2026-12-24 看完 3:30／3:40 模擬後定案）
+    issueRate: 0.4, color: '#F7D6B5',
+    trait: '極速轉機・連環催促',
+    weights: { late: 3, seatChange: 3, dupSeat: 2, lostPass: 2, scanFail: 2, bigBag: 1 },
+    globals: ['gateChange'], reward: 85,
+    kinds: ['business', 'rush', 'business', 'vacation', 'family'],
+    blurb: '航程短、轉機客多！要分辨誰真的趕轉機、誰只是在催。',
+  },
+  {
     id: 'bkk', city: '曼谷', cityEn: 'BANGKOK', code: 'BKK', flightNo: 'FM 365', minRank: 1,
     pax: 13, flightSec: 225, groups: 4, // Issue #45：4:00 → 3:45
     issueRate: 0.42, color: '#FFE6A7',
