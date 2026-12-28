@@ -3,6 +3,7 @@
 // 生成後不再改寫，確保同一位旅客在整班航班中的外觀與故事一致。
 import type { IssueId, PaxKind } from './types';
 import type { ArtKey } from './art';
+import { TRANSFER_RUSH } from './transferRush';
 
 export interface Persona {
   sprite: ArtKey;
@@ -132,6 +133,10 @@ export interface FeaturedStory {
   persona: string;
   issue: IssueId | null;
   minRank: number;
+  /** 只在這些航線出現（航線專屬故事旅客） */
+  onlyRoutes?: string[];
+  /** 這些航線不抽這位故事旅客 */
+  skipRoutes?: string[];
   name?: string;
   story: string;
   patience?: number;
@@ -140,6 +145,10 @@ export interface FeaturedStory {
 }
 
 export const FEATURED: FeaturedStory[] = [
+  // 香港專屬「趕轉機的急驚風商務哥」（Iris 2026-12-24 定案：香港前 2 班必出、之後 50%，見 transferRush.ts）
+  { id: TRANSFER_RUSH.ID, title: '趕轉機的急驚風商務哥', persona: 'pax_business', issue: 'transferRush', minRank: 1, patience: TRANSFER_RUSH.PATIENCE, onlyRoutes: [TRANSFER_RUSH.ROUTE],
+    story: '他到香港接下一班轉機只剩 50 分鐘，手上握著兩段登機證，一直看手錶。',
+    goodEnd: '他在登機門前比了個讚，說到香港一定趕得上。', badEnd: '他一路碎念上機，說下次要選別家航空。' },
   { id: 'grandma', title: '第一次搭飛機的阿嬤', persona: 'pax_special', issue: null, minRank: 0, name: '陳阿嬤',
     story: '孫子陪阿嬤第一次搭飛機。阿嬤緊張地問：「飛機上可以泡茶嗎？」',
     goodEnd: '陳阿嬤在協助人員陪同下坐上靠窗座位，開心地跟孫子比讚。', badEnd: '陳阿嬤有點不知所措……下次記得多給她一點協助。' },
@@ -149,7 +158,7 @@ export const FEATURED: FeaturedStory[] = [
   { id: 'lost_foreigner', title: '找不到登機門的外國旅客', persona: 'pax_foreign', issue: 'wrongGate', minRank: 0, name: 'Ethan Clarke',
     story: 'Ethan 第一次來台灣，機場太大，他已經繞了兩圈還沒找到登機門。',
     goodEnd: 'Ethan 在你的指引下找到正確的登機門，臨走前用中文說了聲「謝謝」。', badEnd: 'Ethan 帶著滿臉問號離開，希望他順利找到登機門……' },
-  { id: 'business_trip', title: '急著出差的商務旅客', persona: 'pax_business', issue: 'late', minRank: 1, patience: 60,
+  { id: 'business_trip', title: '急著出差的商務旅客', persona: 'pax_business', issue: 'late', minRank: 1, patience: 60, skipRoutes: [TRANSFER_RUSH.ROUTE], // 香港改由專屬的趕轉機商務哥登場（Iris 2026-12-24 定案）
     story: '下飛機兩小時後就要簡報，他一路從轉機航廈跑過來。',
     goodEnd: '他在停止登機前完成查驗，坐下後立刻打開筆電排練簡報。', badEnd: '他沒能搭上這班，只好改約客戶開視訊會議。' },
   { id: 'family_trip', title: '帶著孩子旅行的家長', persona: 'pax_family', issue: 'dupSeat', minRank: 1,

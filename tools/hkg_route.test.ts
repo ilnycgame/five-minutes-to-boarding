@@ -1,6 +1,6 @@
 // 香港 HKG 航線資料（第二批新航線 PR 1）與航線數固定里程碑成就單元測試：
 // npx esbuild tools/hkg_route.test.ts --bundle --platform=node --loader:.png=empty --loader:.webp=empty | node
-// 只測航線資料、共用系統開關、RANK_REWARDS、成就判定；商務哥／事件卡／【轉機不掉棒】屬 PR 2／PR 3，不在這裡。
+// 只測航線資料、共用系統開關、RANK_REWARDS、成就判定；商務哥（transferRush）與事件卡見 tools/transfer_rush.test.ts。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DESTS, rankOf, RANKS } from '../src/data';
