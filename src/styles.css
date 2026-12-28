@@ -2131,3 +2131,6 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 
 /* 手機登機證下方說明只顯示 1 行，「旅客有話想說，請先與旅客對話」會被截成「旅客有話想說…」，看不到要做的動作；改成最多 2 行 */
 .m960 .ps-note { -webkit-line-clamp: 2; }
+
+/* 568×320 等極小螢幕：--tap（78）比頂列（66）高，置中的「換裝」頭像入口會跨到 −6～72；內容區往下 2px，入口與返回鈕都不再壓到航班表與右欄 */
+.m960.tiny .sel-screen .sel-body { top: 72px; }
