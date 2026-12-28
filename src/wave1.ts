@@ -8,7 +8,18 @@ export const JFK_SEC_CHECK = {
   ACH_BOARDED: 3,        // 【JFK 終局守門員】至少 3 位零失誤通關
 } as const;
 
-export const ALL_ROUTE_IDS = ['tyo', 'sel', 'bkk', 'par', 'nyc'] as const;
+/**
+ * 航線數相關成就改為「固定數字里程碑」（Iris 2026-12-24 定案）：門檻鎖死為數字，不隨航線清單增加而後移。
+ * 本批（香港上線）做 3／5 條兩階；7 條階之後隨札幌上線再加。
+ */
+export const ROUTE_MILESTONES = {
+  /** 【飛遍三條航線】world_3：3 條不同航線各至少完成一班 */
+  WORLD_3: 3,
+  /** 【飛遍五條航線】world：5 條不同航線各至少完成一班 */
+  WORLD_5: 5,
+  /** 【跨洲全制霸】transcontinental_master：5 條不同航線拿過 3 星 */
+  THREE_STAR_5: 5,
+} as const;
 
 export interface JfkSecCheckState {
   /** 預計觸發的邏輯時鐘（g.t） */
@@ -81,8 +92,13 @@ export function isBagDutyEvent(ev: string): boolean {
   return ev === 'dutyFree' || ev === 'bigBag';
 }
 
-/** 是否五條航線皆拿過 3 星（用於【跨洲全制霸】） */
-export function hasAllRoutesThreeStars(best: Record<string, number> | undefined): boolean {
-  if (!best) return false;
-  return ALL_ROUTE_IDS.every((id) => (best[id] || 0) >= 3);
+/** 完成過的不同航線數（stats.routes 為完成過的航線 id；舊存檔若有重複 id 也只算一次） */
+export function distinctRoutesFlown(routes: readonly string[] | undefined): number {
+  return new Set(routes || []).size;
+}
+
+/** 拿過 3 星的不同航線數（best 以航線 id 為 key，每條航線一筆） */
+export function threeStarRouteCount(best: Record<string, number> | undefined): number {
+  if (!best) return 0;
+  return Object.values(best).filter((v) => (v || 0) >= 3).length;
 }
