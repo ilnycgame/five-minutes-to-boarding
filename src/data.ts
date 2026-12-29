@@ -292,7 +292,7 @@ export const EVENTS: Record<string, GameEventDef> = {
   // 札幌 CTS 專屬故事旅客「第一次去北海道的冬旅新手」（Iris 2026-12-29 核准 cts-spec.md）
   winterCarry: {
     id: 'winterCarry', title: '手提塞爆的冬旅新手', icon: '手提',
-    desc: (p) => `${p?.name} 抱著羽絨衣和雪靴，登機箱外又提了兩袋免稅伴手禮，手提件數超過規定，客艙置物櫃今天也很滿。`,
+    desc: (p) => `${p?.name} 抱著羽絨衣和雪靴，手提變成三袋、超過件數規定，客艙置物櫃今天也很滿。`,
     options: () => [
       opt({ label: '辦理登機箱機邊托運（提醒取出行動電源）', sub: '掛牌收運最符合規範，但比較花時間', good: 'best', time: WINTER_CARRY.BEST_SEC, sat: 12, result: '登機箱掛好機邊托運牌，行動電源已取出隨身，旅客抵達札幌後在空橋口領回。', outcome: 'resolve' }),
       opt({ label: '請他把羽絨衣先穿上、小袋合併成兩件', sub: '符合件數規定，會短暫卡住登機口', good: 'ok', time: WINTER_CARRY.MERGE_SEC, sat: 4, result: '旅客穿上羽絨衣、把伴手禮塞進登機箱外袋，現在剛好兩件。', outcome: 'resolve' }),

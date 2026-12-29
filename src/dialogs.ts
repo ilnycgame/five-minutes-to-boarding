@@ -1,6 +1,7 @@
 // ===== 與旅客對話（5.1） =====
 // 依旅客狀況產生情境台詞與三個回應。評分依「是否符合正確的登機門作業流程」，而不是單純討好旅客。
 import type { Pax } from './types';
+import { ISSUE_LINE } from './data';
 
 export type TalkGood = 'best' | 'ok' | 'bad';
 export type TalkAction = 'none' | 'scan' | 'hold' | 'prep' | 'reveal';
@@ -122,6 +123,15 @@ export function getDialog(p: Pax, ctx: { groupOpen: boolean; group: number }): D
         o({ text: '我先幫您確認兩段登機證與轉機時間。', good: 'best', reply: '他立刻把兩段登機證一起遞過來。', action: 'scan', patience: 10, sat: 5, time: 1 }),
         o({ text: '轉機來不及的話，您到香港再改票就好。', good: 'bad', reply: '還沒確認就叫旅客自己改票，他更急了。', action: 'none', patience: -12, sat: -8, time: 1 }),
         o({ text: '請稍等，我等一下再處理。', good: 'ok', reply: '他一直看手錶。', action: 'none', patience: -5, sat: -3, time: 1 }),
+      ],
+    };
+    // 札幌冬旅新手：先對話時用企劃原文說出手提三袋的困擾；最佳回應是先查驗登機證與手提件數，掃描後再開事件卡選擇處理方式
+    case 'winterCarry': return {
+      line: ISSUE_LINE.winterCarry,
+      options: [
+        o({ text: '我先幫您確認登機證和手提件數。', good: 'best', reply: '他把登機證和三袋行李一起放到櫃檯上。', action: 'scan', patience: 10, sat: 5, time: 1 }),
+        o({ text: '應該塞得進去，直接上去試試看吧。', good: 'bad', reply: '還沒確認件數就叫旅客自己試，他更不安了。', action: 'none', patience: -10, sat: -6, time: 1 }),
+        o({ text: '請稍等，我等一下再處理。', good: 'ok', reply: '他抱著羽絨衣，有點手忙腳亂。', action: 'none', patience: -5, sat: -3, time: 1 }),
       ],
     };
     case 'late': return {
