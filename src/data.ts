@@ -155,7 +155,7 @@ const opt = (o: EventOption) => o;
 
 // 不同旅客個性的開場台詞（依角色圖）
 export const PAX_SAY: Record<string, Partial<Record<string, string>>> = {
-  pax_business: { transferRush: '我到香港接下一班轉機只剩 50 分鐘！這件登機箱絕對不能機邊托運，不然我趕不上轉機，能讓我先上嗎？', lostPass: '糟糕，登機證剛剛明明夾在資料夾裡的……', dutyFree: '剛順手買了盒伴手禮給客戶，這袋可以提上機嗎？', scanFail: '手機螢幕剛剛摔裂了，麻煩快一點，我下飛機就要開會。', dupSeat: '我很早就選好座位了，怎麼會有人跟我同一個位子？', bigBag: '這箱放了簡報設備，我不想託運……', seatChange: '可以換到走道嗎？我想下飛機時快一點。', passport: '護照……剛剛還放在西裝內袋的。', default: '麻煩了，謝謝。' },
+  pax_business: { transferRush: '我到香港轉機只剩 50 分鐘，登機箱不能機邊托運，能讓我先上嗎？', lostPass: '糟糕，登機證剛剛明明夾在資料夾裡的……', dutyFree: '剛順手買了盒伴手禮給客戶，這袋可以提上機嗎？', scanFail: '手機螢幕剛剛摔裂了，麻煩快一點，我下飛機就要開會。', dupSeat: '我很早就選好座位了，怎麼會有人跟我同一個位子？', bigBag: '這箱放了簡報設備，我不想託運……', seatChange: '可以換到走道嗎？我想下飛機時快一點。', passport: '護照……剛剛還放在西裝內袋的。', default: '麻煩了，謝謝。' },
   pax_vacation: { lostPass: '咦？我的登機證塞在哪個口袋了？', dutyFree: '剛在免稅店買了兩大袋零食和化妝品，可以直接帶上機嗎？', scanFail: '欸？我截圖的登機證是不是太模糊了？', dupSeat: '我特地選了靠窗耶，有人跟我一樣？', bigBag: '這箱裝滿伴手禮……應該塞得進去吧？', seatChange: '可以換到靠窗嗎？我想拍雲海！', passport: '護照……是不是放在剛剛那家咖啡店了？', default: '好期待這趟旅行～' },
   pax_family: { dutyFree: '剛幫小朋友多買了免稅店玩具和點心袋，這樣會超件嗎？', scanFail: '小朋友剛剛拿我手機玩，畫面可能被調暗了……', dupSeat: '我們一家要坐在一起，孩子的座位怎麼重疊了？', bigBag: '尿布和玩具都在這箱裡，帶上去比較方便……', seatChange: '可以讓孩子坐在我旁邊嗎？', passport: '孩子的護照在我這……我的呢？', default: '小朋友第一次搭飛機，好興奮！' },
   pax_rush: { lostPass: '慘了！剛跑過來登機證不知道塞去哪了！', scanFail: '快快快！條碼怎麼讀不到！', dupSeat: '什麼？座位有問題？我快來不及了！', bigBag: '來不及託運了啦，讓我帶上去好不好？', seatChange: '隨便哪個位子都好，我只想趕快坐下！', passport: '護照呢？剛剛跑太快掉了嗎！', late: '對不起！轉機的航班延誤，我一路從另一個航廈跑過來！', default: '呼……還來得及吧？' },
@@ -298,7 +298,7 @@ export const EVENTS: Record<string, GameEventDef> = {
 };
 
 export const ISSUE_LINE: Record<string, string> = {
-  transferRush: '我到香港接下一班轉機只剩 50 分鐘！這件登機箱絕對不能機邊托運，不然我趕不上轉機，能讓我先上嗎？',
+  transferRush: '我到香港轉機只剩 50 分鐘，登機箱不能機邊托運，能讓我先上嗎？',
   wrongGate: '請問這裡是去{dest}嗎？',
   scanFail: '我的登機證在手機裡～',
   dupSeat: '這是我的登機證。',

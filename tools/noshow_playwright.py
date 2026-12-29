@@ -246,8 +246,9 @@ async def main():
         await wait(pg, "() => !!window.__fmb_result", 6000)
         res = await ev(pg, "window.__fmb_result")
         check('按通報後結算、記錄已通報', res is not None and res['offloadedBags'] == 2 and res.get('gateCloseReported') is True, res and {k: res.get(k) for k in ('offloadedBags', 'gateCloseReported')})
-        exp_pen = min(150, round(max(0, res['closeDelay'] - 5) * 4))
-        check('延誤只扣分：超過 5 秒寬限每秒 −4', abs(res['delayPenalty'] - exp_pen) <= 1 and res['score'] == max(0, score0 - res['delayPenalty']), {'delay': res['closeDelay'], 'pen': res['delayPenalty'], 'score0': score0, 'score': res['score']})
+        grace = 5 if res.get('overtimeEntered') else 10  # noShow.ts delayGraceS（Iris 2026-12-28）：沒進延長登機 10 秒、進入過 5 秒
+        exp_pen = min(250, round(max(0, res['closeDelay'] - grace) * 4))
+        check(f'延誤只扣分：超過 {grace} 秒寬限每秒 −4', abs(res['delayPenalty'] - exp_pen) <= 1 and res['score'] == max(0, score0 - res['delayPenalty']), {'delay': res['closeDelay'], 'pen': res['delayPenalty'], 'score0': score0, 'score': res['score']})
         # 重複回呼：結算後再跑卸載回報、再呼叫一次，不會重複結算
         await pg.wait_for_timeout(2500)
         check('結算只發生一次（完成訊息與結果各一次）', await ev(pg, "__fmb.log.filter((x) => x.startsWith('未登機旅客處理完成')).length") == 1 and await pg.locator('.res4').count() <= 1)

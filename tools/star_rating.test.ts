@@ -22,16 +22,16 @@ const run = (o: Partial<FlightResult> = {}) => { const r = base(o); const { star
   ok('滿分、零違規、沒延長登機、沒延誤欄位 → 3 星、無提示', a.stars === 3 && a.hint === null, a);
   const pen4 = delayPenalty(4).penalty;
   const b = run({ closeDelay: 4, delayPenalty: pen4 });
-  ok('關門後 4 秒（寬限 5 秒內）→ delayPenalty 0 → 3 星、無提示', pen4 === 0 && b.stars === 3 && b.hint === null, { pen4, ...b });
+  ok('關門後 4 秒（寬限 10 秒內）→ delayPenalty 0 → 3 星、無提示', pen4 === 0 && b.stars === 3 && b.hint === null, { pen4, ...b });
   const c = run({ closeDelay: 5, delayPenalty: delayPenalty(5).penalty, overtimeSec: 0 });
-  ok('剛好 5 秒寬限、overtimeSec 0 → 3 星', c.stars === 3 && c.hint === null, c);
+  ok('關門後 5 秒、overtimeSec 0 → 3 星', c.stars === 3 && c.hint === null, c);
   const d = run({ overtimeSec: undefined, delayPenalty: undefined });
   ok('舊結果沒有 overtimeSec／delayPenalty → 視為 0 → 3 星、無提示', d.stars === 3 && d.hint === null, d);
 }
 {
   const a = run({ overtimeSec: 3, closeDelay: 3, delayPenalty: 0 });
   ok('comp >= 0.84、延長登機 3 秒但延誤沒扣分 → 2 星，提示提延長登機', a.comp >= 0.84 && a.stars === 2 && !!a.hint && a.hint.includes('延長登機') && !a.hint.includes('延誤扣分'), a);
-  const b = run({ closeDelay: 9, delayPenalty: delayPenalty(9).penalty });
+  const b = run({ closeDelay: 14, delayPenalty: delayPenalty(14).penalty }); // 準時關門寬限 10 秒（Iris 2026-12-28），14 秒才會扣分
   ok('comp >= 0.84、沒延長登機、關門後延誤扣分 → 2 星，提示提延誤扣分', b.comp >= 0.84 && (b.r.delayPenalty ?? 0) > 0 && b.stars === 2 && !!b.hint && b.hint.includes('延誤扣分') && !b.hint.includes('延長登機'), b);
   const c = run({ overtimeSec: 12, closeDelay: 15, delayPenalty: delayPenalty(15).penalty });
   ok('comp >= 0.84、延長登機＋延誤扣分 → 2 星，提示兩項都列', c.stars === 2 && c.hint === '未達 3 星原因：進入延長登機、延誤扣分', c);
@@ -39,7 +39,7 @@ const run = (o: Partial<FlightResult> = {}) => { const r = base(o); const { star
   ok('comp >= 0.84、違規 1 次 → 2 星，提示提規範違規', d.stars === 2 && !!d.hint && d.hint.includes('規範違規'), d);
   const e = run({ violations: 2 });
   ok('comp >= 0.84、違規 2 次 → 1 星，提示提規範違規', e.stars === 1 && !!e.hint && e.hint.includes('規範違規'), e);
-  const f = run({ violations: 1, overtimeSec: 8, closeDelay: 8, delayPenalty: delayPenalty(8).penalty });
+  const f = run({ violations: 1, overtimeSec: 8, closeDelay: 8, delayPenalty: delayPenalty(8, true).penalty }); // 進入延長登機：寬限 5 秒
   ok('三項都有 → 2 星，提示三項都列', f.stars === 2 && f.hint === '未達 3 星原因：進入延長登機、延誤扣分、規範違規 1 次', f);
 }
 {

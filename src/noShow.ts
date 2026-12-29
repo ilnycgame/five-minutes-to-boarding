@@ -54,8 +54,14 @@ export const NO_SHOW = {
   NON_OPTIMAL_FOUND_RATE: 0.45,
   /** 卸載回報時間（實際毫秒；Issue：派出後 5 秒內自動回報） */
   OFFLOAD_MS: 5000,
-  /** 關門後延誤：前幾秒不算（拉一位沒有托運的旅客大約要這麼久） */
-  DELAY_GRACE_S: 5,
+  /** 關門後延誤：前幾秒不算——沒有進入延長登機、準時關門的班次（Iris 2026-12-28 核准由 5 秒放寬為 10 秒）。
+   *  規則：寬限依「本班是否進入過延長登機」決定，不依延誤長短；一律透過 delayGraceS() 取得，不要直接比較這兩個常數。
+   *  - 沒有進入延長登機就關門 → DELAY_GRACE_S（10 秒，只看關門後卸行李／拉客的延誤）
+   *  - 進入過延長登機（再短都算，與 FlightResult.overtimeEntered 相同）→ OVERTIME_DELAY_GRACE_S（維持 5 秒），
+   *    延長登機＋關門後延誤合併計算的扣分與 12/28 之前完全相同 */
+  DELAY_GRACE_S: 10,
+  /** 進入過延長登機的班次：延誤寬限維持 5 秒（延長登機的計分不變，見 DELAY_GRACE_S 說明） */
+  OVERTIME_DELAY_GRACE_S: 5,
   /** 關門後延誤：每多 1 實際秒扣幾分（扣總分；有扣分時本班最多 2 星，Iris 2026-12-23） */
   DELAY_PENALTY_PER_S: 4,
   /** 延誤扣分上限（Issue #40：延長登機＋卸行李合併計算，Iris 2026-12-15 由 150 提高到 250） */
@@ -413,8 +419,15 @@ export function shiftCrew(c: CrewTask, ms: number): CrewTask {
   return c.kind === 'offload' ? { ...c, until: c.until + ms, ackAt: c.ackAt.map((a) => a + ms) } : c;
 }
 
-/** 關門後的延誤（實際秒）與扣分：寬限秒數內不扣 */
-export function delayPenalty(delaySec: number): { delaySec: number; penalty: number } {
+/** 延誤寬限秒數：沒有進入延長登機 10 秒、進入過延長登機 5 秒（Iris 2026-12-28，見 NO_SHOW.DELAY_GRACE_S） */
+export const delayGraceS = (overtimeEntered: boolean): number => (overtimeEntered ? NO_SHOW.OVERTIME_DELAY_GRACE_S : NO_SHOW.DELAY_GRACE_S);
+
+/**
+ * 關門後的延誤（實際秒）與扣分：寬限秒數內不扣，之後每秒扣 DELAY_PENALTY_PER_S，上限 DELAY_PENALTY_MAX。
+ * overtimeEntered：本班是否進入過延長登機（Game 的 !!g.ot）。進入過 → 寬限 5 秒（計分與以前相同）；沒有 → 寬限 10 秒。
+ * 計分（Game.tsx）、關艙面板的剩餘寬限（gateCloseView.ts delayHint）、結算說明（resultView.ts）都要傳同一個旗標。
+ */
+export function delayPenalty(delaySec: number, overtimeEntered = false): { delaySec: number; penalty: number } {
   const d = Math.max(0, delaySec);
-  return { delaySec: Math.round(d * 10) / 10, penalty: Math.min(NO_SHOW.DELAY_PENALTY_MAX, Math.round(Math.max(0, d - NO_SHOW.DELAY_GRACE_S) * NO_SHOW.DELAY_PENALTY_PER_S)) };
+  return { delaySec: Math.round(d * 10) / 10, penalty: Math.min(NO_SHOW.DELAY_PENALTY_MAX, Math.round(Math.max(0, d - delayGraceS(overtimeEntered)) * NO_SHOW.DELAY_PENALTY_PER_S)) };
 }

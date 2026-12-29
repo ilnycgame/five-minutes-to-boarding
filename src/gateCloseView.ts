@@ -1,6 +1,6 @@
 // 設計檢查 #5（Iris 2026-12-16：同一時間最多注意三樣東西）：關艙面板「一次一位」的顯示邏輯。
 // 只決定畫面要強調誰、進度行怎麼寫；不改任何關艙規則、操作結果、計分或延誤計算（規則都在 noShow.ts）。
-import { NO_SHOW, rowDone, allDone, bagProgress, delayPenalty, type CloseRow, type CrewTask, type GateClose } from './noShow';
+import { rowDone, allDone, bagProgress, delayPenalty, delayGraceS, type CloseRow, type CrewTask, type GateClose } from './noShow';
 
 /**
  * 目前要處理的那位旅客（主焦點，同一時間只有一位）：
@@ -47,12 +47,16 @@ export function closeProgress(c: GateClose, crew: CrewTask): { left: number; mai
   return { left, main, crew: crewText };
 }
 
-/** 延誤小字（放在進度行右邊，不顯示扣分；扣分只在結算畫面） */
-export function delayHint(c: GateClose, now: number, overtimeSec = 0): { text: string; over: boolean; label: string } {
+/**
+ * 延誤小字（放在進度行右邊，不顯示扣分；扣分只在結算畫面）。
+ * overtimeEntered 必須與計分（Game.tsx finishCloseIfDone）傳給 delayPenalty 的旗標相同：
+ * 沒有進入延長登機 → 寬限 10 秒；進入過延長登機 → 寬限 5 秒。未傳時以 overtimeSec > 0 判斷。
+ */
+export function delayHint(c: GateClose, now: number, overtimeSec = 0, overtimeEntered = overtimeSec > 0): { text: string; over: boolean; label: string } {
   const end = c.doneAt ?? now;
   const sec = (end - c.at) / 1000 + overtimeSec;
-  const d = delayPenalty(sec);
-  const grace = Math.max(0, Math.ceil(NO_SHOW.DELAY_GRACE_S - sec));
+  const d = delayPenalty(sec, overtimeEntered);
+  const grace = Math.max(0, Math.ceil(delayGraceS(overtimeEntered) - sec));
   const label = overtimeSec ? '延誤（含延長登機）' : '關門後延誤';
   if (!c.doneAt && grace > 0) return { text: `寬限 ${grace} 秒`, over: false, label };
   return { text: `延誤 ${Math.floor(d.delaySec)} 秒`, over: d.penalty > 0, label };

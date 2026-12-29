@@ -166,8 +166,9 @@ ok('固定情境參數：staff=stroller bags=0 find=0 resp=2；不合法的值�
 }
 
 // ---- 延誤扣分 ----
-ok('寬限 5 秒內不扣分', delayPenalty(0).penalty === 0 && delayPenalty(5).penalty === 0);
-ok('超過寬限每秒扣 4 分', delayPenalty(10).penalty === 20 && delayPenalty(15.5).penalty === 42);
+ok('準時關門（沒進延長登機）：寬限 10 秒內不扣分（Iris 2026-12-28）', delayPenalty(0).penalty === 0 && delayPenalty(10).penalty === 0 && NO_SHOW.DELAY_GRACE_S === 10);
+ok('準時關門：超過 10 秒寬限每秒扣 4 分', delayPenalty(15).penalty === 20 && delayPenalty(20.5).penalty === 42);
+ok('進入延長登機：寬限維持 5 秒、每秒扣 4 分', delayPenalty(5, true).penalty === 0 && delayPenalty(10, true).penalty === 20 && delayPenalty(15.5, true).penalty === 42);
 ok('延誤扣分有上限 250（Issue #40 由 150 提高）', delayPenalty(500).penalty === 250 && NO_SHOW.DELAY_PENALTY_MAX === 250);
 ok('延誤秒數保留一位小數', delayPenalty(12.345).delaySec === 12.3);
 

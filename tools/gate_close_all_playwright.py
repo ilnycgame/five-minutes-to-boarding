@@ -15,7 +15,7 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'noshow_playw
 CITIES = [('tyo', '東京'), ('sel', '首爾'), ('bkk', '曼谷'), ('par', '巴黎'), ('nyc', '紐約')]
 RES = """(() => { const r = window.__fmb_result; if (!r) return null;
   return { boarded: r.boarded, waitingLeft: r.waitingLeft, playerDenied: r.playerDenied, boardable: r.boardable, redirected: r.redirected, validDenied: r.validDenied,
-    total: r.total, noShow: r.noShow, pulledPax: r.pulledPax, offloadedBags: r.offloadedBags, closeDelay: r.closeDelay, delayPenalty: r.delayPenalty, overtimeSec: r.overtimeSec }; })()"""
+    total: r.total, noShow: r.noShow, pulledPax: r.pulledPax, offloadedBags: r.offloadedBags, closeDelay: r.closeDelay, delayPenalty: r.delayPenalty, overtimeSec: r.overtimeSec, overtimeEntered: r.overtimeEntered }; })()"""
 # 場內旅客全部視為已處理完（登機），只留下要測的未登機旅客
 CLEAR_SCENE = "__fmb.pax.forEach((p) => { if (!p.boarded && p.origIssue !== 'wrongGate' && !p.validDenial && p.status !== 'denied') { p.boarded = true; p.state = 'boarding'; p.returnAt = undefined; p.denyAt = undefined; } })"
 # 跳到停止登機；不觸發航班事件；延長登機直接跳到上限
@@ -131,7 +131,7 @@ async def main():
             ur = await ev(pg, "window.__fmb_result && { unreachable: __fmb_result.unreachable, noShow: __fmb_result.noShow, lines: (__fmb_result.log || []).slice(-3) }")
             check(f'{city} C：處理完才結算；結算記「聯絡不上 1 位」，不算進未抵達／未完成登機', done and r and ur['unreachable'] == 1 and ur['noShow'] == 0, {'r': r, 'ur': ur})
             check(f'{city} C：人數恆等式成立（叫不來的旅客不列入應登機人數）', identity(r), r)
-            check(f'{city} C：卸載 {gh["bags"]} 件、延誤合併扣分', r and (r['offloadedBags'] or 0) == gh['bags'] and abs(r['delayPenalty'] - min(250, round(max(0, r['closeDelay'] - 5) * 4))) <= 1, r)
+            check(f'{city} C：卸載 {gh["bags"]} 件、延誤合併扣分', r and (r['offloadedBags'] or 0) == gh['bags'] and abs(r['delayPenalty'] - min(250, round(max(0, r['closeDelay'] - (5 if r.get('overtimeEntered') else 10)) * 4))) <= 1, r)  # 寬限：沒進延長登機 10 秒、進入過 5 秒（noShow.ts delayGraceS，Iris 2026-12-28）
             check(f'{city} C 沒有程式錯誤', not errs, errs)
             await ctx.close()
         await b.close()
