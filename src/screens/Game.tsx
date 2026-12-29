@@ -11,7 +11,7 @@ import { FEATURED, PERSONAS } from '../personas';
 import { TRANSFER_RUSH, rollTransferUrge, transferRushChoice, isTransferRushHandled, isTransferRushSnubbed } from '../transferRush';
 import { computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
 import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
-import { paxArt } from '../art/expressions';
+import { paxArt, paxScale } from '../art/expressions';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
 import { FINAL_CALL as FC, planLateArrival, canReannounce, applyReannounce, classifyContacted, etaSeconds, finalCallSummary, missingPassengers, emptySceneAction, canStopBoarding, type CallState } from '../finalCall';
@@ -19,7 +19,7 @@ import { REAL_PER_GAME_SEC, AUTO_FINAL_CALL, flightGameSeconds, fmtGameTime } fr
 import { talkRequired, needsTalk } from '../talk';
 import { useFocusTrap } from '../focusTrap';
 import { COUNTER_LED_MARQUEE_MS, FINAL_CALL_BUBBLE_MS, finalCallLine, counterLedMarquee, counterLedText, hudCards, stepTag, speakerId, showFinalCallCard, showStandaloneWcRow, boardingPassNote } from '../mainHud';
-import { FG_STYLE } from '../art/skyMask';
+import { FG_STYLE, gateBg } from '../art/skyMask';
 import { isStrollerRoute, strollerTeachPending, canOpenStroller, openStroller, tapStroller, holdWrap, releaseWrap, holdEndsBy, canHandover, handover, strollerCoins, handoverToast, STROLLER_BONUS, STROLLER_ACH, HANDOVER_ANIM_MS, type StrollerState } from '../stroller';
 import { StrollerSheet } from './StrollerSheet';
 import { WheelchairSheet } from './WheelchairSheet';
@@ -1165,16 +1165,17 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const lastTutKey = useRef('');
   if (T && tutKey !== lastTutKey.current) { lastTutKey.current = tutKey; if (nudge) window.setTimeout(() => setNudge(null), 0); }
 
+  const bgKey = gateBg(dest.id, save.scene);
   return (
     <div className={`game2 scene-${save.scene} route-${dest.id}`}>
       {/* ===== 場景層 ===== */}
       <div className="world">
         {/* Issue #24：手機長螢幕加寬時，整個場景往右平移（--wxl），背景圖兩側露出更多；桌面與 16:9 不變 */}
         <div className="world-in">
-        <Img k="bg_gate" className="bg-img" style={{ left: -OX, top: -OY, width: 751 * S }} />
+        <Img k={bgKey} className="bg-img" style={{ left: -OX, top: -OY, width: 751 * S }} />
         {/* 窗外飛機：畫在背景與「室內前景」之間，只從窗戶的天空露出來 */}
         <div className="sky-box" style={{ left: -OX, top: -OY, width: 751 * S, height: 256 * S }}><Img k="p_plane" className="sky-plane" /></div>
-        <Img k="bg_gate" className="bg-img bg-fg" style={{ left: -OX, top: -OY, width: 751 * S, ...FG_STYLE }} />
+        <Img k={bgKey} className="bg-img bg-fg" style={{ left: -OX, top: -OY, width: 751 * S, ...FG_STYLE }} />
         {/* 告示牌登機門號碼：背景圖上畫的是 B16，換登機門後以同色牌面覆蓋並顯示實際登機門 */}
         {g.gate !== 'B16' && <div key={g.gate} className="gate-patch" style={{ left: 556 * S - OX, top: 33 * S - OY, width: 62 * S, height: 31 * S }}>{g.gate}</div>}
         <div className="scene-grade" />
@@ -1679,11 +1680,11 @@ function PaxSprite({ p, pos, active, showLine, onTap, inspected }: { p: Pax; pos
   const x = entered ? pos.x : -300;
   const fast = p.state === 'boarding' || p.state === 'leaving';
   return (
-    <div className={`pax2 ${walking ? 'walking' : ''} ${active ? 'active' : ''} ${inspected ? 'inspected' : ''} ${p.expr === 'angry' ? 'angry' : ''}`}
+    <div className={`pax2 ${walking ? 'walking' : ''} ${active ? 'active' : ''} ${inspected ? 'inspected' : ''} ${p.expr === 'angry' ? 'angry' : ''} ${p.featured === TRANSFER_RUSH.ID ? 'pax-hkg-transfer' : ''}`}
       style={{ transform: `translate(${x}px, ${pos.y}px) scale(${pos.s})`, opacity: pos.op, zIndex: pos.z, transition: `transform ${fast ? 1.7 : 1.15}s linear, opacity ${fast ? 1.5 : 0.4}s ease ${fast ? '0.3s' : '0s'}` }}
       onClick={onTap}>
       <div className="pax2-inner">
-        <Img k={paxArt(p)} className="pax2-img" style={{ height: 176 * (PERSONAS[p.sprite]?.scale || 1) }} />
+        <Img k={paxArt(p)} className="pax2-img" style={{ height: 176 * paxScale(p) }} />
         {p.bag && <Img k={p.bag} className="pax2-bag" />}
         <Emote expr={p.expr} />
         {p.featured && <span className="story-star">★</span>}

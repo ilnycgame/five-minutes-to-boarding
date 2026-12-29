@@ -83,10 +83,10 @@ const ach = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 const r0 = { dest: hkg, stars: 2 } as unknown as FlightResult;
 const sv = (routes: string[], best: Record<string, number> = {}) => ({ ...defaultSave(), best, stats: { assisted: 0, stories: 0, routes, lostPassHelped: 0 } }) as Save;
 ok('固定門檻常數：3／5 條通關、5 條 3 星', ROUTE_MILESTONES.WORLD_3 === 3 && ROUTE_MILESTONES.WORLD_5 === 5 && ROUTE_MILESTONES.THREE_STAR_5 === 5);
-ok('【飛遍三條航線】world_3：標題、說明、徽章沿用星星', ach.world_3?.title === '飛遍三條航線' && ach.world_3.desc === '在 3 條不同航線各至少完成一班' && !ach.world_3.icon, ach.world_3 && { title: ach.world_3.title, desc: ach.world_3.desc });
+ok('【飛遍三條航線】world_3：標題、說明、徽章 badge_world_3', ach.world_3?.title === '飛遍三條航線' && ach.world_3.desc === '在 3 條不同航線各至少完成一班' && ach.world_3.icon === 'badge_world_3', ach.world_3 && { title: ach.world_3.title, desc: ach.world_3.desc });
 ok('world_3：2 條不解鎖、3 條解鎖、重複航線只算一次',
   !ach.world_3.check(r0, sv(['tyo', 'sel'])) && ach.world_3.check(r0, sv(['tyo', 'sel', 'hkg'])) && !ach.world_3.check(r0, sv(['tyo', 'tyo', 'sel', 'sel'])));
-ok('【飛遍五條航線】world：保留 id 與標題，說明明確寫 5 條不同航線', ach.world?.title === '飛遍五條航線' && ach.world.desc === '在 5 條不同航線各至少完成一班', ach.world && ach.world.desc);
+ok('【飛遍五條航線】world：保留 id 與標題、徽章 badge_world_5，說明明確寫 5 條不同航線', ach.world?.title === '飛遍五條航線' && ach.world.desc === '在 5 條不同航線各至少完成一班' && ach.world.icon === 'badge_world_5', ach.world && ach.world.desc);
 ok('world：原本 5 條仍解鎖；任 5 條不同航線解鎖；4 條（含重複）不解鎖',
   ach.world.check(r0, sv(['tyo', 'sel', 'bkk', 'par', 'nyc'])) && ach.world.check(r0, sv(['tyo', 'sel', 'hkg', 'bkk', 'par'])) &&
   !ach.world.check(r0, sv(['tyo', 'sel', 'hkg', 'bkk'])) && !ach.world.check(r0, sv(['tyo', 'sel', 'hkg', 'bkk', 'hkg'])));

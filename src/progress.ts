@@ -60,19 +60,19 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'storyteller', title: '溫暖的故事', desc: '累計妥善處理 5 位今日故事旅客', check: (_r, s) => (s.stats?.stories || 0) >= 5 },
   { id: 'all_clear', title: '一個都不漏', desc: '提前處理完所有旅客', check: (r) => r.early && r.waitingLeft === 0 },
   // 航線數成就：固定數字里程碑（Iris 2026-12-24 定案；7 條階隨札幌上線再加）
-  { id: 'world_3', title: '飛遍三條航線', desc: '在 3 條不同航線各至少完成一班', check: (_r, s) => distinctRoutesFlown(s.stats?.routes) >= ROUTE_MILESTONES.WORLD_3 },
-  { id: 'world', title: '飛遍五條航線', desc: '在 5 條不同航線各至少完成一班', check: (_r, s) => distinctRoutesFlown(s.stats?.routes) >= ROUTE_MILESTONES.WORLD_5 },
+  { id: 'world_3', icon: 'badge_world_3', title: '飛遍三條航線', desc: '在 3 條不同航線各至少完成一班', check: (_r, s) => distinctRoutesFlown(s.stats?.routes) >= ROUTE_MILESTONES.WORLD_3 },
+  { id: 'world', icon: 'badge_world_5', title: '飛遍五條航線', desc: '在 5 條不同航線各至少完成一班', check: (_r, s) => distinctRoutesFlown(s.stats?.routes) >= ROUTE_MILESTONES.WORLD_5 },
   // V6.4：第一次完成娃娃車機邊托運。通常在交接當下就寫入存檔（Game → App），這裡的檢查是結算時的保險
   { id: STROLLER_ACH.id, title: STROLLER_ACH.title, desc: STROLLER_ACH.desc, check: (r) => (r.strollers || 0) >= 1 },
   { id: WHEELCHAIR_ACH.id, title: WHEELCHAIR_ACH.title, desc: WHEELCHAIR_ACH.desc, check: (r) => (r.wheelchairs || 0) >= 1 },
   { id: 'seoul_shopper', icon: 'badge_seoul_shopper', title: '首爾血拚見證者', desc: '在首爾（ICN）單場完成 3 次免稅品／行李相關事件處理', check: (r) => r.dest.id === 'sel' && (r.bagDutyHandled || 0) >= 3 },
   { id: 'find_everywhere', icon: 'badge_lost_found', title: '翻遍全世界', desc: '累計幫 10 位找不到登機證的旅客順利找到登機證並登機', check: (_r, s) => (s.stats?.lostPassHelped || 0) >= 10 },
   { id: 'jfk_gatekeeper', icon: 'badge_jfk_gatekeeper', title: 'JFK 終局守門員', desc: '在紐約（JFK）航線的「二次抽檢」期間，零失誤讓至少 3 位旅客通關', check: (r) => r.dest.id === 'nyc' && (r.jfkSecCheckBoarded || 0) >= JFK_SEC_CHECK.ACH_BOARDED && (r.jfkSecCheckMistakes || 0) === 0 },
-  { id: TRANSFER_ACH.id, title: TRANSFER_ACH.title, desc: TRANSFER_ACH.desc, check: (r) => transferAchDone(r) },
+  { id: TRANSFER_ACH.id, icon: 'badge_hkg_transfer', title: TRANSFER_ACH.title, desc: TRANSFER_ACH.desc, check: (r) => transferAchDone(r) },
   { id: 'transcontinental_master', icon: 'badge_global_master', title: '跨洲全制霸', desc: '在 5 條不同航線拿過 3 星', check: (_r, s) => threeStarRouteCount(s.best) >= ROUTE_MILESTONES.THREE_STAR_5 },
 ];
 
-/** 成就顯示用徽章：第一波 4 個新成就有專屬徽章，其餘沿用星星 */
+/** 成就顯示用徽章：第一波 4 個、航線數 2 個、香港轉機 1 個成就有專屬徽章，其餘沿用星星 */
 export function achievementIcon(a: Pick<AchDef, 'icon'> | undefined): ArtKey { return a?.icon ?? 'p_star'; }
 
 // ===== 結算評語（依實際結果產生） =====

@@ -6,7 +6,7 @@
   B. 現場核對、沒進延長登機 → 解鎖
   C. 「安撫，請他照常排隊」 → 不解鎖（transferRushQueued=1、故事記為處理不當）
   D. 督導優先通道，但進入延長登機 → 不解鎖
-- 成就畫面：舊存檔（沒有 hkg_transfer）正常載入、顯示未解鎖星星；已解鎖存檔顯示亮星星（568×320、844×390、1280×720）。
+- 成就畫面：舊存檔（沒有 hkg_transfer）正常載入、顯示灰階未解鎖徽章；已解鎖存檔顯示亮色專屬徽章 badge_hkg_transfer（568×320、844×390、1280×720）。
 為了讓班次快點結束，測試會在選完事件卡後把場內其他旅客標記為已處理、把時間推到停止登機（只動測試用的 window.__fmb）。
 截圖只寫到指定資料夾（請放 repo 外），不要 commit。
 """
@@ -166,11 +166,11 @@ async def main():
         got = {**SAVE, 'achievements': ['first', 'hkg_transfer']}
         for w, h in [(568, 320), (844, 390), (1280, 720)]:
             info, errs = await ach_screen(b, w, h, old, 'old')
-            check(f'{w}x{h} 舊存檔（沒有 achievements／stats）成就畫面正常、顯示「{ACH_TITLE}」未解鎖星星', bool(info) and info['off'] and not info['badge'] and '香港（HKG）' in info['text'], info)
+            check(f'{w}x{h} 舊存檔（沒有 achievements／stats）成就畫面正常、顯示「{ACH_TITLE}」未解鎖徽章（灰階）', bool(info) and info['off'] and info['badge'] and '香港（HKG）' in info['text'], info)
             check(f'{w}x{h} 「{ACH_TITLE}」排在「跨洲全制霸」之前', bool(info) and info['before'], info)
             check(f'{w}x{h} 舊存檔無程式錯誤', not errs, errs)
             info, errs = await ach_screen(b, w, h, got, 'got')
-            check(f'{w}x{h} 已解鎖：亮星星（沿用 p_star，非專屬徽章）', bool(info) and not info['off'] and not info['badge'], info)
+            check(f'{w}x{h} 已解鎖：亮色專屬徽章 badge_hkg_transfer', bool(info) and not info['off'] and info['badge'], info)
             check(f'{w}x{h} 已解鎖存檔無程式錯誤', not errs, errs)
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')
