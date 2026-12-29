@@ -12,6 +12,7 @@
      都不碰到「還有 N 位排隊」.q-more、他頭上的 ★（含白框與跳動最高點）、他的頭（圖片實際不透明像素的最上方 1/3）、最後登機卡片／細長條、
      頂部資訊列、掃描槍、地勤，且在畫面內；尾巴指向他的頭。每個字（含句末「，」「？」等標點）的實際字形墨跡都在泡泡圓角框內、
      不被其他元素蓋住（不裁切）；另用測試專用、含「」」的台詞驗證收尾的 」 不被裁切（遊戲台詞不變）。
+   - 換行餘裕：模擬字寬多 2%（letter-spacing .02em）的裝置字型，最後登機期間手機仍不多換一行、上述間距與裁切檢查都通過。
    - 其他旅客走到櫃檯時，泡泡樣式（最大寬度、行高、內距、margin-bottom）維持原本的值。
 2. 最後登機時「地勤（你）」廣播泡泡 .dlg（手機橫向 568×320、844×390、932×430，含模擬安全區）：
    按「再次廣播」叫出廣播泡泡；最後登機卡收合與展開都檢查，瀏覽器支援 CSS anchor positioning 與不支援（移除 @supports 規則模擬）兩種：
@@ -146,7 +147,7 @@ GEOM_HKG = """async () => {
     ink.push({ ch, line: Math.round(g.top), x1: g.left - m.actualBoundingBoxLeft * sc, x2: g.left + m.actualBoundingBoxRight * sc,
       y1: base - m.actualBoundingBoxAscent * sc, y2: base + m.actualBoundingBoxDescent * sc }); }
   // 墨跡到泡泡圓角框邊緣的最小距離（負值＝超出框外＝被裁切）
-  const rad = parseFloat(cs.borderTopLeftRadius) * sc;
+  const rad = Math.min(parseFloat(cs.borderTopLeftRadius) * sc, (B.x2 - B.x1) / 2, (B.y2 - B.y1) / 2);  // 與瀏覽器相同：圓角不超過框的一半
   const edge = (x, y) => { const cx = Math.min(Math.max(x, B.x1 + rad), B.x2 - rad), cy = Math.min(Math.max(y, B.y1 + rad), B.y2 - rad);
     const inCorner = (x < B.x1 + rad || x > B.x2 - rad) && (y < B.y1 + rad || y > B.y2 - rad);
     return inCorner ? rad - Math.hypot(x - cx, y - cy) : Math.min(x - B.x1, B.x2 - x, y - B.y1, B.y2 - y); };
@@ -171,7 +172,12 @@ GEOM_HKG = """async () => {
   const fr = R(q('.frame').getBoundingClientRect()); const [sl, sr, sb] = window.__safe || [0, 0, 0];
   const view = { x1: Math.max(0, fr.x1) + sl, y1: Math.max(0, fr.y1), x2: Math.min(innerWidth, fr.x2) - sr, y2: Math.min(innerHeight, fr.y2) - sb };
   const hud = [...document.querySelectorAll('.hud2 .hcard, .hud2 .hud-mission, .hud2 button')].filter(vis).map((e) => R(e.getBoundingClientRect()));
-  return { B, tail, inkEdge, inkWorst, inkN: ink.length, lines: new Set(ink.map((g) => g.line)).size, occl, text: bub.textContent, star, head, view, hud,
+  // 換行餘裕：內容寬（扣掉左右內距）減去最寬一行的字框寬，換算回泡泡自身的 CSS px（場景 px）；越大＝字型稍寬時越不會多換一行
+  const lineW = {}; for (let i = 0; tn && i < tn.length; i++) { if (/\\s/.test(tn.data[i])) continue; const r = document.createRange(); r.setStart(tn, i); r.setEnd(tn, i + 1);
+    const g = [...r.getClientRects()].find((x) => x.width > 0); if (!g) continue; const k = Math.round(g.top); lineW[k] = lineW[k] || [Infinity, -Infinity];
+    lineW[k][0] = Math.min(lineW[k][0], g.left); lineW[k][1] = Math.max(lineW[k][1], g.right); }
+  const slack = (bub.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) - Math.max(...Object.values(lineW).map(([l, r]) => (r - l) / sc));
+  return { B, tail, inkEdge, inkWorst, inkN: ink.length, slack, fontPx: parseFloat(cs.fontSize), lines: new Set(ink.map((g) => g.line)).size, occl, text: bub.textContent, star, head, view, hud,
     isHkg: a.classList.contains('pax-hkg-transfer'),
     qmore: vis(q('.q-more')) ? R(q('.q-more').getBoundingClientRect()) : null, fc: vis(q('.fc-card')) ? R(q('.fc-card').getBoundingClientRect()) : null,
     scanner: R(q('.scanner3').getBoundingClientRect()), staff: R(q('.staff3').getBoundingClientRect()), tiny: !!q('.frame.tiny'), mobile: !!q('.frame.m960'),
@@ -200,6 +206,7 @@ def hkg_problems(m, need_fc=False):
     if not inside(m['B'], m['view']) or not inside(m['tail'], m['view']): probs.append('off-screen')
     probs += clip_problems(m)
     gaps['ink-edge'] = round(m['inkEdge'], 2)
+    gaps['wrap-slack(scene px)'] = round(m['slack'], 1)
     return probs, gaps
 
 def clip_problems(m):
@@ -275,6 +282,15 @@ async def bubble_suite(b):
               not phf, {'probs': phf, 'gaps': ghf, 'lines': mhf.get('lines'), 'B': mhf.get('B'), 'fc': mhf.get('fc')})
         print(f'  INFO {tag} 最後登機 {mhf.get("lines")} 行 寬 {mhf["B"]["x2"] - mhf["B"]["x1"]:.1f} 間距 {json.dumps(ghf, ensure_ascii=False)}')
         await pg.screenshot(path=f'{OUT}bubble_{fn}_finalcall.png')
+        # 字型稍寬的裝置（Huninn／PingFang／正黑體等字寬可能比測試用字型寬）：每個字加寬 2%（letter-spacing .02em），
+        # 最後登機期間仍不多換一行（手機兩行）、仍不碰任何東西、字不被裁切
+        await pg.evaluate("""() => { const st = document.createElement('style'); st.id = '__wide'; st.textContent = '.pax2.pax-hkg-transfer .bubble2 { letter-spacing: .02em; }'; document.head.appendChild(st); }""")
+        await pg.wait_for_timeout(150); mw = await pg.evaluate(GEOM_HKG); pw, gw = hkg_problems(mw, need_fc=True)
+        if mw.get('mobile') and not mw.get('tiny') and mw.get('lines') != mhf.get('lines'): pw.append(f'lines {mhf.get("lines")}->{mw.get("lines")}')
+        check(f'{tag}（最後登機期間）字寬多 2% 時，商務哥泡泡{"仍是同樣行數、" if mw.get("mobile") and not mw.get("tiny") else ""}不碰最後登機卡片／細長條、「還有 N 位」、★、頭與其他介面，字不被裁切',
+              not pw, {'probs': pw, 'gaps': gw, 'lines': mw.get('lines'), 'B': mw.get('B')})
+        print(f'  INFO {tag} 字寬 +2% {mw.get("lines")} 行 間距 {json.dumps(gw, ensure_ascii=False)}')
+        await pg.evaluate("() => document.getElementById('__wide').remove()"); await pg.wait_for_timeout(150)
         # 收尾 」 不被裁切（測試專用台詞）
         cq = []
         for line in CLOSE_QUOTE_LINES:
