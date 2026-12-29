@@ -267,7 +267,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .emote { position: absolute; right: 4px; top: -6px; height: 32px; animation: emote 1s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(0,0,0,.1)); }
 .emote-angry { height: 36px; }
 @keyframes emote { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.08); } }
-.bubble2 { position: absolute; left: 40px; top: -252px; white-space: nowrap; background: #fff; border-radius: 18px; padding: 7px 14px; font-weight: 800; font-size: 17px; color: #45556C; box-shadow: 0 4px 12px rgba(80,60,90,.18); animation: popin .25s ease; }
+/* 旅客對話泡泡（12/28 香港試玩，Iris）：所有版面都有最大寬度、長句自動換行；短句維持一行、寬度貼合文字（max-content）。
+   以底緣定位（bottom），多行時往上長、不蓋到旅客的臉；單行時位置與原本 top: -252px 相同 */
+.bubble2 { position: absolute; left: 40px; top: auto; bottom: 216px; white-space: normal; width: max-content; max-width: 560px; line-height: 1.3; text-align: left; background: #fff; border-radius: 18px; padding: 7px 14px; font-weight: 800; font-size: 17px; color: #45556C; box-shadow: 0 4px 12px rgba(80,60,90,.18); animation: popin .25s ease; }
 .bubble2::after { content: ''; position: absolute; left: 22px; bottom: -12px; border: 7px solid transparent; border-top-color: #fff; }
 .bubble2.thanks { background: #FFF1C2; }
 .bubble2.thanks::after { border-top-color: #FFF1C2; }
@@ -964,6 +966,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .m960 .pc-name { font-size: max(20px, var(--fbody)); }
 /* 場景內文字（場景層縮放 0.75，需另外換算） */
 .m960 .world .q-more, .m960 .world .bubble2, .m960 .world .scan-tip { font-size: calc(var(--fmin) / 0.75); }
+/* 手機：泡泡底緣再低一點（尾巴尖仍在旅客頭頂上方約 12px），兩行時也不碰到 640×360 等尺寸的最後登機細長條 */
+.m960 .world .bubble2 { bottom: 200px; }
 .m960 .world .q-more b { font-size: calc(var(--fmin) / 0.75 * 1.15); }
 /* 首頁航班看板：小螢幕上不與角色重疊 */
 .m960 .hb-row span:first-child { white-space: nowrap; }
@@ -1894,17 +1898,33 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .sp-grid { gap: 6px; }
 .m960.tiny .sp-foot { padding-top: 4px; }
 
-/* ===== 手機橫向：最後登機細長條（左上）與地勤廣播／對話泡泡（右側）重疊，泡泡開頭「最後登機通知：」被蓋住 =====
-   最後登機卡出現時，把對話泡泡的左緣移到卡片右緣之後，右緣離畫面右緣 10px；卡片展開（名單）時只往下長、寬度不變，同樣不會重疊。
-   預設用卡片的寬度公式算出右緣（所有瀏覽器都適用）；支援 anchor positioning 的瀏覽器改讀卡片實際右緣，公式改了也不會失準。 */
-.m960 .game2:has(.fc-card) .dlg { --fc-right: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)));
-  left: calc(var(--fc-right) + 8px); right: calc(10px + var(--safe-r, 0px));
-  width: fit-content; max-width: none; margin-left: 0; margin-right: auto; transform: none; }
-.m960.tiny .game2:has(.fc-card) .dlg { --fc-right: calc(8px + var(--fw) - 500px - var(--safe-r, 0px)); }
+/* ===== 手機橫向：最後登機時的地勤廣播／對話泡泡 .dlg（12/28 香港試玩，Iris 實機截圖）=====
+   原本放在最後登機細長條右邊、一路延伸到畫面右緣，會蓋住櫃檯地勤的臉。改成：
+   1. 卡片收合（細長條）：泡泡放在卡片「正下方、靠左」——左緣對齊卡片左緣（含左側安全區），上緣在卡片下方 8px；
+      寬度上限 520（極小螢幕 460，約 2～3 行）小於到地勤的距離（地勤左緣最少在畫布 x=762），不會碰到地勤、頂部資訊與下方操作區。
+      頭像收起（標籤已寫「地勤（你）」，極小螢幕原本就不顯示），避免圓形頭像浮在排隊旅客頭上。
+   2. 卡片變高——展開名單，或收合時卡片裡還有第一列（標題／狀態列、廣播鈕）以外的內容，例如曼谷等航線的輪椅待交接列 .wc-row、
+      協尋線索 .fc-clue：高度不固定，不支援 anchor 的瀏覽器用公式算不準（會蓋到卡片，且被卡片 z-index 58 壓在下面看不到），
+      支援 anchor 時放在下方也可能碰到操作區。所以只要卡片有附加內容（.fc-card 有不是 .fc-head／.fc-bar／.fc-foot 的子元素），
+      兩種瀏覽器都把泡泡放在卡片右邊、與卡片上緣對齊，右緣停在地勤左側 8px
+      （地勤在場景 x=1016 → 畫布 x = 0.75 ×（1016 + --wxl）= 762 + 0.75 × --wxl）。
+   - 支援 CSS anchor positioning：直接讀卡片實際的下緣／左緣／右緣。
+   - 不支援：卡片上緣 84px（見上方 .fc-card top: 84px）、收合高度＝觸控高度 var(--tap)＋上下內距與框線 8px、
+     寬度公式同 .fc-card（一般 min(620, --fw − 450 − 安全區)；極小螢幕 --fw − 500 − 安全區），用公式算出位置。
+   尾巴仍在右側，指向櫃檯的地勤（說話的人）。 */
+.m960 .game2:has(.fc-card) .dlg { left: calc(8px + var(--safe-l, 0px)); right: auto; top: calc(84px + var(--tap) + 8px + 8px); bottom: auto;
+  width: max-content; max-width: 520px; margin: 0; transform: none; }
+.m960.tiny .game2:has(.fc-card) .dlg { max-width: 460px; }
+.m960 .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { top: 84px; width: fit-content; max-width: none;
+  left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px);
+  right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
+.m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px); }
+.m960 .game2:has(.fc-card) .dlg .dlg-ava { display: none; }
 .m960 .game2:has(.fc-card) .dlg .dlg-body { min-width: 0; }
 .fc-card { anchor-name: --fmb-fc-card; }
 @supports (anchor-name: --a) {
-  .m960 .game2:has(.fc-card) .dlg, .m960.tiny .game2:has(.fc-card) .dlg { position-anchor: --fmb-fc-card; left: calc(anchor(right) + 8px); }
+  .m960 .game2:has(.fc-card) .dlg { position-anchor: --fmb-fc-card; left: anchor(left); top: calc(anchor(bottom) + 8px); }
+  .m960 .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg, .m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(anchor(right) + 8px); top: anchor(top); }
 }
 /* ===== Issue #60：制服換裝與 5 階升職配件疊加 ===== */
 .staff-acc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -2127,8 +2147,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    改成右緣固定在掃描槍左側，泡泡往左、往上長；尾巴移到右側，仍指向櫃檯旅客。排隊／候機旅客的泡泡不變 */
 .pax2.active .bubble2 { left: auto; right: -152px; }
 .pax2.active .bubble2::after { left: auto; right: 22px; }
-/* 極小螢幕（如 568×320）字級較大、最後登機廣播卡拉到較低：長句改成最多約 2 行的寬泡泡，放在掃描槍上方，不碰到廣播卡與登機門牌 */
-.m960.tiny .pax2.active .bubble2 { white-space: normal; width: max-content; max-width: 320px; text-align: center; line-height: 1.25; top: auto; bottom: 250px; right: -300px; }
+/* 極小螢幕（如 568×320）字級較大、場景上移：櫃檯旅客的泡泡放在掃描槍上方、倒數卡右側、地勤左側（最後登機細長條的右邊），
+   寬度限制在這個空檔內（最多約 4 行），往上長也不會超出畫面頂端 */
+.m960.tiny .pax2.active .bubble2 { max-width: 330px; line-height: 1.25; bottom: 250px; right: -300px; }
 /* 極小螢幕的尾巴改放在泡泡下方偏左，指向櫃檯旅客的頭頂 */
 .m960.tiny .pax2.active .bubble2::after { right: 160px; }
 

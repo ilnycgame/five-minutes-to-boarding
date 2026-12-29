@@ -101,7 +101,7 @@ ok('延誤：沒有關門流程也沒有延長登機 → 不顯示', delayText(b
   const d = delayText(base({ closeDelay: 41.2, delayPenalty: 145, overtimeSec: 30, offloadedBags: 3, rebooked: 1 }))!;
   ok('延誤：總分旁只放「延誤 −N」', d.hint === '延誤 −145', d);
   ok('延誤：細節有延長登機＋關門後、卸行李與改搭', d.label === '延誤 41 秒' && d.detail === '延長登機 30 秒＋關門後 11 秒' && d.extra === '卸下行李 3 件・改搭下一班 1 位', d);
-  ok('延誤：公式用 noShow.ts 的數值，扣分沿用結算結果', d.formula.includes(`前 ${NO_SHOW.DELAY_GRACE_S} 秒不扣分`) && d.formula.includes(`每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}`) && d.formula.includes(`−${NO_SHOW.DELAY_PENALTY_MAX}`) && d.formula.includes('−145 分'), d.formula);
+  ok('延誤：公式用 noShow.ts 的數值，扣分沿用結算結果', d.formula.includes(`前 ${NO_SHOW.OVERTIME_DELAY_GRACE_S} 秒不扣分`) && d.formula.includes(`每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}`) && d.formula.includes(`−${NO_SHOW.DELAY_PENALTY_MAX}`) && d.formula.includes('−145 分'), d.formula);
   const d2 = delayText(base({ closeDelay: 3, delayPenalty: 0, offloadedBags: 0 }))!;
   ok('延誤：寬限內沒扣分 → 總分旁不放提示，細節寫「關門後延誤」', d2.hint === null && d2.label === '關門後延誤 3 秒' && d2.detail === '' && d2.formula.includes('沒有扣分'), d2);
 }

@@ -217,7 +217,7 @@ export function computeStars(r: StarInput) {
   const eff = r.boardable ? Math.min(1, r.boarded / r.boardable) : 1;
   const comp = 0.28 * correctRate + 0.22 * (r.sat / 100) + 0.2 * eventRate + 0.3 * eff;
   // 星等門檻（Iris 2026-12-23 拍板）：
-  // - 3 星：comp >= 0.84＋零違規＋未進延長登機（overtimeSec 為 0 或沒有）＋延誤無扣分（delayPenalty 為 0 或沒有；關門後前 5 秒寬限不扣分，所以不算）
+  // - 3 星：comp >= 0.84＋零違規＋未進延長登機（overtimeSec 為 0 或沒有）＋延誤無扣分（delayPenalty 為 0 或沒有；關門後寬限內不扣分，所以不算；寬限：沒進延長登機 10 秒、進入過延長登機 5 秒，見 noShow.ts delayGraceS）
   // - 2 星：comp >= 0.62 且違規 <= 1 次（comp 達 0.84 但沒滿足 3 星硬門檻時停在 2 星）
   // - 1 星：其餘（comp < 0.62，或違規 >= 2 次）
   // 舊結果沒有 overtimeSec／delayPenalty 欄位時視為 0。

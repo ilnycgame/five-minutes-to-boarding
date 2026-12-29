@@ -73,7 +73,7 @@ function simulate(destId: 'par' | 'nyc', strategy: Strategy, flights = 100) {
         overtimeCount++;
         const otSec = 6;
         sumCloseDelaySec += otSec;
-        sumDelayPenalty += delayPenalty(otSec).penalty;
+        sumDelayPenalty += delayPenalty(otSec, true).penalty; // 進入延長登機：寬限 5 秒
       }
     } else {
       gateCloseTriggers++;

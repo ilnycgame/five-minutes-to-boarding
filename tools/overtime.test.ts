@@ -50,9 +50,9 @@ ok('場內清空、已聯繫的旅客會在延長登機期間到 → 等（不�
 ok('場內清空、只剩聯絡不上且廣播已用完 → 結束', emptySceneAction({ ...cs, late: [L({ spawnAt: TOTAL + 10 })] }) === 'end');
 
 // 延誤扣分
-ok('延誤扣分：前 5 秒不扣、之後每秒 4 分', delayPenalty(5).penalty === 0 && delayPenalty(15).penalty === 40 && NO_SHOW.DELAY_GRACE_S === 5 && NO_SHOW.DELAY_PENALTY_PER_S === 4);
-ok('延誤扣分上限 250（30 秒延長＋卸行李最多約 75 秒）', delayPenalty(75).penalty === 250 && delayPenalty(500).penalty === 250);
-ok('延長登機讓一位在場旅客登機（約 10 秒、−40 分）仍比拉掉划算（登機 +100～130）', delayPenalty(15).penalty - delayPenalty(5).penalty < 100);
+ok('延誤扣分（進入延長登機）：前 5 秒不扣、之後每秒 4 分（Iris 2026-12-28 放寬準時關門後，延長登機不變）', delayPenalty(5, true).penalty === 0 && delayPenalty(15, true).penalty === 40 && NO_SHOW.OVERTIME_DELAY_GRACE_S === 5 && NO_SHOW.DELAY_PENALTY_PER_S === 4);
+ok('延誤扣分上限 250（30 秒延長＋卸行李最多約 75 秒）', delayPenalty(75, true).penalty === 250 && delayPenalty(500, true).penalty === 250);
+ok('延長登機讓一位在場旅客登機（約 10 秒、−40 分）仍比拉掉划算（登機 +100～130）', delayPenalty(15, true).penalty - delayPenalty(5, true).penalty < 100);
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');
 if (fail) process.exit(1);
