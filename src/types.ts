@@ -20,7 +20,7 @@ export interface Look {
 
 export type IssueId =
   | 'wrongGate' | 'scanFail' | 'dupSeat' | 'bigBag' | 'seatChange'
-  | 'late' | 'passport' | 'wheelchair' | 'lostPass' | 'dutyFree' | 'transferRush';
+  | 'late' | 'passport' | 'wheelchair' | 'lostPass' | 'dutyFree' | 'transferRush' | 'winterCarry';
 
 export type GlobalEventId = 'gateChange' | 'captain';
 export type EventId = IssueId | GlobalEventId;
@@ -75,6 +75,12 @@ export interface Pax {
   transferSnub?: boolean;
   /** 香港商務哥被請回隊伍後，再次催促的遊戲時間（25% 機率；只在候機區等候時觸發一次） */
   urgeAt?: number;
+  /** 札幌冬旅新手：最近一次處理選了「直接放行上機」（被退回後再妥善處理會改回 false） */
+  winterPassed?: boolean;
+  /** 札幌冬旅新手：直接放行後在空橋口被空服員退回的遊戲時間（每次直接放行各自判定、只觸發一次） */
+  bounceAt?: number;
+  /** 札幌冬旅新手：曾被空橋口退回 */
+  bounced?: boolean;
   scanned: boolean;
   scanFailedOnce?: boolean;
   returnAt?: number; // 遊戲經過秒數 之後回到隊伍
@@ -108,7 +114,7 @@ export interface EventOption {
   time: number; // 花費秒數
   sat: number; // 旅客/整體滿意度變化
   result: string;
-  outcome: 'resolve' | 'refer' | 'hold' | 'redirect' | 'deny' | 'stay' | 'retry' | 'repack' | 'none';
+  outcome: 'resolve' | 'refer' | 'hold' | 'redirect' | 'deny' | 'stay' | 'retry' | 'repack' | 'none' | 'pass';
 }
 
 export interface GameEventDef {
