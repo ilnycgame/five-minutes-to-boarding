@@ -204,8 +204,31 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 櫃檯正面 LED：換組／最後登機時跑一次跑馬燈（約 2.5 秒），之後停回常駐靜態文字（取代舊的 1 秒浮動橫幅）
   const [ledFx, setLedFx] = useState<{ text: string; id: string } | null>(null);
   const ledTimer = useRef<number>();
-  const playLed = (text: string) => { window.clearTimeout(ledTimer.current); setLedFx({ text, id: uiId('led') }); ledTimer.current = window.setTimeout(() => setLedFx(null), COUNTER_LED_MARQUEE_MS); };
-  useEffect(() => () => window.clearTimeout(ledTimer.current), []);
+  // 札幌冬旅新手被退回的 LED 提示（靜態、不捲動，優先於換組／最後登機等跑馬燈）：
+  // 提示期間其他跑馬燈依序排隊，提示結束後再各跑一次（不遺失）；被提示打斷的跑馬燈也會重跑
+  const [ledAlert, setLedAlert] = useState<{ text: string; id: string } | null>(null);
+  const alertUntil = useRef(0);
+  const alertTimer = useRef<number>();
+  const ledQueue = useRef<string[]>([]);
+  const ledCur = useRef<{ text: string; until: number } | null>(null);
+  const runLed = (text: string) => {
+    window.clearTimeout(ledTimer.current); setLedFx({ text, id: uiId('led') }); ledCur.current = { text, until: performance.now() + COUNTER_LED_MARQUEE_MS };
+    ledTimer.current = window.setTimeout(() => { setLedFx(null); ledCur.current = null; const next = ledQueue.current.shift(); if (next !== undefined) runLed(next); }, COUNTER_LED_MARQUEE_MS);
+  };
+  const playLed = (text: string) => {
+    if (alertUntil.current > performance.now() || (ledCur.current && ledQueue.current.length)) { if (!ledQueue.current.includes(text)) ledQueue.current.push(text); return; }
+    ledQueue.current = []; runLed(text);
+  };
+  const playLedAlert = (text: string) => {
+    const cur = ledCur.current;
+    if (cur && cur.until > performance.now() && !ledQueue.current.includes(cur.text)) ledQueue.current.unshift(cur.text);
+    window.clearTimeout(ledTimer.current); setLedFx(null); ledCur.current = null;
+    window.clearTimeout(alertTimer.current);
+    alertUntil.current = performance.now() + WINTER_CARRY.BOUNCE_ALERT_MS;
+    setLedAlert({ text, id: uiId('ledA') });
+    alertTimer.current = window.setTimeout(() => { setLedAlert(null); alertUntil.current = 0; const next = ledQueue.current.shift(); if (next !== undefined) runLed(next); }, WINTER_CARRY.BOUNCE_ALERT_MS);
+  };
+  useEffect(() => () => { window.clearTimeout(ledTimer.current); window.clearTimeout(alertTimer.current); }, []);
   const [act, setAct] = useState<{ mood: StaffMood; id: string } | null>(null);
   const actTimer = useRef<number>();
   const staffAct = (mood: StaffMood, ms = 1400) => { window.clearTimeout(actTimer.current); setAct({ mood, id: uiId('act') }); actTimer.current = window.setTimeout(() => setAct(null), ms); };
@@ -743,7 +766,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         g.log.push(`${p.name}：置物櫃塞不下，空服員從空橋口請回登機門`);
         // 立刻提示：櫃檯正面 LED 跑一次「被空服員請回」（固定位置，所有尺寸都看得到、不蓋任何東西）；
         // 並讓他的退回泡泡暫時優先於櫃檯旅客的台詞（畫面仍只有一個旅客泡泡）
-        playLed(WINTER_CARRY.BOUNCE_LED.replace('{name}', p.name));
+        playLedAlert(WINTER_CARRY.BOUNCE_ALERT);
         g.bounceSay = { id: p.id, until: performance.now() + WINTER_CARRY.BOUNCE_SAY_MS };
       }
       if (p.state === 'waiting' && p.returnAt !== undefined && g.t >= p.returnAt) {
@@ -1169,7 +1192,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // ===== 教學：目前應該做的操作（依遊戲實際狀態推導）與前輩提示 =====
   const T = g.tut;
   const ledText = counterLedText({ tutorialOpen: T?.open, finalCall: finalCall(), allOpen: allGroupsOpen(), current: currentGroup(), overtime: !!g.ot, closing, gateClose: !!g.gateClose });
-  const ledRun = ledFx && !closing && !g.gateClose ? ledFx : null;
+  const ledAlertOn = ledAlert && !closing && !g.gateClose ? ledAlert : null;
+  const ledRun = ledFx && !ledAlertOn && !closing && !g.gateClose ? ledFx : null;
   const tutCur = T ? g.pax[T.idx] : undefined;
   const tutFinished = !!tutCur && (tutCur.state === 'boarding' || tutCur.state === 'leaving');
   const tx: TutorialAction | null = T && tutCur && !tutFinished ? tutorialExpected({
@@ -1206,10 +1230,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         <StaffImg key={act?.id || 'act-0'} g={save.staff} mood={mood} uniform={save.uniform} rank={rankOf(save.xp)} className="staff3" style={{ left: 1016, top: 150 }} />
         <Img k="fg_counter" className="counter2" style={{ left: 514 * S - OX, top: 124 * S - OY, width: 182 * S }} />
         {/* 櫃檯正面 LED 燈箱：常駐顯示目前組別（靜態），換組／最後登機時跑一次跑馬燈。放在正面上半段，手機也在下方操作列之上 */}
-        <div className={`counter-led${ledRun ? ' fx' : ''}`} style={{ left: LED.x, top: LED.y, width: LED.w, ['--led-w' as any]: `${LED.w}px` }}>
+        <div className={`counter-led${ledRun ? ' fx' : ''}${ledAlertOn ? ' alert' : ''}`} style={{ left: LED.x, top: LED.y, width: LED.w, ['--led-w' as any]: `${LED.w}px` }}>
           <div className="cled-screen" role="status" aria-live="polite">
             {ledRun && <span key={`${ledRun.id}-run`} className="cled-run" aria-hidden="true">{ledRun.text}</span>}
-            <span key={ledRun ? ledRun.id : 'still'} className="cled-text">{(() => { const [lab, val] = ledText.includes(' · ') ? ledText.split(' · ') : ['', ledText]; return <>{lab && <span className="cled-lab">{lab} ·</span>}<span>{val}</span></>; })()}</span>
+            {ledAlertOn ? <span key={ledAlertOn.id} className="cled-text cled-alert">{ledAlertOn.text}</span> : <span key={ledRun ? ledRun.id : 'still'} className="cled-text">{(() => { const [lab, val] = ledText.includes(' · ') ? ledText.split(' · ') : ['', ledText]; return <>{lab && <span className="cled-lab">{lab} ·</span>}<span>{val}</span></>; })()}</span>}
           </div>
         </div>
         <Img k="p_scanner" className={`scanner3 ${g.scanning ? 'on' : ''} ${g.scanOk === true ? 'ok' : g.scanOk === false ? 'bad' : ''}`} style={{ left: 870, top: 262 }} />
