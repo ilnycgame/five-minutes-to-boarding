@@ -2047,6 +2047,14 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    輪到他上櫃檯時（退回台詞保留）才顯示；櫃檯泡泡比較窄，尾巴改從左側指向他的頭 */
 .m960.tiny .pax2.pax-cts-bounce:not(.active) .bubble2 { display: none; }
 .m960.tiny .pax2.pax-cts-bounce.active .bubble2::after { right: auto; left: 90px; }
+/* 札幌冬旅新手到櫃檯的開場泡泡（縮短版台詞 25 字，只在說這句時套用）：同為 1.12 立繪，比照香港商務哥抬高（margin-bottom 9px；一般手機 21px，並用行高 1.15、內距 4px 10px 讓泡泡變矮），
+   底緣在 ★ 之上、頂緣在最後登機細長條之下。觀光客立繪的頭比商務哥窄，尾巴位置不同：
+   - 桌面：最寬 320px，兩行；手機（極小螢幕除外）：最寬 376px，兩行（內容寬 356px；740×360 字最大，最長一行比內容寬少約 27px，字寬 +2% 仍是兩行），右緣與尾巴用預設位置（不往右移），左緣離開「還有 N 位」。
+   - 極小螢幕：維持預設寬度（三行），尾巴從右側 214px 指向他的頭。 */
+.pax2.pax-cts-open .bubble2 { margin-bottom: 9px; }
+.frame:not(.m960) .pax2.pax-cts-open .bubble2 { max-width: 320px; }
+.m960:not(.tiny) .pax2.pax-cts-open .bubble2 { max-width: 376px; line-height: 1.15; padding: 4px 10px; margin-bottom: 21px; }
+.m960.tiny .pax2.pax-cts-open.active .bubble2::after { right: 214px; }
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
