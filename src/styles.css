@@ -2035,6 +2035,18 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .frame:not(.m960) .pax2.pax-hkg-transfer .bubble2 { max-width: 300px; }
 .m960:not(.tiny) .pax2.pax-hkg-transfer .bubble2 { max-width: 412px; line-height: 1.15; padding: 4px 10px; margin-bottom: 21px; }
 .m960:not(.tiny) .pax2.pax-hkg-transfer.active .bubble2 { right: -156px; }
+/* 札幌冬旅新手被空橋口退回的泡泡（只在說退回台詞時套用，其他台詞與其他旅客不變）：
+   觀光客立繪比例同為 1.12，泡泡底緣會碰到頭上的 ★；排在隊伍裡時預設往右長會蓋到掃描槍。
+   - 比照香港商務哥：行高 1.15、內距 4px 10px，抬高 margin-bottom 21px（手機）／9px（桌面），底緣在 ★ 之上、頂緣在最後登機細長條之下。
+   - 在隊伍裡（不是櫃檯）：往左移，右緣離開掃描槍、左緣離開「還有 N 位排隊」，尾巴仍指向他的頭。 */
+.pax2.pax-cts-bounce .bubble2 { line-height: 1.15; padding: 4px 10px; margin-bottom: 9px; }
+.m960 .pax2.pax-cts-bounce .bubble2 { margin-bottom: 21px; }
+.pax2.pax-cts-bounce:not(.active) .bubble2 { left: -64px; margin-bottom: 25px; }
+.pax2.pax-cts-bounce:not(.active) .bubble2::after { left: 106px; }
+/* 極小螢幕（568×320）：隊伍位置上方被最後登機卡片與 ★ 夾住、左右被「還有 N 位」與掃描槍夾住，放不下一行泡泡 → 排隊時不顯示，
+   輪到他上櫃檯時（退回台詞保留）才顯示；櫃檯泡泡比較窄，尾巴改從左側指向他的頭 */
+.m960.tiny .pax2.pax-cts-bounce:not(.active) .bubble2 { display: none; }
+.m960.tiny .pax2.pax-cts-bounce.active .bubble2::after { right: auto; left: 90px; }
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
