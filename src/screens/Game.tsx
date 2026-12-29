@@ -9,6 +9,7 @@ import { prepareFlight, takePrepared } from '../flightPrep';
 import { liveMissions, missionBadgeText, newlyDone } from '../missionView';
 import { FEATURED, PERSONAS } from '../personas';
 import { TRANSFER_RUSH, rollTransferUrge, transferRushChoice, isTransferRushHandled, isTransferRushSnubbed } from '../transferRush';
+import { WINTER_CARRY, planWinterBounce, applyWinterBounce, isWinterPassed } from '../winterCarry';
 import { computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
 import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
 import { paxArt, paxScale } from '../art/expressions';
@@ -284,7 +285,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const promote = () => {
     if (counterPax()) return;
     const q = queue();
-    if (q[0]) { q[0].state = 'counter'; q[0].line = q[0].line && q[0].wasResolved ? q[0].line : q[0].stroller && !q[0].strollerDone ? '我們有一台娃娃車要在登機門托運。' : q[0].issue ? ISSUE_LINE[q[0].issue].replace('{dest}', q[0].dest) : q[0].need ? (q[0].need === 'language' ? 'Excuse me, could you help me?' : '不好意思，可以協助我嗎？') : pick(['您好～', '麻煩了！', '這是我的登機證。', '輪到我了嗎？']); g.scanOk = null; }
+    if (q[0]) { q[0].state = 'counter'; q[0].line = q[0].line && (q[0].wasResolved || q[0].line === WINTER_CARRY.BOUNCE_LINE) ? q[0].line : q[0].stroller && !q[0].strollerDone ? '我們有一台娃娃車要在登機門托運。' : q[0].issue ? ISSUE_LINE[q[0].issue].replace('{dest}', q[0].dest) : q[0].need ? (q[0].need === 'language' ? 'Excuse me, could you help me?' : '不好意思，可以協助我嗎？') : pick(['您好～', '麻煩了！', '這是我的登機證。', '輪到我了嗎？']); g.scanOk = null; }
   };
   const finishPax = (p: Pax) => { g.served.add(p.id); };
   // 完成登機：boarded（一般）或 referred（由協助人員陪同登機）
@@ -620,7 +621,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       const st = FEATURED.find((f) => f.id === p.featured)!;
       const needBest = p.featured === 'couple' || p.featured === 'lost_foreigner';
       // 香港商務哥：選了「安撫，請他照常排隊」不算妥善處理（Iris 2026-12-24 拍板）
-      const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred') && !isTransferRushSnubbed(p);
+      const good = !p.violated && (p.boarded || p.status === 'redirected') && (!needBest || p.bestEv === true) && (p.featured !== 'grandma' || p.status === 'referred') && !isTransferRushSnubbed(p) && !isWinterPassed(p);
       return { id: st.id, title: st.title, text: good ? st.goodEnd : st.badEnd, good };
     });
     const base0 = { dest, faces, score: g.score, boarded, referred, boardable, denied, redirected, waitingLeft, noShow: noShows.length, unreachable: ghosts.length, manualCalls: g.manualCalls, total: appeared.length + noShows.length, correct: Math.round(g.correct), decisions: g.decisions, sat, eventsGood: g.eventsGood, eventsTotal: g.eventsTotal, violations: g.violations, early, timeLeft, log: g.log,
@@ -731,6 +732,12 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         p.urgeAt = undefined; p.sat += TRANSFER_RUSH.URGE_SAT; p.patience = clamp(p.patience + TRANSFER_RUSH.URGE_PATIENCE); p.expr = 'anxious';
         p.line = TRANSFER_RUSH.URGE_LINE; p.lineUntil = performance.now() + 2500;
         g.log.push(`${p.name}：再次催促`);
+      }
+      // 札幌冬旅新手：直接放行後在空橋口被空服員退回 → 回到隊伍最前面（櫃檯旅客之後），掃描後事件卡重開
+      // 延長登機中仍會退回（延長登機因此拉長）；停止登機進入關艙流程或已結算則不再退回（見 winterCarry.ts）
+      if (p.bounceAt !== undefined && applyWinterBounce(p, { t: g.t, ended: g.ended, closed: !!g.gateClose, order: g.order, pax: g.pax, served: g.served })) {
+        p.line = WINTER_CARRY.BOUNCE_LINE; p.lineUntil = performance.now() + WINTER_CARRY.BOUNCE_LINE_MS;
+        g.log.push(`${p.name}：置物櫃塞不下，空服員從空橋口請回登機門`);
       }
       if (p.state === 'waiting' && p.returnAt !== undefined && g.t >= p.returnAt) {
         p.state = 'queue'; p.returnAt = undefined; g.order.set(p.id, g.nextOrder++);
@@ -978,6 +985,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (opt.good === 'violation') { g.violations++; if (mp) mp.violated = true; staffAct('nervous', 1800); }
     else if (opt.good === 'best') staffAct('happy', 1200);
     if (mp && outcome !== 'stay') mp.bestEv = opt.good === 'best';
+    // 札幌冬旅新手：今日故事依最終處理結果（被退回後再妥善處理就改回 false）
+    if (mp && m.ev === 'winterCarry' && outcome !== 'stay') mp.winterPassed = outcome === 'pass';
     if (!(o.outcome === 'retry' && outcome === 'stay')) g.recap.push({ ev: m.ev, title: EVENTS[m.ev].title, name: mp ? mp.name : '航班', good: opt.good, text: o.label });
     if (o.outcome !== 'retry') audio.play(opt.good === 'best' ? 'ok' : opt.good === 'ok' ? 'pop' : 'err');
     addScore(o.outcome === 'retry' && opt.good === 'ok' ? 0 : pts); // 重新掃描失敗不扣分
@@ -1023,6 +1032,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         break;
       case 'refer':
         p.issue = null; boardPax(p, true, true);
+        break;
+      case 'pass':
+        // 札幌冬旅新手「直接放行上機」：先算登機；65% 在 10～16 遊戲秒後被空服員從空橋口退回（每次直接放行各自判定）
+        p.issue = null; boardPax(p); p.bounceAt = planWinterBounce(g.t, RPG);
         break;
       case 'redirect':
         awayPax(p, 'redirected', true); p.note = '已引導至正確登機門';
