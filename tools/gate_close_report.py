@@ -6,8 +6,9 @@
 """
 import json, sys, statistics as S
 NAMES = ['東京', '首爾', '曼谷', '巴黎', '紐約']
-GRACE, PER, CAP = 5, 4, 250
-pen = lambda s: min(CAP, max(0, round((s - GRACE) * PER)))
+# 寬限（noShow.ts delayGraceS，Iris 2026-12-28）：沒進延長登機 10 秒、進入過延長登機 5 秒
+GRACE, OT_GRACE, PER, CAP = 10, 5, 4, 250
+pen = lambda s, ot=False: min(CAP, max(0, round((s - (OT_GRACE if ot else GRACE)) * PER)))
 def fmt(sec): return f"{int(sec // 60)}:{int(round(sec % 60)):02d}"
 data = json.load(open(sys.argv[1]))
 res = [r for r in data['results'] if r.get('lagPct', 0) <= 5]
@@ -18,7 +19,7 @@ for persona, xp_ok, label in (('normal', lambda x: x >= 3500, '一般速度'), (
         rs = [r for r in res if r['dest'] == d and r['persona'] == persona and xp_ok(r.get('xp', 3500))]
         if not rs: continue
         n = len(rs); gc = [r for r in rs if r.get('closeRows')]
-        extra = [pen(r['delaySec']) - pen(r['otSec']) for r in rs]
+        extra = [pen(r['delaySec'], r['otSec'] > 0) - pen(r['otSec'], True) for r in rs]
         m = lambda k: f"{S.mean([r[k] for r in gc]):.1f}" if gc else '—'
         close_sec = f"{S.mean([r['delaySec'] - r['otSec'] for r in gc]):.1f}" if gc else '—'
         print(f"| {NAMES[d]}（{fmt(rs[0]['flightSec'])}） | {label} | {n} | {100 * sum(1 for r in rs if r.get('unreachable')) / n:.0f}% | {100 * len(gc) / n:.0f}%（{len(gc)} 班） | {m('closeRows')} | {m('closeMissing')} | {m('closeBags')} | {close_sec} | {S.mean(extra):.0f} | {S.mean([r['score'] for r in rs]):.0f} |")

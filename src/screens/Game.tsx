@@ -553,7 +553,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     const c = g.gateClose; if (!c || c.doneAt || !allDone(c)) return;
     c.doneAt = performance.now();
     // Issue #40：延誤＝延長登機＋關門後卸行李，合併計算
-    const d = delayPenalty((c.doneAt - c.at) / 1000 + (g.otSec ?? 0));
+    // Iris 2026-12-28：寬限依本班是否進入過延長登機（!!g.ot，與結果的 overtimeEntered 相同）決定——
+    // 沒進延長登機、準時關門 → 10 秒；進入過延長登機 → 維持 5 秒（延長登機計分不變）。關艙面板 delayHint 傳同一個旗標
+    const d = delayPenalty((c.doneAt - c.at) / 1000 + (g.otSec ?? 0), !!g.ot);
     g.closeDelay = d.delaySec; g.delayPenalty = d.penalty;
     g.score = Math.max(0, g.score - d.penalty);
     g.log.push(`未登機旅客處理完成，延誤 ${d.delaySec} 秒${g.otSec ? `（延長登機 ${Math.round(g.otSec)} 秒）` : ''}${d.penalty ? `（−${d.penalty} 分）` : ''}`);
@@ -576,7 +578,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.ended = true; g.scanning = null; g.modal = null;
     // Issue #40：沒有關門流程（其他航線，或紐約沒有要拉的旅客）時，延長登機的延誤在這裡扣分
     if (g.otSec && g.closeDelay === undefined) {
-      const d = delayPenalty(g.otSec);
+      const d = delayPenalty(g.otSec, true); // 這裡一定進入過延長登機 → 寬限維持 5 秒（Iris 2026-12-28 只放寬準時關門）
       g.closeDelay = d.delaySec; g.delayPenalty = d.penalty; g.score = Math.max(0, g.score - d.penalty);
       g.log.push(`延長登機延誤 ${d.delaySec} 秒${d.penalty ? `（−${d.penalty} 分）` : ''}`);
     }
@@ -1429,7 +1431,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       {/* ===== V6.5 已關門：未登機名單（全航線） ===== */}
       {g.gateClose && (!g.ended || g.gateClose.reportedAt !== undefined) && (
         <GateClosePanel close={g.gateClose} crew={g.crew} paused={paused} msg={closeMsg} now={performance.now()}
-          onCheck={closeCheck} onAct={closeAct} onReport={closeReport} overtimeSec={g.otSec ?? 0} />
+          onCheck={closeCheck} onAct={closeAct} onReport={closeReport} overtimeSec={g.otSec ?? 0} overtimeEntered={!!g.ot} />
       )}
 
       {/* ===== V6.4 機邊托運娃娃車 ===== */}

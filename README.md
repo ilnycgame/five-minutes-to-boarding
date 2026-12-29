@@ -111,6 +111,8 @@ A browser-based airport ground staff simulation game.
 | 櫃檯對話泡泡不遮掃描槍、登機證組別與說明完整顯示（瀏覽器） | `python3 tools/scanner_bubble_playwright.py <dist/index.html> <截圖資料夾>` |
 | 香港商務哥 transferRush：規則（單元） | `npx esbuild tools/transfer_rush.test.ts --bundle --platform=node --format=esm --loader:.png=empty --loader:.webp=empty --outfile=tools/.transfer_rush.test.mjs && node tools/.transfer_rush.test.mjs; rm -f tools/.transfer_rush.test.mjs` |
 | 香港商務哥 transferRush：事件卡情境（瀏覽器，含 568×320） | `python3 tools/transfer_rush_playwright.py <dist/index.html> <截圖資料夾（repo 外）>` |
+| 關門後延誤寬限（準時關門 10 秒／延長登機 5 秒，單元） | `npx esbuild tools/delay_grace.test.ts --bundle --platform=node --format=esm --loader:.png=empty --loader:.webp=empty --outfile=tools/.delay_grace.test.mjs && node tools/.delay_grace.test.mjs; rm -f tools/.delay_grace.test.mjs` |
+| 12/28 香港試玩：旅客泡泡完整在畫面內、最後登機廣播泡泡不蓋地勤與卡片（瀏覽器） | `python3 tools/playtest_hkg_layout_playwright.py <dist/index.html> <截圖資料夾（repo 外）>` |
 
 Playwright 測試腳本預設讀取本機建置檔的路徑，執行前請改成自己環境的 `dist/index.html`。
 
@@ -258,7 +260,7 @@ five-minutes-to-boarding/
   - 事件：最佳 +150、尚可 +40、不佳 −30、違規 −100。
   - 提前完成：剩餘遊戲秒數 × 3。
 - 星等的綜合分數 = 正確率 28% + 旅客服務滿意度 22% + 事件處理 20% + 登機效率 30%。
-  - 3 星：0.84 以上，且零違規、沒有進入延長登機、延誤沒有扣分（關門後前 5 秒寬限內不扣分，仍可 3 星）。（2026-12-23 Iris 拍板）
+  - 3 星：0.84 以上，且零違規、沒有進入延長登機、延誤沒有扣分（寬限內不扣分，仍可 3 星；沒進延長登機、準時關門的班次寬限 10 秒，進入過延長登機 5 秒）。（2026-12-23 Iris 拍板；寬限 2026-12-28 調整）
   - 2 星：0.62 以上且違規不超過 1 次（綜合分達 0.84 但沒滿足 3 星條件時停在 2 星）。
   - 1 星：其餘（0.62 以下，或違規 2 次以上）。
   - 結算畫面：綜合分達 0.84 卻沒拿到 3 星時，星等下方用一行小字列出原因（進入延長登機、延誤扣分、規範違規）。
@@ -828,7 +830,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 卸載中顯示「已關門・等待卸載　已回報 x／y 件」；還有旅客沒處理時提示「還有 N 位待處理，全部處理完才結算」。
   - 所有未登機旅客都處理完後停 1.2 秒才結算；這段時間按暫停，要按「繼續值勤」才會結算。重複的回報或連點不會重複結算。
   - 同事正在卸別人的行李時可以先通知，會排隊接著卸。
-- **延誤：** 名單全部處理完才結算。延長登機加上關門後的時間合併計算（Issue #40），超過 5 秒每秒扣 4 分，最多扣 250 分。暫停時不計。進入延長登機或延誤有扣分時，本班最多 2 星（2026-12-23 起）。
+- **延誤：** 名單全部處理完才結算。延長登機加上關門後的時間合併計算（Issue #40），超過寬限每秒扣 4 分（寬限：沒進延長登機、準時關門 10 秒；進入過延長登機 5 秒，Iris 2026-12-28；`noShow.ts` `delayGraceS`），最多扣 250 分。暫停時不計。進入延長登機或延誤有扣分時，本班最多 2 星（2026-12-23 起）。
 - **資料：** 紐約每位旅客生成托運資料 `Pax.checkedBags`（0／1／2 件，機率 35／45／20），只在關門後的名單顯示。
 - **QA 固定情境**（只在 `npm run build:qa` 的建置，正式版會移除這段程式）：
   - `dist-qa/index.html?speed=1.001&qa=noshow&staff=idle|stroller&bags=0|1|2&find=1|0&resp=0|1|2`，開紐約航班即可。
@@ -843,7 +845,7 @@ UI 按鈕、HUD、登機證、對話框都是 HTML/CSS 實作，依美術設定�
   - 資訊列顯示「延長登機・最多 30 秒」與已延誤秒數（+0:12）。延長登機期間沒有新的航班事件，也不能再廣播或派人找人。
   - 已聯繫上的旅客在延長登機期間趕到可以登機；聯絡不上的旅客不會再出現。
   - 最多 30 實際秒（`src/overtime.ts` `OVERTIME.MAX_SEC`）。在場旅客都處理完就提前結束；到上限時還沒登機的在場旅客改搭下一班（仍算未完成登機），紐約一樣列入關門名單、卸托運行李。
-  - 延誤：延長登機＋關門後卸行李合併，前 5 秒不扣，之後每秒 4 分，上限 250 分。進入延長登機或延誤有扣分時，本班最多 2 星（2026-12-23 起）。結算畫面顯示「延誤 N 秒（延長登機 X 秒＋關門後 Y 秒）」與改搭下一班人數。
+  - 延誤：延長登機＋關門後卸行李合併，前 5 秒不扣（進入過延長登機的班次維持 5 秒；沒進延長登機、準時關門的班次 2026-12-28 起寬限 10 秒），之後每秒 4 分，上限 250 分。進入延長登機或延誤有扣分時，本班最多 2 星（2026-12-23 起）。結算畫面顯示「延誤 N 秒（延長登機 X 秒＋關門後 Y 秒）」與改搭下一班人數。
   - 模擬（`tools/pacing_sim.py` 已支援延長登機、關門名單、娃娃車與輪椅交接；`tools/overtime_report.py` 整理成表）見 `qa/overtime/PACING.md`。
 
 

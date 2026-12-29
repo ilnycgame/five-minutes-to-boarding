@@ -10,10 +10,12 @@ import { Img } from '../art/Sprites';
 import { rowDone, BAG_TEXT, type CrewTask, type GateClose } from '../noShow';
 import { focusRowId, rowStatusText, closeProgress, delayHint, closeReportSummary } from '../gateCloseView';
 
-export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct, onReport, overtimeSec = 0 }: {
+export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct, onReport, overtimeSec = 0, overtimeEntered = overtimeSec > 0 }: {
   close: GateClose; crew: CrewTask; paused: boolean; msg: { text: string; tone: 'info' | 'bad' | 'good' } | null; now: number;
   /** Issue #40：關門前已經延長登機的實際秒數（延誤合併計算） */
   overtimeSec?: number;
+  /** 本班是否進入過延長登機（決定延誤寬限 10／5 秒，須與計分相同，見 noShow.ts delayGraceS） */
+  overtimeEntered?: boolean;
   onCheck: (paxId: number) => void; onAct: (paxId: number, act: 'pull' | 'offload') => void;
   /** Issue #65：名單全部處理完後，按「通報…並關艙」才進結算 */
   onReport: () => void;
@@ -26,7 +28,7 @@ export function GateClosePanel({ close, crew, paused, msg, now, onCheck, onAct, 
   useFocusTrap(box, 'open', '.gc-row:not(.done) .gc-who, .gc-row:not(.done) .gc-go, .gc-report:not([disabled])', !paused);
   const focus = focusRowId(close.rows, openId);
   const prog = closeProgress(close, crew);
-  const delay = delayHint(close, now, overtimeSec);
+  const delay = delayHint(close, now, overtimeSec, overtimeEntered);
   const showRule = help || !close.rows.some((r) => r.checked);
   // Issue #65 輕量版關艙通報：全部處理完（延誤已在 doneAt 鎖定）→ 一行摘要＋單一主按鈕；按下後顯示無線電確認，約 550ms 進結算
   const report = closeReportSummary(close);

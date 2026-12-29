@@ -1,7 +1,7 @@
 // 設計檢查 #6（Iris 2026-12-16：同一時間最多注意三樣東西）：結算畫面「成績 → 收穫 → 細節」的顯示文字。
 // 只決定怎麼說明、先說哪一句；不改任何數字的計算（計分、星等、遊戲幣、EXP、成就都在 Game.tsx／engine.ts／progress.ts）。
 import type { FlightResult } from './types';
-import { NO_SHOW } from './noShow';
+import { NO_SHOW, delayGraceS } from './noShow';
 import { computeStars } from './engine';
 import type { CommentKind, CommentLine } from './progress';
 
@@ -31,14 +31,17 @@ export function boardableNote(r: Pick<FlightResult, 'boardable' | 'redirected' |
 }
 
 /** 延誤：第一層只在總分旁放一個小提示；明細與公式放在細節 */
-export function delayText(r: Pick<FlightResult, 'closeDelay' | 'delayPenalty' | 'overtimeSec' | 'offloadedBags' | 'rebooked'>): { hint: string | null; label: string; detail: string; formula: string; extra: string } | null {
+/** 本班延誤寬限秒數（與計分相同：進入過延長登機 5 秒、沒有 10 秒；舊結果沒有 overtimeEntered 時看 overtimeSec） */
+export const resultGraceS = (r: Pick<FlightResult, 'overtimeEntered' | 'overtimeSec'>): number => delayGraceS(!!r.overtimeEntered || (r.overtimeSec ?? 0) > 0);
+
+export function delayText(r: Pick<FlightResult, 'closeDelay' | 'delayPenalty' | 'overtimeSec' | 'overtimeEntered' | 'offloadedBags' | 'rebooked'>): { hint: string | null; label: string; detail: string; formula: string; extra: string } | null {
   if (r.closeDelay === undefined) return null;
   const sec = Math.round(r.closeDelay);
   const ot = r.overtimeSec ? Math.round(r.overtimeSec) : 0;
   const after = r.overtimeSec ? Math.round(r.closeDelay - r.overtimeSec) : 0;
   const label = r.overtimeSec ? '延誤' : '關門後延誤';
   const detail = r.overtimeSec ? `延長登機 ${ot} 秒${r.closeDelay - r.overtimeSec >= 0.5 ? `＋關門後 ${after} 秒` : ''}` : '';
-  const formula = `前 ${NO_SHOW.DELAY_GRACE_S} 秒不扣分，之後每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}（最多 −${NO_SHOW.DELAY_PENALTY_MAX}）${r.delayPenalty ? `：本班 −${r.delayPenalty} 分，已從總分扣除` : '：本班沒有扣分'}`;
+  const formula = `前 ${resultGraceS(r)} 秒不扣分，之後每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}（最多 −${NO_SHOW.DELAY_PENALTY_MAX}）${r.delayPenalty ? `：本班 −${r.delayPenalty} 分，已從總分扣除` : '：本班沒有扣分'}`;
   const extra = [r.offloadedBags ? `卸下行李 ${r.offloadedBags} 件` : '', r.rebooked ? `改搭下一班 ${r.rebooked} 位` : ''].filter(Boolean).join('・');
   return { hint: r.delayPenalty ? `延誤 −${r.delayPenalty}` : null, label: `${label} ${sec} 秒`, detail, formula, extra };
 }
@@ -74,10 +77,10 @@ export function resultDimensions(r: FlightResult): ResultDimension[] {
     const sec = Math.round(r.closeDelay ?? 0);
     const items = [`${d.label}${d.detail ? `（${d.detail}）` : ''}`];
     if (!r.delayPenalty) {
-      items.push(`前 ${NO_SHOW.DELAY_GRACE_S} 秒寬限內，本班沒有扣分`);
+      items.push(`前 ${resultGraceS(r)} 秒寬限內，本班沒有扣分`);
       return { id: 'punctual', title: '準時性', tone: sec > 0 ? 'ok' : 'good', headline: sec > 0 ? '寬限內無扣分' : '準時放行', items };
     }
-    items.push(`前 ${NO_SHOW.DELAY_GRACE_S} 秒不扣分，之後每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}（最多 −${NO_SHOW.DELAY_PENALTY_MAX}）`);
+    items.push(`前 ${resultGraceS(r)} 秒不扣分，之後每秒 −${NO_SHOW.DELAY_PENALTY_PER_S}（最多 −${NO_SHOW.DELAY_PENALTY_MAX}）`);
     return { id: 'punctual', title: '準時性', tone: 'bad', headline: `延誤 ${sec} 秒・扣 ${r.delayPenalty} 分`, items };
   })();
 

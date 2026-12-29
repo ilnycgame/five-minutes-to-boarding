@@ -90,10 +90,14 @@ ok('再次催促：延遲 6～10 遊戲秒、滿意度 −5、耐心 −10、只
 }
 
 // ---- 6. 台詞與對話 ----
-ok('ISSUE_LINE 有 transferRush（走到櫃檯不會出錯）', typeof ISSUE_LINE.transferRush === 'string' && ISSUE_LINE.transferRush.includes('50 分鐘'));
-ok('商務旅客開場台詞有 transferRush', !!PAX_SAY.pax_business.transferRush);
+// 12/28 香港試玩（Iris）：櫃檯泡泡與事件卡上的台詞精簡成一句（寬手機上原本一長行被裁切）；事件卡 desc 與 dialogs.ts 不變
+const TR_LINE = '我到香港轉機只剩 50 分鐘，登機箱不能機邊托運，能讓我先上嗎？';
+ok('ISSUE_LINE 有 transferRush（走到櫃檯不會出錯），為精簡後的台詞', ISSUE_LINE.transferRush === TR_LINE, ISSUE_LINE.transferRush);
+ok('商務旅客開場台詞 transferRush 為精簡後的台詞', PAX_SAY.pax_business.transferRush === TR_LINE, PAX_SAY.pax_business.transferRush);
+ok('事件卡描述不變（兩段登機證、倫敦、50 分鐘、不想機邊托運）', (ev.desc({ name: '王' } as never) as string) === '王 手持兩段登機證：台北→香港，再轉機飛倫敦。轉機時間只剩 50 分鐘，他希望能先登機，也不想讓登機箱機邊托運。');
 {
   const d = getDialog({ featured: TRANSFER_RUSH.ID, issue: 'transferRush', kind: 'business', group: 3, need: null, dest: '香港', name: 'x', sprite: 'pax_business' } as never, { groupOpen: false, group: 3 });
+  ok('先對話台詞（dialogs.ts）不變', d.line === '我到香港接下一班轉機只剩 50 分鐘！能讓我先上嗎？', d.line);
   const b = d.options.filter((o) => o.good === 'best');
   ok('先對話：最佳回應是查驗兩段登機證（scan），不用 prep（不會把 4 秒減半）', b.length === 1 && b[0].action === 'scan' && d.options.every((o) => o.action !== 'prep'), d.options.map((o) => [o.good, o.action]));
 }

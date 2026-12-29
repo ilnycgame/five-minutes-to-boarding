@@ -132,7 +132,7 @@ const flat = (r: FlightResult) => resultDimensions(r).map((d) => [d.title, d.hea
   const sv = defaultSave();
   ok('成就判定：gateCloseReported 有無都相同', ACHIEVEMENTS.every((a) => a.check(r0, sv) === a.check(r1, sv) && a.check(r1, sv) === a.check(r2, sv)));
   // 延誤鎖定 → 扣分只算一次，等按鈕不增加
-  const atClose = 0, doneAt = 9_000;
+  const atClose = 0, doneAt = 14_000; // 沒進延長登機：寬限 10 秒（Iris 2026-12-28），14 秒 → −16
   const pen = delayPenalty((doneAt - atClose) / 1000).penalty;
   ok('延誤扣分：處理完當下鎖定（等按鈕前後扣分相同）', pen === delayPenalty((doneAt - atClose) / 1000).penalty && pen === 16, pen);
 }
