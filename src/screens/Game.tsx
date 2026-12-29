@@ -1678,7 +1678,7 @@ function PaxSprite({ p, pos, active, showLine, onTap, inspected }: { p: Pax; pos
   const x = entered ? pos.x : -300;
   const fast = p.state === 'boarding' || p.state === 'leaving';
   return (
-    <div className={`pax2 ${walking ? 'walking' : ''} ${active ? 'active' : ''} ${inspected ? 'inspected' : ''} ${p.expr === 'angry' ? 'angry' : ''}`}
+    <div className={`pax2 ${walking ? 'walking' : ''} ${active ? 'active' : ''} ${inspected ? 'inspected' : ''} ${p.expr === 'angry' ? 'angry' : ''} ${p.featured === TRANSFER_RUSH.ID ? 'pax-hkg-transfer' : ''}`}
       style={{ transform: `translate(${x}px, ${pos.y}px) scale(${pos.s})`, opacity: pos.op, zIndex: pos.z, transition: `transform ${fast ? 1.7 : 1.15}s linear, opacity ${fast ? 1.5 : 0.4}s ease ${fast ? '0.3s' : '0s'}` }}
       onClick={onTap}>
       <div className="pax2-inner">

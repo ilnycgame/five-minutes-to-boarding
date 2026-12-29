@@ -2003,6 +2003,10 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .game2.scene-s_day.route-sel .bg-img { filter: saturate(1.22) brightness(1.06) contrast(1.03); }
 .game2.scene-s_day.route-sel .scene-grade { background: linear-gradient(180deg, rgba(255,180,220,.50), rgba(190,245,225,.34)); mix-blend-mode: soft-light; }
 /* 香港 HKG：專屬背景 bg_gate_hkg（見 src/art/skyMask.ts gateBg），不再另外調色 */
+/* 香港趕轉機商務哥 pax_hkg_transfer（比例 1.12，比原本的 pax_business 高約 21px，泡泡尾巴會碰到頭頂）：只有他的對話泡泡抬高 9px。
+   不全抬 21px：640×360／740×360 最後登機期間會蓋到最後登機細長條；9px 介於尾巴不碰頭頂（≥ 6.1px）與不碰細長條（≤ 11.5px）之間。
+   泡泡以 bottom 定位時 margin-bottom 才有作用；其他旅客的泡泡不變 */
+.pax2.pax-hkg-transfer .bubble2 { margin-bottom: 9px; }
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
