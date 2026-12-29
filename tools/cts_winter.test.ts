@@ -40,7 +40,7 @@ ok('企劃原文保留：事件卡 PAX_SAY 與先對話台詞', WINTER_OPEN_LINE
 const SHORT = '大件托運了，手提還是有三袋⋯登機箱能直接帶上機嗎？';
 ok('櫃檯泡泡 ISSUE_LINE 為縮短版（含標點不超過 25 字、比香港縮短版台詞短；保留大件已托運／手提三袋／登機箱帶上機）', ISSUE_LINE.winterCarry === SHORT && [...SHORT].length <= 25
   && SHORT.length < ISSUE_LINE.transferRush.length && ['托運', '手提', '三袋', '登機箱', '帶上機'].every((k) => SHORT.includes(k)), [...SHORT].length);
-ok('退回 LED 提示帶旅客名字、提到空服員與重新處理手提件數', WINTER_CARRY.BOUNCE_LED.includes('{name}') && WINTER_CARRY.BOUNCE_LED.includes('空服員') && WINTER_CARRY.BOUNCE_LED.includes('重新處理手提件數'));
+ok('退回 LED 靜態提示：不超過 9 字（568×320 LED 框內放得下）、提到退回與手提，停留 4 秒', [...WINTER_CARRY.BOUNCE_ALERT].length <= 9 && WINTER_CARRY.BOUNCE_ALERT.includes('退回') && WINTER_CARRY.BOUNCE_ALERT.includes('手提') && WINTER_CARRY.BOUNCE_ALERT_MS === 4000, WINTER_CARRY.BOUNCE_ALERT);
 ok('事件卡圖示暫借 ev_bigBag', (ART as Record<string, unknown>).ev_winterCarry === ART.ev_bigBag);
 ok('winterCarry 在 Lv.1 解鎖，但不在任何航線事件權重裡（只隨故事旅客出現）', eventsUnlocked(1).has('winterCarry') && !eventsUnlocked(0).has('winterCarry') && DESTS.every((d) => !('winterCarry' in d.weights)));
 

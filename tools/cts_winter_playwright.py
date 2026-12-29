@@ -15,7 +15,8 @@
    - 已知 568×320「已登機」卡壓到最後登機卡片上緣約 1.2 px 是既有問題（不修）：HUD 卡彼此的重疊不在本檔量測範圍，本檔只確認退回泡泡不新增重疊。
 5. 櫃檯開場泡泡（縮短版，pax-cts-open）：手機橫向各尺寸（含安全區）＋1280×720，一般時段／最後登機／字寬 +2%，量法同 3。
 6. 退回當下的提示（真實情境：直接放行後下一位上櫃檯且正在說話，不清除台詞；568×320、844×390、1280×720，一般時段與最後登機）：
-   櫃檯 LED 立刻跑提示；非極小螢幕退回泡泡暫時優先（只一個泡泡、不碰任何元素），之後櫃檯泡泡恢復；表情保持焦急；處理後恢復。
+   櫃檯 LED 立刻顯示靜態提示（整句在 LED 框內、不裁切、字 ≥ 10 px，約 3 秒後仍在）；非極小螢幕退回泡泡暫時優先（只一個泡泡、不碰任何元素），之後櫃檯泡泡恢復；表情保持焦急；處理後恢復。
+7. LED 提示與換組／最後登機公告同一幀發生（568×320）：提示不被蓋掉、公告在提示結束後照跑；減少動態也顯示；字寬 +2% 仍在框內。
 4. 退回落在延長登機期間：仍會退回、延長登機繼續；已進入關艙流程（關門核對面板）後到期：不再退回、人數不變。
 """
 import ast, asyncio, json, os, sys
@@ -166,6 +167,22 @@ EXTRA = """() => { const me = document.querySelector('.pax2[data-meas] .bubble2'
   const stars = [...document.querySelectorAll('.pax2:not([data-meas]) .story-star')].filter(e => e.getBoundingClientRect().width > 0).map(R);
   return { me: R(me), others, stars }; }"""
 
+ALERT = '被退回・請重查手提'
+# LED 提示是否整句在 LED 框（.cled-screen 扣掉左右內距；垂直方向量字的 em 框）內、沒有被裁切、字夠大（≥ 10 CSS px）
+LED_FIT = """() => { const a = document.querySelector('.counter-led.alert .cled-alert'); if (!a) return { shown: false, run: (document.querySelector('.counter-led .cled-run') || {}).textContent || null };
+  const sc = a.closest('.cled-screen'); const r = a.getBoundingClientRect(), b = sc.getBoundingClientRect(); const cs = getComputedStyle(a);
+  const range = document.createRange(); range.selectNodeContents(a); const t = range.getBoundingClientRect();
+  const k = b.width / sc.offsetWidth; const pad = parseFloat(getComputedStyle(sc).paddingLeft) * k;
+  return { shown: true, text: a.textContent, vis: cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.9 && cs.display !== 'none',
+    // 垂直方向量字的 em 框（中文字形高度＝字級，置中於行框），不量行高撐出的行框
+    inside: t.left >= b.left + pad - 1 && t.right <= b.right - pad + 1 && (t.top + t.bottom) / 2 - parseFloat(cs.fontSize) * k / 2 >= b.top - 1 && (t.top + t.bottom) / 2 + parseFloat(cs.fontSize) * k / 2 <= b.bottom + 1,
+    gapL: t.left - b.left - pad, gapR: b.right - pad - t.right, fontPx: parseFloat(cs.fontSize) * k, overflow: sc.scrollWidth > sc.clientWidth + 1,
+    run: !!document.querySelector('.counter-led .cled-run'),
+    shot: { x: b.left - 4, y: b.top - 4, width: b.width + 8, height: b.height + 8 } }; }"""
+
+def led_ok(m):
+    return bool(m and m.get('shown') and m['text'] == ALERT and m['vis'] and m['inside'] and not m['overflow'] and m['fontPx'] >= 10 and not m['run'])
+
 def bubble_check(tag, m, ex, need_fc=False):
     probs, gaps = hkg_problems(m, need_fc=need_fc)
     if ex is None: probs.append('no-bubble')
@@ -257,8 +274,10 @@ async def main():
                 await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
                 await pg.wait_for_timeout(500)
                 name = await pg.evaluate("() => __fmb.pax.find(x => x.featured === 'winter_newbie').name")
-                led = await pg.evaluate("() => { const e = document.querySelector('.counter-led .cled-run'); return e ? e.textContent : null; }")
-                check(f'{tag} 退回當下櫃檯 LED 立刻跑提示（帶名字、空服員、重新處理手提件數）', led is not None and name in led and '空服員' in led and '重新處理手提件數' in led, led)
+                led = await pg.evaluate(LED_FIT)
+                check(f'{tag} 退回當下櫃檯 LED 立刻顯示靜態提示「{ALERT}」，整句在 LED 框內、不裁切、字夠大', led_ok(led), led)
+                await pg.screenshot(path=f'{OUT}bounce_prompt_{fn}.png')
+                if led.get('shot'): await pg.screenshot(path=f'{OUT}bounce_prompt_{fn}_led.png', clip=led['shot'])
                 mk = await mark(pg)
                 if w == 568:
                     check(f'{tag} 極小螢幕：不搶櫃檯泡泡（排隊位置放不下退回泡泡），畫面只有櫃檯旅客一個泡泡', mk['n'] == 1 and not mk['mine'], mk)
@@ -270,14 +289,52 @@ async def main():
                         m = await pg.evaluate(GEOM); ex = await pg.evaluate(EXTRA)
                         pr, gp = bubble_check(tag, m, ex, need_fc=fc)
                         check(f'{tag} 退回當下的泡泡不碰「還有 N 位」、★、掃描槍、最後登機卡片、頂部資訊列、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp})
-                await pg.screenshot(path=f'{OUT}bounce_prompt_{fn}.png')
-                await pg.wait_for_timeout(3200)
+                await pg.wait_for_timeout(2000 if w == 568 else 1000)  # 退回後約 2.5～3 秒：已超過一般跑馬燈的 2.5 秒，提示仍在
+                led2 = await pg.evaluate(LED_FIT)
+                check(f'{tag} 約 3 秒後 LED 提示仍完整顯示（不被蓋掉）', led_ok(led2), led2)
+                await pg.wait_for_timeout(1200)
                 back = await pg.evaluate("() => { const c = __fmb.pax.find(x => x.state === 'counter'); return [...document.querySelectorAll('.pax2 .bubble2')].map(b => b.textContent).filter(t => t === c.line).length; }")
                 check(f'{tag} 優先顯示時間過後，櫃檯旅客的泡泡恢復', back == 1, back)
                 e = await pg.evaluate("() => { const p = __fmb.pax.find(x => x.featured === 'winter_newbie'); return { expr: p.expr, patience: p.patience, state: p.state }; }")
                 check(f'{tag} 被退回尚未處理：表情保持焦急（耐心仍 ≥ 58，不是因耐心低）', e['expr'] == 'anxious' and e['patience'] >= 58, e)
                 check(f'{tag} 退回提示無程式錯誤', not errs, errs)
                 await ctx.close()
+
+        # 1d. LED 提示與其他 LED 公告同時發生（568×320）：同一幀換組／最後登機 → 提示不被蓋掉，公告在提示結束後照跑；減少動態也看得到；字寬 +2% 仍在框內
+        for case in [] if ONLY == 'bubble' else ['group', 'final', 'reduced']:
+            ctx, pg, errs = await open_cts(b, 568, 320)
+            if case == 'reduced': await pg.emulate_media(reduced_motion='reduce')
+            await bring_newbie(pg); await open_event(pg); await pass_newbie(pg)
+            await pg.wait_for_function("() => __fmb.pax.some(x => x.state === 'counter')", timeout=6000); await pg.wait_for_timeout(2700)
+            if case == 'group':  # 同一幀：退回到期＋換組跑馬燈（bannerGroup 調回去讓下一幀再跑一次目前組別）
+                await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.bannerGroup = 0; p.bounceAt = g.t; }")
+            elif case == 'final':  # 同一幀：退回到期＋時間到自動最後登機廣播
+                await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.t = 0.6 * g.baseTotal + 0.01; p.bounceAt = g.t; }")
+            else:
+                await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); p.bounceAt = g.t; }")
+            await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
+            await pg.wait_for_timeout(250)
+            m = await pg.evaluate(LED_FIT)
+            check(f'568x320・{case} 退回當下 LED 提示完整顯示、不被其他公告蓋掉', led_ok(m), m)
+            if case == 'final':
+                fc = await pg.evaluate("() => !!__fmb.finalCalled")
+                check('568x320・final 最後登機照常開始（流程不受影響）', fc, fc)
+            if case == 'reduced':
+                await pg.screenshot(path=f'{OUT}bounce_led_568x320_reduced.png')
+            await pg.evaluate("() => { const st = document.createElement('style'); st.textContent = '.cled-alert { letter-spacing: .02em; }'; document.head.appendChild(st); }")
+            await pg.wait_for_timeout(100)
+            m2 = await pg.evaluate(LED_FIT)
+            check(f'568x320・{case} 字寬 +2% 時 LED 提示仍整句在框內', led_ok(m2), m2)
+            await pg.wait_for_timeout(2600)
+            m3 = await pg.evaluate(LED_FIT)
+            check(f'568x320・{case} 約 3 秒後仍是退回提示', led_ok(m3), m3)
+            if case in ('group', 'final'):
+                want = '最後登機廣播' if case == 'final' else '開始登機'
+                await pg.wait_for_function("(w) => { const e = document.querySelector('.counter-led .cled-run'); return e && e.textContent.includes(w); }", arg=want, timeout=4000)
+                await pg.screenshot(path=f'{OUT}bounce_led_568x320_{case}_after.png')
+                check(f'568x320・{case} 提示結束後，被排隊的公告（{want}）照常跑一次（不遺失）', True)
+            check(f'568x320・{case} 無程式錯誤', not errs, errs)
+            await ctx.close()
 
         # 2. 直接放行 → 退回 → 再妥善處理（568×320）
         ctx, pg, errs = await open_cts(b, 568, 320)
@@ -317,7 +374,6 @@ async def main():
         await pg.locator('button:has-text("掃描")').first.click()
         await pg.wait_for_selector('.evcard2:not(.talk) .ev2-title', timeout=6000)
         check('再掃描：冬旅新手事件卡重開', await pg.locator('.evcard2 .ev2-title').inner_text() == TITLE)
-        nxt = await pg.locator('.evcard2 .ev2-opt').count()
         await pg.locator(f'.evcard2 .ev2-opt:has-text("{LABELS[0]}")').click()
         await pg.wait_for_selector('.evcard2 .ev2-result', timeout=4000)
         ns = await pg.locator('.evcard2 .next-step').inner_text() if await pg.locator('.evcard2 .next-step').count() else ''
