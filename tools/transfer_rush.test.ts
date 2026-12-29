@@ -166,8 +166,8 @@ for (const done of [0, 1]) {
 }
 
 // ---- 8. 範圍：既有成就清單只多了 PR 3 的【轉機不掉棒】（排在跨洲全制霸前） ----
-ok('成就清單：既有成就不變，只在 transcontinental_master 前加入 hkg_transfer（PR 3）',
-  JSON.stringify(ACHIEVEMENTS.map((a) => a.id)) === JSON.stringify(['first', 'perfect', 'clean', 'listener', 'helper', 'storyteller', 'all_clear', 'world_3', 'world', 'stroller', 'wheelchair_handover', 'seoul_shopper', 'find_everywhere', 'jfk_gatekeeper', 'hkg_transfer', 'transcontinental_master']),
+ok('成就清單：既有成就不變，只在 transcontinental_master 前加入 hkg_transfer（PR 3）；札幌上線補的 world_7、transcontinental_master_7 各排在 5 條階之後',
+  JSON.stringify(ACHIEVEMENTS.map((a) => a.id)) === JSON.stringify(['first', 'perfect', 'clean', 'listener', 'helper', 'storyteller', 'all_clear', 'world_3', 'world', 'world_7', 'stroller', 'wheelchair_handover', 'seoul_shopper', 'find_everywhere', 'jfk_gatekeeper', 'hkg_transfer', 'transcontinental_master', 'transcontinental_master_7']),
   ACHIEVEMENTS.map((a) => a.id));
 
 console.log(fail ? `\n${fail} 項失敗` : '\n全部通過');

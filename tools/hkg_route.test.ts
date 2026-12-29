@@ -97,9 +97,10 @@ ok('跨洲全制霸：原本 5 條全 3 星仍解鎖（沒玩香港也可以）'
 ok('跨洲全制霸：任 5 條不同航線 3 星解鎖', tm.check(r0, sv([], { tyo: 3, sel: 3, hkg: 3, bkk: 3, par: 3, nyc: 1 })) && tm.check(r0, sv([], { sel: 3, hkg: 3, bkk: 3, par: 3, nyc: 3 })));
 ok('跨洲全制霸：只有 4 條 3 星不解鎖', !tm.check(r0, sv([], { tyo: 3, sel: 3, hkg: 3, bkk: 3, par: 2, nyc: 2 })) && !tm.check(r0, sv([], {})));
 ok('跨洲全制霸：6 條全 3 星當然也解鎖', tm.check(r0, sv([], { tyo: 3, sel: 3, hkg: 3, bkk: 3, par: 3, nyc: 3 })));
-ok('沒有 7 條階（7 條階隨札幌上線再加）', !ACHIEVEMENTS.some((a) => /7|seven/.test(a.id) || /七條|7 條/.test(a.title + a.desc)), ACHIEVEMENTS.map((a) => a.id));
+ok('7 條階隨札幌上線補上：只有 world_7 與 transcontinental_master_7（細節見 tools/cts_route.test.ts）',
+  JSON.stringify(ACHIEVEMENTS.filter((a) => /7|seven/.test(a.id) || /七條|7 條/.test(a.title + a.desc)).map((a) => a.id)) === '["world_7","transcontinental_master_7"]', ACHIEVEMENTS.map((a) => a.id));
 ok('航線數成就說明文字不依航線清單產生（不含城市清單或「全部／所有航線」）',
-  [ach.world_3, ach.world, tm].every((a) => !/全部|所有|每條航線|東京|首爾|香港|曼谷|巴黎|紐約/.test(a.desc)));
+  [ach.world_3, ach.world, tm, ach.world_7, ach.transcontinental_master_7].every((a) => !!a && !/全部|所有|每條航線|東京|首爾|香港|曼谷|札幌|巴黎|紐約/.test(a.desc)));
 const progressSrc = readFileSync(resolve(process.cwd(), 'src/progress.ts'), 'utf8');
 const wave1Src = readFileSync(resolve(process.cwd(), 'src/wave1.ts'), 'utf8');
 ok('progress.ts／wave1.ts 不依 DESTS 判定航線數成就（無動態全部航線判定）',
