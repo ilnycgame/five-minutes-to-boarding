@@ -1903,7 +1903,10 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    1. 卡片收合（細長條）：泡泡放在卡片「正下方、靠左」——左緣對齊卡片左緣（含左側安全區），上緣在卡片下方 8px；
       寬度上限 520（極小螢幕 460，約 2～3 行）小於到地勤的距離（地勤左緣最少在畫布 x=762），不會碰到地勤、頂部資訊與下方操作區。
       頭像收起（標籤已寫「地勤（你）」，極小螢幕原本就不顯示），避免圓形頭像浮在排隊旅客頭上。
-   2. 卡片展開（名單往下長，下方放不下）：泡泡改放在卡片右邊、與卡片上緣對齊，右緣停在地勤左側 8px
+   2. 卡片變高——展開名單，或收合時卡片裡還有第一列（標題／狀態列、廣播鈕）以外的內容，例如曼谷等航線的輪椅待交接列 .wc-row、
+      協尋線索 .fc-clue：高度不固定，不支援 anchor 的瀏覽器用公式算不準（會蓋到卡片，且被卡片 z-index 58 壓在下面看不到），
+      支援 anchor 時放在下方也可能碰到操作區。所以只要卡片有附加內容（.fc-card 有不是 .fc-head／.fc-bar／.fc-foot 的子元素），
+      兩種瀏覽器都把泡泡放在卡片右邊、與卡片上緣對齊，右緣停在地勤左側 8px
       （地勤在場景 x=1016 → 畫布 x = 0.75 ×（1016 + --wxl）= 762 + 0.75 × --wxl）。
    - 支援 CSS anchor positioning：直接讀卡片實際的下緣／左緣／右緣。
    - 不支援：卡片上緣 84px（見上方 .fc-card top: 84px）、收合高度＝觸控高度 var(--tap)＋上下內距與框線 8px、
@@ -1912,16 +1915,16 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .game2:has(.fc-card) .dlg { left: calc(8px + var(--safe-l, 0px)); right: auto; top: calc(84px + var(--tap) + 8px + 8px); bottom: auto;
   width: max-content; max-width: 520px; margin: 0; transform: none; }
 .m960.tiny .game2:has(.fc-card) .dlg { max-width: 460px; }
-.m960 .game2:has(.fc-card.open) .dlg { top: 84px; width: fit-content; max-width: none;
+.m960 .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { top: 84px; width: fit-content; max-width: none;
   left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px);
   right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
-.m960.tiny .game2:has(.fc-card.open) .dlg { left: calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px); }
+.m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px); }
 .m960 .game2:has(.fc-card) .dlg .dlg-ava { display: none; }
 .m960 .game2:has(.fc-card) .dlg .dlg-body { min-width: 0; }
 .fc-card { anchor-name: --fmb-fc-card; }
 @supports (anchor-name: --a) {
   .m960 .game2:has(.fc-card) .dlg { position-anchor: --fmb-fc-card; left: anchor(left); top: calc(anchor(bottom) + 8px); }
-  .m960 .game2:has(.fc-card.open) .dlg, .m960.tiny .game2:has(.fc-card.open) .dlg { left: calc(anchor(right) + 8px); top: anchor(top); }
+  .m960 .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg, .m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(anchor(right) + 8px); top: anchor(top); }
 }
 /* ===== Issue #60：制服換裝與 5 階升職配件疊加 ===== */
 .staff-acc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }

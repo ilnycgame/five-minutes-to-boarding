@@ -13,7 +13,9 @@
    - 廣播泡泡不蓋到櫃檯地勤（整個人）、最後登機卡片、頂部資訊列、下方操作區；在畫面與安全區內；
    - 卡片收合：位置在最後登機卡片正下方、偏左～中間（泡泡中心在畫面左半）；
    - 卡片展開（名單往下長，下方放不下）：改在卡片右邊、地勤左邊。
+   - 卡片收合但內有附加內容（曼谷輪椅待交接的 .wc-row 等，卡片變高）：同樣改在卡片右邊、地勤左邊，兩種瀏覽器都不蓋到卡片。
    桌面 1280×720 只確認廣播泡泡不與卡片、地勤重疊（桌面版面不變）。
+   環境變數 FMB_ONLY=wc：只跑卡片內有輪椅列的情況。
 """
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
@@ -22,6 +24,7 @@ FILE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
 OUT = (sys.argv[2] if len(sys.argv) > 2 else '/tmp/fmbt-playtest-layout').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
+ONLY = os.environ.get('FMB_ONLY', '')  # FMB_ONLY=wc：只跑卡片內有輪椅列的廣播泡泡檢查
 P = F = 0
 def check(n, c, info=''):
     global P, F
@@ -84,7 +87,9 @@ GEOM = """() => {
   const dlg = q('.dlg');
   return { view, hud, B, tail, lines, maxW, text: bub ? bub.textContent : null,
     scanner: R(q('.scanner3')), staff: R(q('.staff3')), pax: R(q('.pax2.active .pax2-img')),
-    fc: vis(q('.fc-card')) ? R(q('.fc-card')) : null, fcOpen: !!q('.fc-card.open'),
+    fc: vis(q('.fc-card')) ? R(q('.fc-card')) : null, fcOpen: !!q('.fc-card.open'), fcWc: !!q('.fc-card > .wc-row'),
+    // 卡片除了第一列（標題／狀態列、廣播鈕）以外的附加內容（輪椅列、協尋線索、展開名單…）
+    fcExtra: [...(q('.fc-card')?.children || [])].filter((e) => !e.matches('.fc-head, .fc-bar, .fc-foot')).map((e) => e.className.split(' ')[0]),
     dlg: dlg ? R(dlg) : null, dlgText: dlg ? dlg.textContent : '', dlgBody: dlg ? R(dlg.querySelector('.dlg-body')) : null,
     panel: R(q('.panel2')), frame: fr, docOX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
 }"""
@@ -184,29 +189,37 @@ def dlg_problems(m, mobile=True):
     if not inside(D, m['view']): probs.append('off-screen')
     if mobile:
         if inter(D, m['panel']): probs.append('panel')
-        if m['fcOpen']:  # 展開：下方放不下，改在卡片右邊、地勤左邊
-            if D['x1'] < m['fc']['x2'] - 0.5: probs.append('not-right-of-open-card')
+        if m['fcExtra']:  # 展開或有附加內容（輪椅列等）：卡片高度不固定，改在卡片右邊、地勤左邊
+            if D['x1'] < m['fc']['x2'] - 0.5: probs.append('not-right-of-tall-card')
         else:
             if D['y1'] < m['fc']['y2'] - 0.5: probs.append('not-below-card')
             mid = (m['view']['x1'] + m['view']['x2']) / 2
             if (D['x1'] + D['x2']) / 2 > mid + 0.5: probs.append('not-left-center')
     return probs
 
-async def dlg_case(b, w, h, safe, anchor):
-    tag = f'{w}x{h}' + ('（模擬安全區）' if safe else '') + ('' if anchor else '（不支援 anchor）')
-    fn = f'{w}x{h}' + ('_safe' if safe else '') + ('' if anchor else '_noanchor')
+# 輪椅待交接（已推往空橋、自有輪椅還沒交接）：最後登機時「輪椅列」.wc-row 併進最後登機卡（曼谷也會出輪椅事件）
+WC_PENDING = """() => { const g = __fmb; const p = g.pax.find((x) => x.state !== 'counter');
+  Object.assign(p, { wcFlow: true, wcBoarded: true, wcChairDone: false }); g.wc = null; return p.id; }"""
+
+async def dlg_case(b, w, h, safe, anchor, wc=False):
+    tag = f'{w}x{h}' + ('（模擬安全區）' if safe else '') + ('' if anchor else '（不支援 anchor）') + ('（曼谷・卡片內有輪椅列）' if wc else '')
+    fn = f'{w}x{h}' + ('_safe' if safe else '') + ('' if anchor else '_noanchor') + ('_wc' if wc else '')
     mobile = h <= 500
-    ctx, pg, errs = await open_game(b, w, h, safe, FC_SAVE)
+    ctx, pg, errs = await open_game(b, w, h, safe, FC_SAVE, dest='曼谷' if wc else None)
     if not anchor:
         n = await pg.evaluate(NO_ANCHOR)
         check(f'{tag} 已移除 anchor positioning 規則（模擬不支援的瀏覽器）', n >= 1, n)
     await pg.evaluate(FC_SETUP); await pg.wait_for_timeout(500)
+    if wc:
+        await pg.evaluate(WC_PENDING); await pg.wait_for_timeout(300)
     await pg.wait_for_function("() => !!document.querySelector('.fc-call:not([disabled])')", timeout=6000)
     await pg.wait_for_timeout(2700)  # 等 Final Call 的自動提示泡泡消失，再按「再次廣播」
     await pg.click('.fc-call'); await pg.wait_for_timeout(450)
     m = await pg.evaluate(GEOM)
+    if wc:
+        check(f'{tag} 收合的最後登機卡片內有輪椅列（.fc-card > .wc-row）', m['fcWc'] and not m['fcOpen'], {'extra': m['fcExtra'], 'open': m['fcOpen']})
     pr = dlg_problems(m, mobile)
-    check(f'{tag} 再次廣播：「地勤（你）」廣播泡泡不蓋到地勤、最後登機卡片、頂部資訊{"與操作區，位在卡片正下方偏左" if mobile else ""}',
+    check(f'{tag} 再次廣播：「地勤（你）」廣播泡泡不蓋到地勤、最後登機卡片、頂部資訊{("與操作區，" + ("位在卡片右邊" if wc else "位在卡片正下方偏左")) if mobile else ""}',
           not pr and '最後登機通知' in m['dlgText'], {'probs': pr, 'dlg': m['dlg'], 'fc': m['fc'], 'staff': m['staff'], 'view': m['view']})
     await pg.screenshot(path=f'{OUT}finalcall_{fn}.png')
     # 展開卡片（名單）
@@ -222,11 +235,16 @@ async def dlg_case(b, w, h, safe, anchor):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        await bubble_suite(b)
-        for (w, h, safe) in DLG_SIZES:
+        if ONLY != 'wc':
+          await bubble_suite(b)
+          for (w, h, safe) in DLG_SIZES:
             for anchor in (True, False):
                 await dlg_case(b, w, h, safe, anchor)
-        await dlg_case(b, 1280, 720, None, True)
+          await dlg_case(b, 1280, 720, None, True)
+        for (w, h, safe) in DLG_SIZES:
+            for anchor in (True, False):
+                await dlg_case(b, w, h, safe, anchor, wc=True)
+        await dlg_case(b, 1280, 720, None, True, wc=True)
         await b.close()
     print(f'{P}/{P + F} passed')
     sys.exit(0 if F == 0 else 1)
