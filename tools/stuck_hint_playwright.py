@@ -10,6 +10,14 @@ OUT = (sys.argv[2] if len(sys.argv) > 2 else '/tmp/stuck_qa').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 SV = {'xp': 2000, 'flights': 20, 'coins': 100, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'wheelchairTutorial': 'done'}
 P = F = 0
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(n, c, info=''):
     global P, F
     print(('PASS ' if c else 'FAIL ') + n + ('' if c else '  ' + json.dumps(info, ensure_ascii=False))); P += bool(c); F += (not c)
@@ -59,7 +67,7 @@ async def main():
             await pg.screenshot(path=OUT + f'{tag}_stuck_hint.png')
             # 卡住時遊戲照常能點
             if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
-            await pg.click('text=開始值勤'); await pg.wait_for_timeout(250)
+            await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(250)
             check(f'{tag} 提示顯示時按鈕照常可以點（進到選航班）', await pg.locator('.fb-row').count() > 0)
             await set_stuck(pg, False); await pg.wait_for_timeout(300)
             i = await pg.evaluate(INFO)

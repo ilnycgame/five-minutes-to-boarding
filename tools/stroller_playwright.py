@@ -14,6 +14,14 @@ AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(()
 PASS = FAIL = 0
 HOLD = 3000  # 套袋長按時間（src/stroller.ts WRAP_HOLD_MS；2026-12-10 由 1 秒改為 3 秒）
 
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(name, cond, info=''):
     global PASS, FAIL
     if cond: PASS += 1; print('PASS', name)
@@ -38,7 +46,7 @@ async def wait(pg, js, timeout=20000, arg=None): await pg.wait_for_function(js, 
 async def ev(pg, js, arg=None): return await pg.evaluate(js, arg)
 
 async def start(pg, city):
-    await pg.click('text=開始值勤'); await pg.click(f'.fb-row:has-text("{city}")'); await pg.click('text=開始登機作業')
+    await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.click(f'.fb-row:has-text("{city}")'); await pg.click('text=開始登機作業')
     await wait(pg, "() => window.__fmb && __fmb.pax.some((p) => p.state === 'counter')")
 
 COUNTER = """() => { const c = __fmb.pax.find((p) => p.state === 'counter'); return c ? { id: c.id, stroller: !!c.stroller, scanned: c.scanned, need: c.need, group: c.group, issue: c.issue, boarded: !!c.boarded } : null; }"""

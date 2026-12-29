@@ -1,6 +1,14 @@
 import asyncio, random, json
 from playwright.async_api import async_playwright
 URL='file:///home/claude/fmb/dist/index.html?speed=6'
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 async def safe(pg, sel):
     try: await pg.click(sel, timeout=1200)
     except Exception: pass
@@ -19,7 +27,7 @@ async def run(b, dest, mode, seed):
     await pg.goto(URL); await pg.wait_for_timeout(300)
     await pg.evaluate("localStorage.setItem('fmb_save_v1', JSON.stringify({coins:0,xp:5000,tutorialSeen:true,challenge:true}))")
     await pg.reload(); await pg.wait_for_timeout(300)
-    await safe(pg,'text=開始值勤'); await pg.wait_for_timeout(200)
+    await safe(pg,'text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(200)
     await safe(pg, f'.fb-row:has-text("{dest}")'); await safe(pg,'text=開始登機作業'); await pg.wait_for_timeout(400)
     problems=set(); viol=0
     for i in range(1500):

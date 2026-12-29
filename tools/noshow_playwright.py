@@ -16,6 +16,14 @@ CHROME = '/usr/bin/google-chrome'
 AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const rep = document.querySelector('.gc-report:not([disabled])'); if (rep) { rep.click(); return; } const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
 PASS = FAIL = 0
 
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(name, cond, info=''):
     global PASS, FAIL
     if cond: PASS += 1; print('PASS', name)
@@ -41,7 +49,7 @@ async def report(pg, timeout=8000):
     await pg.click('.gc-report')
 
 async def start(pg, city):
-    await pg.click('text=開始值勤'); await pg.click(f'.fb-row:has-text("{city}")'); await pg.click('text=開始登機作業')
+    await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.click(f'.fb-row:has-text("{city}")'); await pg.click('text=開始登機作業')
     await wait(pg, "() => window.__fmb && __fmb.pax.length > 0")
 
 async def fixture(b, query, vp=None, mob=False):
