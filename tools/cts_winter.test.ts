@@ -4,7 +4,7 @@
 // Game.tsx 的接線（pass → boardPax＋planWinterBounce、step 內 applyWinterBounce、故事判定 isWinterPassed）以原始碼檢查確認。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DESTS, EVENTS, ISSUE_LINE, PAX_SAY, paxSay } from '../src/data';
+import { DESTS, EVENTS, ISSUE_LINE, PAX_SAY, RANKS, WINTER_OPEN_LINE, paxSay } from '../src/data';
 import { eventsUnlocked } from '../src/progress';
 import { generateFlight, makePax, summarizePax, classifyPax } from '../src/engine';
 import { FEATURED, PERSONAS } from '../src/personas';
@@ -12,10 +12,8 @@ import { TRANSFER_RUSH } from '../src/transferRush';
 import { ART } from '../src/art';
 import { needOvertime, overtimeStep, startOvertime } from '../src/overtime';
 import { WINTER_CARRY, winterNewbieOn, rollWinterBounce, planWinterBounce, bounceFrontOrder, bounceDue, applyWinterBounce, isWinterPassed } from '../src/winterCarry';
-import { RANKS } from '../src/data';
 import { defaultSave } from '../src/save';
 import type { Pax, Save } from '../src/types';
-import { TRANSFER_RUSH as TR } from '../src/transferRush';
 
 let fail = 0;
 const ok = (n: string, c: boolean, info: unknown = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n + (info !== '' ? '  ' + JSON.stringify(info) : '')); if (!c) fail++; };
@@ -29,7 +27,7 @@ const winterIn = (list: Pax[]) => list.filter((p) => p.featured === WINTER_CARRY
 ok('數值：最佳 8 秒、合併 5 秒、放行 1 秒；退回 65%、10～16 秒、滿意度 −8、耐心 −15；耐心 90',
   WINTER_CARRY.BEST_SEC === 8 && WINTER_CARRY.MERGE_SEC === 5 && WINTER_CARRY.PASS_SEC === 1 && WINTER_CARRY.BOUNCE_CHANCE === 0.65
   && WINTER_CARRY.BOUNCE_DELAY[0] === 10 && WINTER_CARRY.BOUNCE_DELAY[1] === 16 && WINTER_CARRY.BOUNCE_SAT === -8 && WINTER_CARRY.BOUNCE_PATIENCE === -15 && WINTER_CARRY.PATIENCE === 90);
-ok('退回泡泡比香港商務哥催促台詞短，且提到空服員', WINTER_CARRY.BOUNCE_LINE.length < TR.URGE_LINE.length && WINTER_CARRY.BOUNCE_LINE.includes('空服員'), [WINTER_CARRY.BOUNCE_LINE.length, TR.URGE_LINE.length]);
+ok('退回泡泡比香港商務哥催促台詞短，且提到空服員', WINTER_CARRY.BOUNCE_LINE.length < TRANSFER_RUSH.URGE_LINE.length && WINTER_CARRY.BOUNCE_LINE.includes('空服員'), [WINTER_CARRY.BOUNCE_LINE.length, TRANSFER_RUSH.URGE_LINE.length]);
 
 // ---- 2. FEATURED 與開場台詞 ----
 const st = FEATURED.find((f) => f.id === 'winter_newbie')!;
@@ -37,7 +35,12 @@ ok('FEATURED winter_newbie：標題、立繪 v5_pax_tourist、耐心 90、事件
   !!st && st.title === '第一次去北海道的冬旅新手' && st.persona === 'v5_pax_tourist' && st.patience === 90 && st.issue === 'winterCarry' && JSON.stringify(st.onlyRoutes) === '["cts"]' && st.minRank === 1);
 ok('結局文案照規格', st.goodEnd === '他把行動電源收進外套口袋，笑著說：「第一次去北海道就學到一課！」' && st.badEnd === '他抱著三袋行李在空橋口被攔下，只好再回登機門一趟。');
 const OPEN = '大件雪具我已經在櫃檯托運了，但羽絨衣、毛帽加上免稅店伴手禮一塞變三袋⋯登機箱真的不能直接帶上去嗎？';
-ok('開場台詞用企劃原文（櫃檯泡泡 ISSUE_LINE 與事件卡 paxSay）', ISSUE_LINE.winterCarry === OPEN && PAX_SAY.v5_pax_tourist.winterCarry === OPEN);
+ok('企劃原文保留：事件卡 PAX_SAY 與先對話台詞', WINTER_OPEN_LINE === OPEN && PAX_SAY.v5_pax_tourist.winterCarry === OPEN);
+// 櫃檯泡泡用 Iris 核准的縮短版（只縮短泡泡，保留原意）
+const SHORT = '大件托運了，手提還是有三袋⋯登機箱能直接帶上機嗎？';
+ok('櫃檯泡泡 ISSUE_LINE 為縮短版（含標點不超過 25 字、比香港縮短版台詞短；保留大件已托運／手提三袋／登機箱帶上機）', ISSUE_LINE.winterCarry === SHORT && [...SHORT].length <= 25
+  && SHORT.length < ISSUE_LINE.transferRush.length && ['托運', '手提', '三袋', '登機箱', '帶上機'].every((k) => SHORT.includes(k)), [...SHORT].length);
+ok('退回 LED 提示帶旅客名字、提到空服員與重新處理手提件數', WINTER_CARRY.BOUNCE_LED.includes('{name}') && WINTER_CARRY.BOUNCE_LED.includes('空服員') && WINTER_CARRY.BOUNCE_LED.includes('重新處理手提件數'));
 ok('事件卡圖示暫借 ev_bigBag', (ART as Record<string, unknown>).ev_winterCarry === ART.ev_bigBag);
 ok('winterCarry 在 Lv.1 解鎖，但不在任何航線事件權重裡（只隨故事旅客出現）', eventsUnlocked(1).has('winterCarry') && !eventsUnlocked(0).has('winterCarry') && DESTS.every((d) => !('winterCarry' in d.weights)));
 
@@ -95,7 +98,7 @@ ok('最佳解不引入機邊同事共用人力（winterCarry.ts／事件卡文�
   for (let i = 0; i < 1000; i++) { const at = planWinterBounce(100, 1.6); if (at !== undefined) { n++; lo = Math.min(lo, at - 100); hi = Math.max(hi, at - 100); } }
   ok('1000 次直接放行退回率 60%～70%', b >= 600 && b <= 700, b);
   ok('planWinterBounce 退回率 60%～70%', n >= 600 && n <= 700, n);
-  ok('退回時間 10～16 遊戲秒（×RPG 1.6）', lo >= 10 * 1.6 && hi <= 16 * 1.6, [lo, hi]);
+  ok('退回時間 10～16 遊戲秒（rpg 參數 1.6）', lo >= 10 * 1.6 && hi <= 16 * 1.6, [lo, hi]);
   ok('不退回時 bounceAt 為 undefined', planWinterBounce(5, 1.6, () => 0.9) === undefined && planWinterBounce(5, 1.6, () => 0.1) !== undefined);
 }
 

@@ -13,6 +13,9 @@
    - 泡泡本體與尾巴不碰「還有 N 位排隊」、旅客頭上的 ★（所有故事旅客）、掃描槍、最後登機卡片／細長條、頂部資訊列、地勤；
      不和其他旅客泡泡重疊；每個字的墨跡在泡泡圓角框內、不被遮住；尾巴指向他的頭。量測方法沿用 tools/playtest_hkg_layout_playwright.py 的 GEOM_HKG。
    - 已知 568×320「已登機」卡壓到最後登機卡片上緣約 1.2 px 是既有問題（不修）：HUD 卡彼此的重疊不在本檔量測範圍，本檔只確認退回泡泡不新增重疊。
+5. 櫃檯開場泡泡（縮短版，pax-cts-open）：手機橫向各尺寸（含安全區）＋1280×720，一般時段／最後登機／字寬 +2%，量法同 3。
+6. 退回當下的提示（真實情境：直接放行後下一位上櫃檯且正在說話，不清除台詞；568×320、844×390、1280×720，一般時段與最後登機）：
+   櫃檯 LED 立刻跑提示；非極小螢幕退回泡泡暫時優先（只一個泡泡、不碰任何元素），之後櫃檯泡泡恢復；表情保持焦急；處理後恢復。
 4. 退回落在延長登機期間：仍會退回、延長登機繼續；已進入關艙流程（關門核對面板）後到期：不再退回、人數不變。
 """
 import ast, asyncio, json, os, sys
@@ -46,6 +49,7 @@ TITLE = '手提塞爆的冬旅新手'
 LABELS = ['辦理登機箱機邊托運（提醒取出行動電源）', '請他把羽絨衣先穿上、小袋合併成兩件', '直接放行上機']
 OPEN = '大件雪具我已經在櫃檯托運了，但羽絨衣、毛帽加上免稅店伴手禮一塞變三袋⋯登機箱真的不能直接帶上去嗎？'
 BOUNCE = '置物櫃滿了，空服員請我回來。'
+OPEN_SHORT = '大件托運了，手提還是有三袋⋯登機箱能直接帶上機嗎？'  # 櫃檯開場泡泡（Iris 核准的縮短版）
 HKG_URGE = '還沒輪到我嗎？我真的會趕不上轉機！'
 MOBILE = [(568, 320, None), (667, 375, None), (740, 360, None), (844, 390, None), (844, 390, (47, 47, 21)), (932, 430, None), (932, 430, (59, 59, 21))]
 
@@ -150,11 +154,11 @@ async def trigger_bounce(pg):
     await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
     await pg.wait_for_timeout(1800)  # 從空橋口走回隊伍的動畫結束再量
 
-async def mark(pg):
-    """標記說退回台詞的旅客元素（.pax2 裡 .bubble2 文字是退回泡泡），回傳畫面上的旅客泡泡數"""
+async def mark(pg, line=BOUNCE):
+    """標記說指定台詞（預設退回台詞）的旅客元素，回傳畫面上的旅客泡泡數"""
     return await pg.evaluate("""(line) => { document.querySelectorAll('[data-meas]').forEach(e => e.removeAttribute('data-meas'));
       const bs = [...document.querySelectorAll('.pax2 .bubble2')]; const mine = bs.find(b => b.textContent === line);
-      if (mine) mine.closest('.pax2').setAttribute('data-meas', '1'); return { n: bs.length, mine: !!mine, active: mine ? mine.closest('.pax2').classList.contains('active') : null }; }""", BOUNCE)
+      if (mine) mine.closest('.pax2').setAttribute('data-meas', '1'); return { n: bs.length, mine: !!mine, active: mine ? mine.closest('.pax2').classList.contains('active') : null }; }""", line)
 
 EXTRA = """() => { const me = document.querySelector('.pax2[data-meas] .bubble2'); if (!me) return null;
   const R = (e) => { const b = e.getBoundingClientRect(); return { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom }; };
@@ -172,25 +176,25 @@ def bubble_check(tag, m, ex, need_fc=False):
             if inter(ex['me'], s): probs.append('other-star')
     return probs, gaps
 
-async def bubble_suite(pg, tag, fn, where):
+async def bubble_suite(pg, tag, fn, where, line=BOUNCE, kind='退回泡泡', prefix='bounce'):
     m = await pg.evaluate(GEOM); ex = await pg.evaluate(EXTRA)
     pr, gp = bubble_check(tag, m, ex)
-    check(f'{tag} 退回泡泡（{where}・一般時段）不碰「還有 N 位」、★、頭、頂部資訊、掃描槍、地勤、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp, 'B': m.get('B'), 'tail': m.get('tail'), 'head': m.get('head'), 'scanner': m.get('scanner'), 'staff': m.get('staff')})
+    check(f'{tag} {kind}（{where}・一般時段）不碰「還有 N 位」、★、頭、頂部資訊、掃描槍、地勤、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp, 'B': m.get('B'), 'tail': m.get('tail'), 'head': m.get('head'), 'scanner': m.get('scanner'), 'staff': m.get('staff')})
     print(f'  INFO {tag} {where} 一般 {m.get("lines")} 行 間距 {json.dumps(gp, ensure_ascii=False)}')
-    await pg.screenshot(path=f'{OUT}bounce_{fn}_{where}.png')
+    await pg.screenshot(path=f'{OUT}{prefix}_{fn}_{where}.png')
     await pg.evaluate("() => { __fmb.finalCalled = true; }"); await pg.wait_for_timeout(400)
-    await mark(pg)
+    await mark(pg, line)
     m2 = await pg.evaluate(GEOM); ex2 = await pg.evaluate(EXTRA)
     pr2, gp2 = bubble_check(tag, m2, ex2, need_fc=True)
-    check(f'{tag} 退回泡泡（{where}・最後登機期間）不碰最後登機卡片／細長條與上述元素', not pr2, {'probs': pr2, 'gaps': gp2, 'fc': m2.get('fc'), 'B': m2.get('B')})
+    check(f'{tag} {kind}（{where}・最後登機期間）不碰最後登機卡片／細長條與上述元素', not pr2, {'probs': pr2, 'gaps': gp2, 'fc': m2.get('fc'), 'B': m2.get('B')})
     print(f'  INFO {tag} {where} 最後登機 {m2.get("lines")} 行 間距 {json.dumps(gp2, ensure_ascii=False)}')
-    await pg.screenshot(path=f'{OUT}bounce_{fn}_{where}_finalcall.png')
+    await pg.screenshot(path=f'{OUT}{prefix}_{fn}_{where}_finalcall.png')
     await pg.evaluate("""() => { const st = document.createElement('style'); st.id = '__wide'; st.textContent = '.pax2 .bubble2 { letter-spacing: .02em; }'; document.head.appendChild(st); }""")
     await pg.wait_for_timeout(150)
     m3 = await pg.evaluate(GEOM); ex3 = await pg.evaluate(EXTRA)
     pr3, gp3 = bubble_check(tag, m3, ex3, need_fc=True)
     if m3.get('lines') != m2.get('lines'): pr3.append(f'lines {m2.get("lines")}->{m3.get("lines")}')
-    check(f'{tag} 退回泡泡（{where}・最後登機・字寬 +2%）行數不變、仍不碰任何元素、字不裁切', not pr3, {'probs': pr3, 'gaps': gp3})
+    check(f'{tag} {kind}（{where}・最後登機・字寬 +2%）行數不變、仍不碰任何元素、字不裁切', not pr3, {'probs': pr3, 'gaps': gp3})
     await pg.evaluate("() => { document.getElementById('__wide').remove(); __fmb.finalCalled = false; }"); await pg.wait_for_timeout(150)
 
 async def main():
@@ -224,11 +228,68 @@ async def main():
             check(f'{tag} 無程式錯誤', not errs, errs)
             await ctx.close()
 
+        # 1b. 櫃檯開場泡泡（縮短版）：手機橫向各尺寸（含安全區）＋桌面，一般時段／最後登機／字寬 +2%
+        for (w, h, safe) in [] if ONLY == 'bubble' else MOBILE + [(1280, 720, None)]:
+            tag = f'{w}x{h}' + ('（模擬安全區）' if safe else ''); fn = f'{w}x{h}' + ('_safe' if safe else '')
+            ctx, pg, errs = await open_cts(b, w, h, safe)
+            await bring_newbie(pg)
+            # 從隊伍後方走到櫃檯的動畫結束再量（走路中泡泡尾巴還沒對到頭）
+            await pg.wait_for_function("() => { const a = document.querySelector('.pax2.active'); return a && !a.classList.contains('walking'); }", timeout=8000)
+            await pg.wait_for_timeout(400)
+            mk = await mark(pg, OPEN_SHORT)
+            check(f'{tag} 櫃檯開場泡泡是縮短版台詞、套用 pax-cts-open、畫面只有一個旅客泡泡', mk['mine'] and mk['active'] and mk['n'] == 1
+                  and await pg.evaluate("() => !!document.querySelector('.pax2[data-meas].pax-cts-open')"), mk)
+            if mk['mine']: await bubble_suite(pg, tag, fn, 'counter', OPEN_SHORT, '開場泡泡', 'open')
+            check(f'{tag} 開場泡泡無程式錯誤', not errs, errs)
+            await ctx.close()
+
+        # 1c. 退回當下的提示（真實情境：直接放行後下一位上櫃檯、櫃檯旅客照常說話，不清除任何台詞）
+        for (w, h) in [] if ONLY == 'bubble' else [(568, 320), (844, 390), (1280, 720)]:
+            for fc in (False, True):
+                tag = f'{w}x{h}' + ('・最後登機' if fc else '・一般時段'); fn = f'{w}x{h}' + ('_finalcall' if fc else '')
+                ctx, pg, errs = await open_cts(b, w, h)
+                await bring_newbie(pg); await open_event(pg); await pass_newbie(pg)
+                await pg.wait_for_function("() => __fmb.pax.some(x => x.state === 'counter')", timeout=6000); await pg.wait_for_timeout(1500)
+                if fc: await pg.evaluate("() => { __fmb.finalCalled = true; }"); await pg.wait_for_timeout(300)
+                cl = await pg.evaluate("() => __fmb.pax.find(x => x.state === 'counter').line || ''")
+                check(f'{tag} 前提：櫃檯另一位旅客正在說話', bool(cl), cl)
+                await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.t = Math.max(g.t, p.bounceAt - 0.02); }")
+                await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
+                await pg.wait_for_timeout(500)
+                name = await pg.evaluate("() => __fmb.pax.find(x => x.featured === 'winter_newbie').name")
+                led = await pg.evaluate("() => { const e = document.querySelector('.counter-led .cled-run'); return e ? e.textContent : null; }")
+                check(f'{tag} 退回當下櫃檯 LED 立刻跑提示（帶名字、空服員、重新處理手提件數）', led is not None and name in led and '空服員' in led and '重新處理手提件數' in led, led)
+                mk = await mark(pg)
+                if w == 568:
+                    check(f'{tag} 極小螢幕：不搶櫃檯泡泡（排隊位置放不下退回泡泡），畫面只有櫃檯旅客一個泡泡', mk['n'] == 1 and not mk['mine'], mk)
+                else:
+                    check(f'{tag} 退回泡泡暫時優先於正在說話的櫃檯旅客，畫面只有一個旅客泡泡', mk['mine'] and mk['n'] == 1 and not mk['active'], mk)
+                    if mk['mine']:
+                        await pg.wait_for_timeout(1000)  # 走回隊伍的動畫結束再量（仍在優先顯示時間內）
+                        await mark(pg)
+                        m = await pg.evaluate(GEOM); ex = await pg.evaluate(EXTRA)
+                        pr, gp = bubble_check(tag, m, ex, need_fc=fc)
+                        check(f'{tag} 退回當下的泡泡不碰「還有 N 位」、★、掃描槍、最後登機卡片、頂部資訊列、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp})
+                await pg.screenshot(path=f'{OUT}bounce_prompt_{fn}.png')
+                await pg.wait_for_timeout(3200)
+                back = await pg.evaluate("() => { const c = __fmb.pax.find(x => x.state === 'counter'); return [...document.querySelectorAll('.pax2 .bubble2')].map(b => b.textContent).filter(t => t === c.line).length; }")
+                check(f'{tag} 優先顯示時間過後，櫃檯旅客的泡泡恢復', back == 1, back)
+                e = await pg.evaluate("() => { const p = __fmb.pax.find(x => x.featured === 'winter_newbie'); return { expr: p.expr, patience: p.patience, state: p.state }; }")
+                check(f'{tag} 被退回尚未處理：表情保持焦急（耐心仍 ≥ 58，不是因耐心低）', e['expr'] == 'anxious' and e['patience'] >= 58, e)
+                check(f'{tag} 退回提示無程式錯誤', not errs, errs)
+                await ctx.close()
+
         # 2. 直接放行 → 退回 → 再妥善處理（568×320）
         ctx, pg, errs = await open_cts(b, 568, 320)
         await bring_newbie(pg); await open_event(pg)
         s0 = await pg.evaluate(STATE)
-        await pass_newbie(pg)
+        await pg.evaluate("() => { window.__rnd = Math.random; Math.random = () => 0.1; }")
+        await pg.locator(f'.evcard2 .ev2-opt:has-text("{LABELS[2]}")').click()
+        await pg.wait_for_selector('.evcard2 .ev2-result', timeout=4000)
+        ns = await pg.locator('.evcard2 .next-step').inner_text()
+        check('直接放行結果的「下一步」說明先登機、可能被空服員請回', '登機' in ns and '空服員' in ns and '請回' in ns, ns)
+        await pg.locator('.evcard2 button:has-text("繼續")').click()
+        await pg.evaluate("() => { Math.random = window.__rnd; }"); await pg.wait_for_timeout(200)
         s1 = await pg.evaluate(STATE)
         delay = (s1['bounceAt'] - s1['t']) / s1['rpg'] if s1['bounceAt'] is not None else None
         check('直接放行：先算登機（已登機 +1）、winterPassed、排定退回', s1['boarded'] and s1['passed'] and s1['boardedN'] == s0['boardedN'] + 1 and s1['bounceAt'] is not None, s1)
@@ -256,8 +317,16 @@ async def main():
         await pg.locator('button:has-text("掃描")').first.click()
         await pg.wait_for_selector('.evcard2:not(.talk) .ev2-title', timeout=6000)
         check('再掃描：冬旅新手事件卡重開', await pg.locator('.evcard2 .ev2-title').inner_text() == TITLE)
-        res = await choose(pg, LABELS[0])
+        nxt = await pg.locator('.evcard2 .ev2-opt').count()
+        await pg.locator(f'.evcard2 .ev2-opt:has-text("{LABELS[0]}")').click()
+        await pg.wait_for_selector('.evcard2 .ev2-result', timeout=4000)
+        ns = await pg.locator('.evcard2 .next-step').inner_text() if await pg.locator('.evcard2 .next-step').count() else ''
+        check('機邊托運結果的「下一步」不是空白', bool(ns.strip()), ns)
+        res = await pg.locator('.evcard2 .ev2-result').inner_text()
+        await pg.locator('.evcard2 button:has-text("繼續")').click(); await pg.wait_for_timeout(300)
         s5 = await pg.evaluate(STATE)
+        e5 = await pg.evaluate("() => { const p = __fmb.pax.find(x => x.featured === 'winter_newbie'); return { expr: p.expr, patience: p.patience, note: p.note }; }")
+        check('處理後表情恢復（不再焦急）、登機證註記為手提件數已處理', e5['expr'] != 'anxious' and e5['patience'] >= 58 and e5['note'] == '手提件數已處理，符合規定', e5)
         check('被退回後選機邊托運：問題解決、winterPassed 改回 false、不再排定退回', s5['status'] == 'resolved' and not s5['passed'] and s5['bounceAt'] is None and '行動電源' in res, s5)
         await pg.evaluate("() => { __fmb.t += 40 * __fmb.rpg; }"); await pg.wait_for_timeout(300)
         s6 = await pg.evaluate(STATE)
@@ -281,7 +350,9 @@ async def main():
             else:
                 check(f'{tag} 隊伍中的退回泡泡顯示、畫面只有一個旅客泡泡', mk['mine'] and mk['n'] == 1 and not mk['active'], mk)
                 if mk['mine']: await bubble_suite(pg, tag, fn, 'queue')
-            # 櫃檯旅客有台詞時：櫃檯優先，同時只顯示一個泡泡（不和櫃檯泡泡重疊）
+            # 櫃檯旅客有台詞時：櫃檯優先，同時只顯示一個泡泡（不和櫃檯泡泡重疊）。
+            # 剛被退回的 3.5 秒內他的退回泡泡會暫時優先（見 1c），這裡等優先時間結束後再確認一般規則
+            await pg.wait_for_function("() => !__fmb.bounceSay || __fmb.bounceSay.until < performance.now()", timeout=6000)
             await pg.evaluate("() => { __fmb.pax.find(x => x.state === 'counter').line = '這袋免稅伴手禮可以直接帶上機嗎？'; }"); await pg.wait_for_timeout(300)
             n = await pg.evaluate("() => [...document.querySelectorAll('.pax2 .bubble2')].map(b => b.textContent)")
             check(f'{tag} 櫃檯旅客有台詞時只顯示櫃檯泡泡（不和退回泡泡重疊）', n == ['這袋免稅伴手禮可以直接帶上機嗎？'], n)
