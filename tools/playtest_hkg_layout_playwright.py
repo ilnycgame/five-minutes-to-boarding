@@ -8,6 +8,11 @@
    - 泡泡完整在畫面（視窗＋安全區）內，不蓋到頂部資訊列、掃描槍、地勤、最後登機卡片；
    - 往上長：泡泡底緣（含尾巴）在櫃檯旅客頭頂之上；尾巴落在櫃檯旅客的水平範圍內（指向說話的旅客）；
    - 短台詞維持一行、寬度貼合文字（max-content），長台詞自動換行、不超過最大寬度。
+   - 精確量測（12/29 Iris：只改商務哥泡泡，變窄＋小幅移位）：一般時段與最後登機期間，泡泡本體與尾巴（::after 實際可見的三角形）
+     都不碰到「還有 N 位排隊」.q-more、他頭上的 ★（含白框與跳動最高點）、他的頭（圖片實際不透明像素的最上方 1/3）、最後登機卡片／細長條、
+     頂部資訊列、掃描槍、地勤，且在畫面內；尾巴指向他的頭。每個字（含句末「，」「？」等標點）的實際字形墨跡都在泡泡圓角框內、
+     不被其他元素蓋住（不裁切）；另用測試專用、含「」」的台詞驗證收尾的 」 不被裁切（遊戲台詞不變）。
+   - 其他旅客走到櫃檯時，泡泡樣式（最大寬度、行高、內距、margin-bottom）維持原本的值。
 2. 最後登機時「地勤（你）」廣播泡泡 .dlg（手機橫向 568×320、844×390、932×430，含模擬安全區）：
    按「再次廣播」叫出廣播泡泡；最後登機卡收合與展開都檢查，瀏覽器支援 CSS anchor positioning 與不支援（移除 @supports 規則模擬）兩種：
    - 廣播泡泡不蓋到櫃檯地勤（整個人）、最後登機卡片、頂部資訊列、下方操作區；在畫面與安全區內；
@@ -120,6 +125,104 @@ def bubble_problems(m, short=False):
     if short and m['lines'] != 1: probs.append(f'short-wraps:{m["lines"]}')
     return probs
 
+# 趕轉機商務哥泡泡的精確量測（全部是視窗座標 CSS px，量實際畫出來的範圍）
+GEOM_HKG = """async () => {
+  const R = (b) => b && { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom };
+  const vis = (e) => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
+  const q = (s) => document.querySelector(s);
+  const a = q('.pax2.active'); const bub = a && a.querySelector('.bubble2'); if (!bub) return { err: 'no bubble' };
+  await Promise.all(bub.getAnimations().map((x) => x.finished.catch(() => 0)));  // 等 popin 動畫（scale .4→1）結束再量
+  const cs = getComputedStyle(bub); const B = R(bub.getBoundingClientRect()); const sc = (B.x2 - B.x1) / bub.offsetWidth;
+  // 尾巴：::after 是 2bw×2bw 的透明框，只有上邊框有顏色＝框的上半部倒三角形（實際可見範圍）
+  const s = getComputedStyle(bub, '::after'); const bw = parseFloat(s.borderTopWidth);
+  const tx = B.x2 - (parseFloat(s.right) + 2 * bw) * sc, ty = B.y2 + (-parseFloat(s.bottom) - 2 * bw) * sc;
+  const tail = { x1: tx, x2: tx + 2 * bw * sc, y1: ty, y2: ty + bw * sc, cx: tx + bw * sc };
+  // 每個字的實際墨跡：字框位置（Range）＋ canvas measureText 的字形邊界
+  const cv = document.createElement('canvas').getContext('2d'); cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const ink = []; const tn = bub.firstChild;
+  for (let i = 0; tn && i < tn.length; i++) { const ch = tn.data[i]; if (/\\s/.test(ch)) continue;
+    const r = document.createRange(); r.setStart(tn, i); r.setEnd(tn, i + 1); const g = [...r.getClientRects()].find((x) => x.width > 0); if (!g) continue;
+    const m = cv.measureText(ch); const base = g.top + m.fontBoundingBoxAscent * sc;
+    ink.push({ ch, line: Math.round(g.top), x1: g.left - m.actualBoundingBoxLeft * sc, x2: g.left + m.actualBoundingBoxRight * sc,
+      y1: base - m.actualBoundingBoxAscent * sc, y2: base + m.actualBoundingBoxDescent * sc }); }
+  // 墨跡到泡泡圓角框邊緣的最小距離（負值＝超出框外＝被裁切）
+  const rad = parseFloat(cs.borderTopLeftRadius) * sc;
+  const edge = (x, y) => { const cx = Math.min(Math.max(x, B.x1 + rad), B.x2 - rad), cy = Math.min(Math.max(y, B.y1 + rad), B.y2 - rad);
+    const inCorner = (x < B.x1 + rad || x > B.x2 - rad) && (y < B.y1 + rad || y > B.y2 - rad);
+    return inCorner ? rad - Math.hypot(x - cx, y - cy) : Math.min(x - B.x1, B.x2 - x, y - B.y1, B.y2 - y); };
+  let inkEdge = Infinity, inkWorst = '';
+  for (const g of ink) for (const [x, y] of [[g.x1, g.y1], [g.x2, g.y1], [g.x1, g.y2], [g.x2, g.y2]]) { const e = edge(x, y); if (e < inkEdge) { inkEdge = e; inkWorst = g.ch; } }
+  // 被其他元素蓋住：每個字墨跡左右兩側（內縮 1px）的最上層元素必須是泡泡
+  const occl = ink.filter((g) => g.x2 - g.x1 > 2 && [[g.x1 + 1, (g.y1 + g.y2) / 2], [g.x2 - 1, (g.y1 + g.y2) / 2]].some(([x, y]) => document.elementFromPoint(x, y) !== bub)).map((g) => g.ch).join('');
+  // ★：扣掉 bob 動畫當下的位移，加上動畫最高點（-3px）與 2px 白框
+  const st = a.querySelector('.story-star'); let star = null;
+  if (st) { const r = R(st.getBoundingClientRect()); const ss = (r.x2 - r.x1) / st.offsetWidth; const t0 = new DOMMatrix(getComputedStyle(st).transform).f * ss;
+    star = { x1: r.x1 - 2 * ss, x2: r.x2 + 2 * ss, y1: r.y1 - t0 - 5 * ss, y2: r.y2 - t0 + 2 * ss }; }
+  // 頭：圖片實際不透明像素（alpha > 40）中人物最上方 1/3 的範圍（頭髮＋臉）
+  const img = a.querySelector('.pax2-img'); const ir = R(img.getBoundingClientRect()); let head = null;
+  try { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const cx = c.getContext('2d'); cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, c.width, c.height).data; const op = (x, y) => d[(y * c.width + x) * 4 + 3] > 40; let top = -1, bot = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (op(x, y)) { if (top < 0) top = y; bot = y; break; }
+    const hb = top + Math.round((bot - top) / 3); let xl = c.width, xr = -1;
+    for (let y = top; y <= hb; y++) for (let x = 0; x < c.width; x++) if (op(x, y)) { xl = Math.min(xl, x); xr = Math.max(xr, x); }
+    const kx = (ir.x2 - ir.x1) / c.width, ky = (ir.y2 - ir.y1) / c.height;
+    head = { x1: ir.x1 + xl * kx, x2: ir.x1 + (xr + 1) * kx, y1: ir.y1 + top * ky, y2: ir.y1 + (hb + 1) * ky };
+  } catch (e) { head = null; }
+  const fr = R(q('.frame').getBoundingClientRect()); const [sl, sr, sb] = window.__safe || [0, 0, 0];
+  const view = { x1: Math.max(0, fr.x1) + sl, y1: Math.max(0, fr.y1), x2: Math.min(innerWidth, fr.x2) - sr, y2: Math.min(innerHeight, fr.y2) - sb };
+  const hud = [...document.querySelectorAll('.hud2 .hcard, .hud2 .hud-mission, .hud2 button')].filter(vis).map((e) => R(e.getBoundingClientRect()));
+  return { B, tail, inkEdge, inkWorst, inkN: ink.length, lines: new Set(ink.map((g) => g.line)).size, occl, text: bub.textContent, star, head, view, hud,
+    isHkg: a.classList.contains('pax-hkg-transfer'),
+    qmore: vis(q('.q-more')) ? R(q('.q-more').getBoundingClientRect()) : null, fc: vis(q('.fc-card')) ? R(q('.fc-card').getBoundingClientRect()) : null,
+    scanner: R(q('.scanner3').getBoundingClientRect()), staff: R(q('.staff3').getBoundingClientRect()), tiny: !!q('.frame.tiny'), mobile: !!q('.frame.m960'),
+    style: { maxWidth: cs.maxWidth, lineHeight: (parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(2), padding: cs.padding, marginBottom: cs.marginBottom } };
+}"""
+
+def clearance(a, b):  # 兩矩形之間的距離（> 0 不重疊；<= 0 重疊，數值＝重疊深度的負值）
+    dx = max(b['x1'] - a['x2'], a['x1'] - b['x2']); dy = max(b['y1'] - a['y2'], a['y1'] - b['y2'])
+    return max(dx, dy)
+
+def hkg_problems(m, need_fc=False):
+    """回傳 (問題列表, 各項最小間距)。泡泡本體與尾巴都不能碰到「還有 N 位」、★、頭、最後登機卡片、頂部資訊、掃描槍、地勤。"""
+    if m.get('err'): return [m['err']], {}
+    probs, gaps = [], {}
+    targets = {'q-more': m['qmore'], 'star': m['star'], 'head': m['head'], 'final-call': m['fc'], 'scanner': m['scanner'], 'staff': m['staff']}
+    for i, h in enumerate(m['hud']): targets[f'hud{i}'] = h
+    for name, t in targets.items():
+        if t is None: continue
+        g = min(clearance(m['B'], t), clearance(m['tail'], t)); gaps[name] = round(g, 1)
+        if g <= 0: probs.append(f'{name}:{g:.1f}')
+    if m['head'] is None: probs.append('head-not-measured')
+    elif not (m['head']['x1'] <= m['tail']['cx'] <= m['head']['x2']): probs.append('tail-not-at-head')
+    if m['star'] is None: probs.append('no-star')
+    if m['qmore'] is None: probs.append('no-q-more')
+    if need_fc and m['fc'] is None: probs.append('no-final-call-card')
+    if not inside(m['B'], m['view']) or not inside(m['tail'], m['view']): probs.append('off-screen')
+    probs += clip_problems(m)
+    gaps['ink-edge'] = round(m['inkEdge'], 2)
+    return probs, gaps
+
+def clip_problems(m):
+    p = []
+    if m['inkN'] < len(''.join(m['text'].split())) : p.append(f'glyphs-missing:{m["inkN"]}')
+    if m['inkEdge'] < 0.5: p.append(f'ink-clipped:{m["inkWorst"]}:{m["inkEdge"]:.2f}')
+    if m['occl']: p.append(f'occluded:{m["occl"]}')
+    return p
+
+# 測試專用（不是遊戲台詞）：讓收尾的 」 落在行尾／泡泡右緣，確認不被裁切
+CLOSE_QUOTE_LINES = ['「我到香港轉機只剩 50 分鐘」', '地勤說：「登機箱不能機邊托運，請到登機門再確認。」', '「能讓我先上嗎？」「拜託！」']
+# 其他旅客的泡泡應維持原樣（styles.css 的 .bubble2 / .m960.tiny .pax2.active .bubble2）
+OTHER_STYLE = {'desktop': {'maxWidth': '560px', 'lineHeight': '1.30', 'padding': '7px 14px', 'marginBottom': '0px'},
+               'mobile': {'maxWidth': '560px', 'lineHeight': '1.30', 'padding': '7px 14px', 'marginBottom': '0px'},
+               'tiny': {'maxWidth': '330px', 'lineHeight': '1.25', 'padding': '7px 14px', 'marginBottom': '0px'}}
+
+async def bring_other_pax(pg, line):
+    await pg.evaluate("""() => { const g = __fmb; const t = g.pax.find(x => x.featured === 'transfer_rush'); t.state = 'queue'; t.line = undefined; g.order.set(t.id, 999);
+      const o = g.pax.find(x => !x.featured && x.state === 'queue'); g.order.set(o.id, -1000); window.__other = o.id; }""")
+    await pg.wait_for_function("() => { const p = __fmb.pax.find(x => x.state === 'counter'); return p && p.id === window.__other; }", timeout=10000)
+    await pg.wait_for_timeout(1500)
+    await pg.evaluate("(l) => { __fmb.pax.find((x) => x.state === 'counter').line = l; }", line); await pg.wait_for_timeout(400)
+
 async def bring_transfer_rush(pg):
     await pg.evaluate("""() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'transfer_rush');
       g.globals.forEach(x => { x.fired = true; });
@@ -144,6 +247,10 @@ async def bubble_suite(b):
         pr = bubble_problems(m)
         check(f'{tag} 趕轉機長台詞：泡泡完整在畫面內、往上長、尾巴指向旅客，不蓋到頂部資訊、掃描槍、地勤', not pr, {'probs': pr, 'B': m['B'], 'view': m['view'], 'pax': m['pax'], 'scanner': m['scanner']})
         check(f'{tag} 趕轉機長台詞寬度不超過泡泡最大寬度（超過就自動換行）', m['B'] and m['B']['w'] <= m['maxW'] + 1, {'lines': m['lines'], 'B': m['B'], 'maxW': m['maxW']})
+        mh = await pg.evaluate(GEOM_HKG); ph, gh = hkg_problems(mh)
+        check(f'{tag} 商務哥泡泡（精確量測）：本體與尾巴不碰「還有 N 位」、★、頭、頂部資訊、掃描槍、地勤，尾巴指向頭，每個字（含句末標點）不被裁切或遮住',
+              not ph, {'probs': ph, 'gaps': gh, 'lines': mh.get('lines'), 'B': mh.get('B'), 'style': mh.get('style')})
+        print(f'  INFO {tag} 一般時段 {mh.get("lines")} 行 寬 {mh["B"]["x2"] - mh["B"]["x1"]:.1f} 間距 {json.dumps(gh, ensure_ascii=False)}')
         await pg.screenshot(path=f'{OUT}bubble_{fn}_transfer.png')
         bad = []
         for line in EXTRA_LINES:
@@ -163,7 +270,24 @@ async def bubble_suite(b):
         mf = await pg.evaluate(GEOM)
         pf = bubble_problems(mf)
         check(f'{tag}（最後登機期間）趕轉機台詞泡泡不蓋到最後登機卡片，也完整在畫面內', not pf and mf['fc'] is not None, {'probs': pf, 'fc': mf['fc'], 'B': mf['B']})
+        mhf = await pg.evaluate(GEOM_HKG); phf, ghf = hkg_problems(mhf, need_fc=True)
+        check(f'{tag}（最後登機期間）商務哥泡泡（精確量測）：本體與尾巴不碰最後登機卡片／細長條、「還有 N 位」、★、頭、頂部資訊、掃描槍、地勤，字不被裁切或遮住',
+              not phf, {'probs': phf, 'gaps': ghf, 'lines': mhf.get('lines'), 'B': mhf.get('B'), 'fc': mhf.get('fc')})
+        print(f'  INFO {tag} 最後登機 {mhf.get("lines")} 行 寬 {mhf["B"]["x2"] - mhf["B"]["x1"]:.1f} 間距 {json.dumps(ghf, ensure_ascii=False)}')
         await pg.screenshot(path=f'{OUT}bubble_{fn}_finalcall.png')
+        # 收尾 」 不被裁切（測試專用台詞）
+        cq = []
+        for line in CLOSE_QUOTE_LINES:
+            await set_line(pg, line); await pg.evaluate("() => { __fmb.finalCalled = true; }"); mq = await pg.evaluate(GEOM_HKG)
+            pq = clip_problems(mq)
+            if pq or mq['text'] != line: cq.append([line, pq, round(mq['inkEdge'], 2)])
+        check(f'{tag} 含「」」的台詞：收尾的 」 與其他字的墨跡都在泡泡圓角框內、不被遮住', not cq, cq)
+        await set_line(pg, natural)
+        # 其他旅客的泡泡不變
+        await bring_other_pax(pg, '這袋免稅伴手禮可以直接帶上機嗎？'); mo = await pg.evaluate(GEOM_HKG)
+        kind = 'tiny' if mo.get('tiny') else ('mobile' if mo.get('mobile') else 'desktop')
+        check(f'{tag} 其他旅客走到櫃檯：泡泡樣式維持原樣（只有商務哥的泡泡變窄）', not mo.get('err') and not mo['isHkg'] and mo['style'] == OTHER_STYLE[kind],
+              {'style': mo.get('style'), 'want': OTHER_STYLE[kind], 'isHkg': mo.get('isHkg')})
         check(f'{tag} 沒有頁面錯誤、沒有橫向捲軸', not errs and not mf['docOX'], errs)
         await ctx.close()
 

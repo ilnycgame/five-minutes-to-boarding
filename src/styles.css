@@ -2027,6 +2027,13 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    不全抬 21px：640×360／740×360 最後登機期間會蓋到最後登機細長條；9px 介於尾巴不碰頭頂（≥ 6.1px）與不碰細長條（≤ 11.5px）之間。
    泡泡以 bottom 定位時 margin-bottom 才有作用；其他旅客的泡泡不變 */
 .pax2.pax-hkg-transfer .bubble2 { margin-bottom: 9px; }
+/* 他的趕轉機台詞較長（Iris 2026-12-29）：原本泡泡太寬，左側會蓋到「還有 N 位排隊」、底緣碰到頭上的 ★。只改他的泡泡（其他旅客不變），台詞與 1.12 比例不變：
+   - 桌面：最寬 300px，換成兩行（右緣與尾巴位置不變），左緣離開「還有 N 位」。
+   - 手機（極小螢幕除外，極小螢幕原本就不重疊、維持原樣）：最寬 404px 仍是兩行，左緣離開「還有 N 位」；
+     最後登機期間上方細長條與 ★ 之間只有約 77px（場景 px，640×360／740×360 最緊），所以行高 1.15、上下內距 4px 讓兩行泡泡變矮，
+     並抬高到 margin-bottom 21px：底緣在 ★（含跳動最高點）之上、頂緣在細長條之下。404px 再窄就會變三行、蓋到細長條。 */
+.frame:not(.m960) .pax2.pax-hkg-transfer .bubble2 { max-width: 300px; }
+.m960:not(.tiny) .pax2.pax-hkg-transfer .bubble2 { max-width: 404px; line-height: 1.15; padding: 4px 12px; margin-bottom: 21px; }
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
