@@ -9,7 +9,7 @@ import { RANKS, rankOf } from './data';
 import { ACHIEVEMENTS, RANK_SCENES } from './progress';
 import { audio } from './audio';
 import Game from './screens/Game';
-import { pickStaff } from './dutyLook';
+import { markCheckinSession, pickStaff } from './dutyLook';
 import { Home, FlightSelect, Staff, Records, Settings, Result, ChangelogDialog, TutorialIntro } from './screens/Menus';
 import { isNewPlayer, saveAfterTutorial, TUTORIAL_DEST_ID } from './tutorial';
 import { DESTS } from './data';
@@ -186,8 +186,9 @@ export default function App() {
   const tokyo = DESTS.find((d) => d.id === TUTORIAL_DEST_ID)!;
   // 「第一天上班」（Issue #11）：教學不會寫入航班紀錄、班數、遊戲幣、經驗值、任務或成就
   const startTutorial = () => { setIntro(false); setDest(tokyo); setGameKey((k) => k + 1); setScreen('tutorial'); };
-  const skipTutorial = () => { setIntro(false); setSave(saveAfterTutorial(save, 'skipped')); start(tokyo); };
-  const tutorialComplete = () => setSave(saveAfterTutorial(save, 'done')); // 5 位完成的當下記錄
+  // 剛完成或跳過「第一天上班」的工作階段，不再自動彈出「今日執勤報到」（教學入口已選過女／男地勤；選航班右上角頭像仍可隨時打開）
+  const skipTutorial = () => { setIntro(false); markCheckinSession('tutorial'); setSave(saveAfterTutorial(save, 'skipped')); start(tokyo); };
+  const tutorialComplete = () => { markCheckinSession('tutorial'); setSave(saveAfterTutorial(save, 'done')); }; // 5 位完成的當下記錄
   const tutorialDone = (next: 'start' | 'home') => { if (next === 'start') start(tokyo); else setScreen('home'); };
   // 首頁「開始值勤」：真正的新玩家先進入「第一天上班」入口，舊玩家照原本流程
   const goHome = (x: string) => { if (x === 'select' && isNewPlayer(save)) { setIntro(true); return; } setScreen(x as Screen); };
@@ -227,7 +228,8 @@ export default function App() {
       <Home save={save} go={goHome} />
       {intro && <TutorialIntro save={save} onStart={startTutorial} onSkip={skipTutorial} onBack={() => setIntro(false)} onPickStaff={(staff) => setSave(pickStaff(save, staff))} />}
     </>; break;
-    case 'select': body = <FlightSelect save={save} setSave={setSave} onBack={() => setScreen('home')} onStart={start} />; break;
+    // 更新公告只出現在首頁，正常情況下要先關閉公告才能進選航班；若公告仍未關閉（例如鍵盤繞過），「今日執勤報到」等公告關閉後才彈
+    case 'select': body = <FlightSelect save={save} setSave={setSave} onBack={() => setScreen('home')} onStart={start} holdCheckin={!!notice} />; break;
     case 'staff': body = <Staff save={save} setSave={setSave} onBack={() => setScreen(result ? 'home' : 'home')} />; break;
     case 'records': body = <Records save={save} onBack={() => setScreen('home')} />; break;
     case 'settings': body = <Settings save={save} setSave={setSave} onBack={() => setScreen('home')} onReset={() => { clearSave(); setSave(defaultSave()); setScreen('home'); }} onReplayTutorial={startTutorial} />; break;

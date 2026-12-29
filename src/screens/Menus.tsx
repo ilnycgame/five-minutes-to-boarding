@@ -10,12 +10,13 @@ import { splitComment, boardableNote, delayText, resultDimensions, DIMENSION_TON
 import { routeBests, achievementProgress } from '../recordsView';
 import { Img, Glyph, StaffImg, staffKey, type StaffMood } from '../art/Sprites';
 import { UNIFORMS, getUniformDef, purchaseOrEquipUniform, rankAccessoryOf, resolveUniformId } from '../uniforms';
-import { DUTY_LOCK_HINT, pickStaff, quickEquipUniform, quickUniformChips } from '../dutyLook';
+import { buyCheckinUniform, checkinUniformCards, markCheckinSession, pickCheckinUniform, pickStaff, readCheckinSession, shouldAutoOpenCheckin, shownCheckinUniform } from '../dutyLook';
 import type { ArtKey } from '../art';
 import { audio } from '../audio';
 import { VERSION_TEXT, CHANNEL, CHANNEL_LABEL, RELEASE_DATE, COMMIT } from '../version';
 import { visibleChangelog, type ChangelogEntry } from '../changelog';
 import { flightGameSeconds, fmtGameTime, fmtRealTime } from '../timing';
+import { defaultFlightSelection } from '../flightSelectDefault';
 
 /** PR #51 留下的細節：分母說明「（另有…，不計入）」換行時，把收尾的「入）」綁在一起，避免「）」單獨掉到下一行（只改顯示，文字不變） */
 function keepCloseParen(text: string) {
@@ -27,12 +28,13 @@ function keepCloseParen(text: string) {
 function Coin({ size = 24 }: { size?: number }) { return <Img k="p_coin" style={{ height: size, verticalAlign: 'middle' }} />; }
 function StarImg({ on, size = 60 }: { on: boolean; size?: number }) { return <Img k="p_star" className={on ? '' : 'star-off'} style={{ height: size }} />; }
 
-function TopBar({ save, onBack, title }: { save: Save; onBack: () => void; title: string }) {
+function TopBar({ save, onBack, title, extra }: { save: Save; onBack: () => void; title: string; extra?: React.ReactNode }) {
+  const wallet = <div className="wallet2"><Coin /> {save.coins}</div>;
   return (
     <div className="topbar">
       <button className="back2" onClick={() => { audio.play('click'); onBack(); }}><Glyph name="back" size={22} />返回</button>
       <div className="sheet-tag big">{title}</div>
-      <div className="wallet2"><Coin /> {save.coins}</div>
+      {extra ? <div className="topbar-end">{extra}{wallet}</div> : wallet}
     </div>
   );
 }
@@ -126,10 +128,18 @@ export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
 const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_lost', hkg: 'pax_hkg_transfer', bkk: 'pax_vacation', par: 'pax_foreign', nyc: 'pax_rush' };
 
 // ================= 航班選擇 =================
-export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onStart: (d: Destination) => void }) {
+export function FlightSelect({ save, setSave, onBack, onStart, holdCheckin = false }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onStart: (d: Destination) => void; holdCheckin?: boolean }) {
   const r = rankOf(save.xp);
-  // 第一次正式值勤預選東京（Issue #11）；之後預設最新解鎖的航線，玩家都可以自由選擇
-  const [sel, setSel] = useState(save.flights === 0 ? 'tyo' : DESTS.filter((d) => d.minRank <= r).slice(-1)[0].id);
+  // 今日執勤報到：每個工作階段第一次進入選航班時自動彈出（session 判定見 dutyLook.ts）；
+  // 剛完成／跳過「第一天上班」的工作階段不彈；更新公告還開著時先不彈（holdCheckin）。之後可從右上角頭像重新打開
+  const [checkin, setCheckin] = useState(() => shouldAutoOpenCheckin({ session: readCheckinSession(), noticeOpen: holdCheckin }));
+  useEffect(() => {
+    if (checkin) { if (!readCheckinSession()) markCheckinSession('shown'); return; }
+    if (shouldAutoOpenCheckin({ session: readCheckinSession(), noticeOpen: holdCheckin })) setCheckin(true);
+  }, [checkin, holdCheckin]);
+  const equippedUni = resolveUniformId(save.uniform, save.owned);
+  // 第一次正式值勤預選東京（Issue #11）；之後預設第一條已解鎖但還沒飛過的航線，全都飛過才選最後一條已解鎖航線（Iris 2026-12-28），玩家都可以自由選擇
+  const [sel, setSel] = useState(() => defaultFlightSelection(save, r));
   const d = DESTS.find((x) => x.id === sel)!;
   // 設計檢查 #8：選好航線時就先準備這一班（旅客與任務），右欄直接顯示本班任務；按開始時 Game 沿用同一班
   const challengeOn = !!save.challenge && r >= 4;
@@ -154,9 +164,15 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
   useLayoutEffect(sdCheck, [save.challenge]);
   return (
     <div className="screen paper sel-screen">
-      <TopBar save={save} onBack={onBack} title="選擇今日航班" />
+      <TopBar save={save} onBack={onBack} title="選擇今日航班" extra={
+        // 常駐的精簡角落入口：目前造型的小頭像（重用既有立繪），點了重新打開「今日執勤報到」；放在頂列遊戲幣左邊，不佔航班表與開始按鈕
+        <button type="button" className="ck-entry" data-ui="checkin-entry" aria-label={`今日執勤報到：換裝（目前${save.staff === 'm' ? '男' : '女'}地勤・${getUniformDef(equippedUni).name}）`} title="今日執勤報到・換裝"
+          onClick={() => { audio.play('click'); setCheckin(true); }}>
+          <span className="ck-entry-ava" aria-hidden="true"><StaffImg g={save.staff} uniform={equippedUni} rank={r} pose="welcome" /></span>
+          <span className="ck-entry-label">換裝</span>
+        </button>
+      } />
       <div className="sel-body">
-        {/* 執勤形象快選列（Iris 2026-12-23）：桌機放在左欄航班表下方；手機橫屏左欄放不下，改放進頂列（標題兩側：左邊選女／男地勤、右邊選制服，靠近遊戲幣），「選航班 → 換裝 → 開始」 */}
         <div className="fids-board">
           <div className="fb-head"><span>航班</span><span>目的地</span><span>登機門</span><span>狀態</span></div>
           {DESTS.map((x) => {
@@ -171,7 +187,6 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
             );
           })}
         </div>
-        <DutyLookBar save={save} setSave={setSave} rank={r} />
         <div className="card sd">
           {/* Issue #30：詳情區底部的捲動漸層提示（下面還有內容時才顯示，捲到底淡出；不接收點擊） */}
           <div className="sd-scroll-wrap">
@@ -212,6 +227,7 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
           <button className="ubtn u-start wide big" onClick={() => { audio.play('ok'); onStart(d); }}><Glyph name="plane" size={34} />開始登機作業</button>
         </div>
       </div>
+      {checkin && <DutyCheckinDialog save={save} setSave={setSave} rank={r} onClose={() => setCheckin(false)} />}
     </div>
   );
 }
@@ -219,7 +235,7 @@ export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; s
 /** 小鎖頭（灰階鎖頭用，純 SVG，不新增圖檔） */
 function LockIcon({ size = 16 }: { size?: number }) {
   return (
-    <svg className="dl-lock" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="ck-lock" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path d="M7.5 10.5 V7.5 a4.5 4.5 0 0 1 9 0 v3" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
       <path d="M7.5 10.5 V7.5 a4.5 4.5 0 0 1 9 0 v3" fill="none" stroke="#6B7280" strokeWidth="2.4" strokeLinecap="round" />
       <rect x="4.5" y="10" width="15" height="11" rx="3" fill="#8A93A3" stroke="#fff" strokeWidth="1.6" />
@@ -228,70 +244,104 @@ function LockIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-/** 「執勤形象快選列」：女／男地勤一鍵切換＋已擁有制服快選；未解鎖制服灰階鎖頭，點了只顯示提示，不開購買流程 */
-function DutyLookBar({ save, setSave, rank }: { save: Save; setSave: (s: Save) => void; rank: number }) {
-  const chips = quickUniformChips(save);
-  const equipped = resolveUniformId(save.uniform, save.owned);
-  const [hint, setHint] = useState<string | null>(null);
-  const hintTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
-  const showHint = (name: string) => {
-    setHint(name);
-    window.clearTimeout(hintTimer.current);
-    hintTimer.current = window.setTimeout(() => setHint(null), 2200);
-  };
+/**
+ * 「今日執勤報到」換裝視窗（取代 PR #78 的執勤形象快選列）
+ * 三個視覺焦點：左＝地勤立繪預覽＋女／男切換；右＝可捲動的制服格（試穿中的未解鎖款下方出現購買列）；下＝唯一的確認按鈕。
+ * 已解鎖制服點了立刻穿上；未解鎖只試穿（不扣幣），按「購買」才扣幣。沒買就確認或關閉 → 試穿丟掉，維持原本穿著的款式。
+ */
+function DutyCheckinDialog({ save, setSave, rank, onClose }: { save: Save; setSave: (s: Save) => void; rank: number; onClose: () => void }) {
+  const [preview, setPreview] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box);
+  const cards = checkinUniformCards(save, preview);
+  const shown = shownCheckinUniform(save, preview);
+  const shownDef = getUniformDef(shown);
+  const trying = cards.find((c) => c.trying) || null;
+  // 試穿一律只存在這個元件的狀態裡；關閉時整個丟掉，存檔裡的制服不變（＝還原成原本穿著的款式）
+  const close = () => { setPreview(null); onClose(); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   const chooseStaff = (g: 'f' | 'm') => {
     audio.play('click');
     const ns = pickStaff(save, g);
     if (ns !== save) setSave(ns);
   };
-  const chooseUniform = (c: { id: string; name: string; owned: boolean }) => {
-    if (!c.owned) { audio.play('click'); showHint(c.name); return; }
-    const res = quickEquipUniform(save, c.id);
-    if (res.status === 'equipped') { audio.play('pop'); setSave(res.save); setHint(null); }
+  const chooseUniform = (id: string) => {
+    const res = pickCheckinUniform(save, id);
+    setMsg('');
+    if (res.status === 'equipped') { audio.play('pop'); setSave(res.save); }
+    else audio.play('click');
+    setPreview(res.preview);
+  };
+  const buy = () => {
+    if (!trying) return;
+    const res = buyCheckinUniform(save, trying.id);
+    if (res.status === 'insufficient_coins') { audio.play('err'); setMsg('遊戲幣不足，再飛幾班吧！'); return; }
+    if (res.status !== 'purchased' && res.status !== 'equipped') return;
+    audio.play('coin'); setSave(res.save); setPreview(null);
+    setMsg(`購買並換穿「${res.uniform!.name}」！`);
   };
   return (
-    <div className="duty-look" role="group" aria-label="執勤形象">
-      <div className="dl-head">
-        <span className="dl-title">執勤形象</span>
-        <span className={`dl-hint ${hint ? "on" : ""}`} role="status" aria-live="polite">{hint ? `${hint}：${DUTY_LOCK_HINT}` : ''}</span>
-      </div>
-      <div className="dl-row">
-        <div className="dl-staff" role="group" aria-label="執勤地勤">
-          {(['f', 'm'] as const).map((g) => (
-            <button key={g} type="button" className={`dl-g ${save.staff === g ? "on" : ""}`} aria-pressed={save.staff === g} data-duty-staff={g} aria-label={g === 'f' ? '女地勤' : '男地勤'} onClick={() => chooseStaff(g)}>
-              <span className="dl-g-ava"><StaffImg g={g} uniform={equipped} rank={rank} pose="welcome" /></span>
-              <span>{g === 'f' ? '女' : '男'}</span>
-            </button>
-          ))}
+    <div className="overlay ck-overlay" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="ck-card" role="dialog" aria-modal="true" aria-labelledby="ck-title" ref={box} data-ui="checkin-dialog">
+        <div className="ck-head">
+          <div className="ev2-title" id="ck-title">今日執勤報到</div>
+          <span className="ck-sub">換好制服就出發吧！</span>
+          <span className="ck-wallet" aria-label={`遊戲幣 ${save.coins}`}><Coin size={20} /> {save.coins}</span>
         </div>
-        <span className="dl-sep" aria-hidden="true" />
-        <div className="dl-unis" role="group" aria-label="制服快選">
-          {chips.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`dl-uni ${c.equipped ? "on" : ""} ${c.owned ? "" : "locked"}`}
-              aria-pressed={c.equipped}
-              aria-disabled={!c.owned || undefined}
-              aria-label={c.owned ? `換穿${c.name}` : `${c.name}（未解鎖，${DUTY_LOCK_HINT}）`}
-              title={c.owned ? c.name : `${c.name}：${DUTY_LOCK_HINT}`}
-              data-duty-uniform={c.id}
-              onClick={() => chooseUniform(c)}
-            >
-              <span className="dl-uni-ava" style={{ ['--sw' as any]: c.color }}>
-                <StaffImg g={save.staff} uniform={c.id} pose="welcome" />
-              </span>
-              {!c.owned && <LockIcon />}
-              {c.equipped && <span className="dl-check" aria-hidden="true">✓</span>}
-            </button>
-          ))}
+        <div className="ck-main">
+          <section className="ck-left" aria-label="地勤預覽">
+            <div className={`ck-stage ${trying ? 'trying' : ''}`}>
+              <StaffImg g={save.staff} uniform={shown} rank={rank} pose="welcome" className="ck-figure" />
+              <span className="ck-tag" role="status" data-ui="checkin-shown" data-uniform={shown}><small>{trying ? '試穿中・未購買' : '穿著中'}</small><b>{shownDef.name}</b></span>
+            </div>
+            <div className="ck-staff" role="group" aria-label="執勤地勤">
+              {(['f', 'm'] as const).map((g) => (
+                <button key={g} type="button" className={`ck-g ${save.staff === g ? 'on' : ''}`} aria-pressed={save.staff === g} data-ck-staff={g} onClick={() => chooseStaff(g)}>
+                  {g === 'f' ? '女地勤' : '男地勤'}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="ck-right" aria-label="制服">
+            <div className="ck-unis" role="group" aria-label="制服">
+              {cards.map((c) => (
+                <button key={c.id} type="button" data-ck-uniform={c.id}
+                  className={`ck-uni ${c.equipped ? 'on' : ''} ${c.trying ? 'trying' : ''} ${c.owned ? '' : 'locked'}`}
+                  aria-pressed={c.equipped || c.trying}
+                  aria-label={c.owned ? `${c.equipped ? '穿戴中：' : '換穿'}${c.name}` : `試穿${c.name}（未解鎖，${c.cost} 遊戲幣）`}
+                  onClick={() => chooseUniform(c.id)}>
+                  <span className="ck-uni-ava" style={{ ['--sw' as any]: c.color }}><StaffImg g={save.staff} uniform={c.id} pose="welcome" /></span>
+                  <span className="ck-uni-name">{c.name}</span>
+                  <span className={`ck-uni-state ${c.owned ? '' : 'price'}`}>{c.equipped ? '穿戴中' : c.trying ? '試穿中' : c.owned ? '已擁有' : <><Coin size={16} /> {c.cost}</>}</span>
+                  {!c.owned && <LockIcon size={20} />}
+                </button>
+              ))}
+            </div>
+            {trying ? (
+              <div className={`ck-buy ${trying.affordable ? '' : 'poor'}`} data-ui="checkin-buybar">
+                <span className="ck-buy-text">{trying.affordable ? <>試穿中・喜歡就買下來</> : <>遊戲幣不足，還差 <b>{trying.cost - save.coins}</b></>}</span>
+                <button type="button" className="ubtn u-buy ck-buy-btn" data-ui="checkin-buy" disabled={!trying.affordable} onClick={buy}
+                  aria-label={trying.affordable ? `花 ${trying.cost} 遊戲幣購買並穿上${trying.name}` : `遊戲幣不足，無法購買${trying.name}`}>
+                  <Coin size={20} /> {trying.cost} 購買
+                </button>
+              </div>
+            ) : (
+              <div className="ck-note" role="status">{msg || '點已擁有的制服立刻換穿；未解鎖的可以先試穿'}</div>
+            )}
+          </section>
         </div>
+        <button type="button" className="ubtn u-start wide ck-confirm" data-autofocus data-ui="checkin-confirm" onClick={() => { audio.play('ok'); close(); }}>
+          <Glyph name="plane" size={28} />確認報到，去選航班
+        </button>
       </div>
     </div>
   );
 }
-
 // ================= 我的地勤 =================
 const UP_ICON: Record<string, ArtKey> = { scanner: 'p_pass', monitor: 'p_passport', seats: 'p_seat', mic: 'p_headphones' };
 const LOUNGE_ICON: Record<string, ArtKey> = { l_plant: 'p_heart', l_coffee: 'p_coffee', l_poster: 'p_plane', l_sofa: 'p_seat' };

@@ -18,6 +18,14 @@ MEASURE = """() => {
   const out = btns.filter(b => { const r = b.getBoundingClientRect(); return r.right > fr.right + 1 || r.bottom > fr.bottom + 1 || r.left < fr.left - 1; }).length;
   return { small: small.slice(0, 6), nSmall: small.length, minFont: Math.round(minF * 10) / 10, minTxt, outOfFrame: out };
 }"""
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 async def main():
     sizes=[(932,430),(844,390),(740,360),(667,375),(568,320)]
     async with async_playwright() as p:
@@ -33,7 +41,7 @@ async def main():
                 await pg.screenshot(path=f'/home/claude/test/v5/{w}x{h}_{name}.png')
                 print(f'{w}x{h} {name:8s} 小按鈕 {m["nSmall"]} {m["small"]}  最小字 {m["minFont"]}px「{m["minTxt"]}」 超出畫面 {m["outOfFrame"]}')
             await shot('home')
-            await pg.tap('text=開始值勤'); await shot('select')
+            await pg.tap('text=開始值勤'); await pass_checkin(pg); await shot('select')
             await pg.tap('.back2'); await pg.wait_for_timeout(200)
             await pg.tap('text=我的地勤'); await shot('staff')
             await pg.tap('.tabs2 button:has-text("升職獎勵")'); await shot('rank')
@@ -42,7 +50,7 @@ async def main():
             await pg.tap('.back2'); await pg.wait_for_timeout(200)
             await pg.tap('text=設定'); await shot('settings')
             await pg.tap('.back2'); await pg.wait_for_timeout(200)
-            await pg.tap('text=開始值勤'); await pg.wait_for_timeout(200); await pg.tap('text=開始登機作業'); await pg.wait_for_timeout(1600)
+            await pg.tap('text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(200); await pg.tap('text=開始登機作業'); await pg.wait_for_timeout(1600)
             await shot('game')
             await pg.tap('.u-scan'); await pg.wait_for_timeout(1500)
             if await pg.locator('.ev2-opt').count(): await shot('event')

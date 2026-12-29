@@ -13,6 +13,14 @@ DIST, OUT = sys.argv[1], sys.argv[2].rstrip('/') + '/'
 ICONS = sys.argv[sys.argv.index('--icons') + 1] if '--icons' in sys.argv else None
 SUB = 'five-minutes-to-boarding'
 results = []
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(name, cond, info=''):
     results.append((name, bool(cond))); print(('PASS ' if cond else 'FAIL ') + name + (f'  {info}' if info != '' else ''))
 
@@ -87,7 +95,7 @@ async def main():
             notice = await pg.locator('.cl-card').count()
             check(f'{w}×{h}：老玩家的更新公告照常顯示', notice == 1)
             if notice: await pg.click('.cl-close')
-            await pg.click('text=開始值勤'); await pg.click('.fb-row >> nth=0'); await pg.click('text=開始登機作業')
+            await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.click('.fb-row >> nth=0'); await pg.click('text=開始登機作業')
             await pg.wait_for_function("() => window.__fmb && __fmb.pax.some(p => p.state === 'counter')", timeout=15000)
             t0 = await pg.evaluate('__fmb.t'); await pg.wait_for_timeout(800); t1 = await pg.evaluate('__fmb.t')
             check(f'{w}×{h}：可開始航班、倒數正常前進、沒有程式錯誤', t1 > t0 and not errs, errs)
