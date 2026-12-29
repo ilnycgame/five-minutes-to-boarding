@@ -73,6 +73,17 @@ export const DESTS: Destination[] = [
     blurb: '度假旅客的行李與伴手禮總是比想像中大一號。',
   },
   {
+    // 第二批新航線：札幌 CTS／FM 126（Iris 2026-12-29 核准 cts-spec.md：Lv.1、4:00、提案事件權重；14 人／4 批／異常率 0.44 照企劃）
+    id: 'cts', city: '札幌', cityEn: 'SAPPORO', code: 'CTS', flightNo: 'FM 126', minRank: 1,
+    pax: 14, flightSec: 240, groups: 4,
+    issueRate: 0.44, color: '#CFE3F2',
+    trait: '冬旅爆買・手提超件',
+    weights: { bigBag: 4, dutyFree: 4, seatChange: 2, scanFail: 2, lostPass: 1, dupSeat: 1, late: 1 },
+    globals: ['gateChange'], reward: 100,
+    kinds: ['vacation', 'family', 'vacation', 'student', 'business'],
+    blurb: '冬季北海道觀光線！羽絨衣、伴手禮一塞，手提件數常常超過規定。',
+  },
+  {
     id: 'par', city: '巴黎', cityEn: 'PARIS', code: 'CDG', flightNo: 'FM 470', minRank: 2,
     pax: 14, flightSec: 285, groups: 4, // Issue #45：5:00 → 4:45
     issueRate: 0.48, color: '#D9CBEF',

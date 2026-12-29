@@ -30,7 +30,7 @@ ok('事件權重 late 3／seatChange 3／dupSeat 2／lostPass 2／scanFail 2／b
   JSON.stringify(hkg.weights) === JSON.stringify({ late: 3, seatChange: 3, dupSeat: 2, lostPass: 2, scanFail: 2, bigBag: 1 }), hkg.weights);
 ok('事件權重只用 Lv.1 已解鎖的事件', Object.keys(hkg.weights).every((k) => eventsUnlocked(1).has(k as never)));
 ok('航班事件只有改登機門 gateChange', JSON.stringify(hkg.globals) === '["gateChange"]', hkg.globals);
-ok('清單順序：東京、首爾、香港、曼谷、巴黎、紐約', DESTS.map((d) => d.id).join() === 'tyo,sel,hkg,bkk,par,nyc', DESTS.map((d) => d.id));
+ok('清單順序：東京、首爾、香港、曼谷、札幌、巴黎、紐約', DESTS.map((d) => d.id).join() === 'tyo,sel,hkg,bkk,cts,par,nyc', DESTS.map((d) => d.id));
 const iSel = DESTS.findIndex((d) => d.id === 'sel'), iHkg = DESTS.findIndex((d) => d.id === 'hkg'), iBkk = DESTS.findIndex((d) => d.id === 'bkk');
 ok('香港排在首爾之後、曼谷之前（緊鄰）', iHkg === iSel + 1 && iBkk === iHkg + 1, { iSel, iHkg, iBkk });
 ok('航班號不和其他航線重複', new Set(DESTS.map((d) => d.flightNo)).size === DESTS.length);

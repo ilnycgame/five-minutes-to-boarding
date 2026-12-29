@@ -19,7 +19,7 @@ const ok = (name: string, cond: boolean, info = '') => {
 };
 
 // 1. 各航線特色標籤與事件權重傾斜
-ok('所有航線（含香港共 6 條）皆有非空白的特色標籤 trait', DESTS.length === 6 && DESTS.every((d) => typeof d.trait === 'string' && d.trait.trim().length > 0));
+ok('所有航線（含香港、札幌共 7 條）皆有非空白的特色標籤 trait', DESTS.length === 7 && DESTS.every((d) => typeof d.trait === 'string' && d.trait.trim().length > 0));
 const byId = Object.fromEntries(DESTS.map((d) => [d.id, d]));
 ok('東京／紐約 lostPass 權重高於巴黎', (byId.tyo.weights.lostPass || 0) >= 3 && (byId.nyc.weights.lostPass || 0) >= 3 && (byId.tyo.weights.lostPass || 0) > (byId.par.weights.lostPass || 0));
 ok('首爾／曼谷 dutyFree 權重高於巴黎與紐約', (byId.sel.weights.dutyFree || 0) >= 3 && (byId.bkk.weights.dutyFree || 0) >= 3 && (byId.sel.weights.dutyFree || 0) > (byId.par.weights.dutyFree || 0) && (byId.bkk.weights.dutyFree || 0) > (byId.nyc.weights.dutyFree || 0));
