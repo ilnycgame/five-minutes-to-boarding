@@ -9,6 +9,14 @@ from playwright.async_api import async_playwright
 FILE, OUT = sys.argv[1], sys.argv[2].rstrip('/') + '/'
 SAVE = {'xp': 5000, 'tutorialSeen': True, 'flights': 3, 'staff': 'm', 'coins': 50}
 results = []
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(name, cond, info=''):
     results.append((name, bool(cond))); print(('PASS ' if cond else 'FAIL ') + name + (f'  {info}' if info != '' else ''))
 
@@ -35,7 +43,7 @@ async def start(b, vp=None, mob=False, speed='0.5'):
     await pg.evaluate(f"localStorage.setItem('fmb_save_v1', JSON.stringify({json.dumps(SAVE)})); localStorage.setItem('fmb_seen_notice_stable','6.0.0'); localStorage.setItem('fmb_seen_notice_beta','6.0.0-beta.1')")
     await pg.reload(); await pg.wait_for_timeout(300)
     if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
-    await pg.click('text=開始值勤'); await pg.click('.fb-row >> nth=0'); await pg.click('text=開始登機作業')
+    await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.click('.fb-row >> nth=0'); await pg.click('text=開始登機作業')
     await pg.wait_for_function("() => window.__fmb && __fmb.pax.some(p => p.state === 'counter')", timeout=15000)
     return ctx, pg, errs
 

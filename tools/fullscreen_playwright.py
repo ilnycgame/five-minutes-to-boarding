@@ -11,6 +11,14 @@ SV = {'xp': 2000, 'flights': 20, 'coins': 100, 'tutorialSeen': True, 'tutorial':
 # (寬, 高, 模擬安全區 左/右/下 CSS px)
 SIZES = [(568, 320, None), (667, 375, None), (740, 360, None), (844, 390, None), (844, 390, (47, 47, 21)), (896, 414, (44, 44, 21)), (932, 430, None), (932, 430, (59, 59, 21)), (1280, 720, None), (1366, 768, None)]
 P = F = 0
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(n, c, info=''):
     global P, F
     print(('PASS ' if c else 'FAIL ') + n + ('' if c else '  ' + json.dumps(info, ensure_ascii=False))); P += bool(c); F += (not c)
@@ -49,7 +57,7 @@ async def main():
             if mob: check(f'{tag} 首頁：畫面填滿螢幕（左右上下沒有留白）', max(g['gaps']) <= 1, g['gaps'])
             else: check(f'{tag} 桌面：維持 16:9 置中（不加寬）', await pg.evaluate("document.querySelector('.frame').offsetWidth") == 1280, g)
             await pg.screenshot(path=OUT + f'{tag}_home.png')
-            await pg.click('text=開始值勤'); await pg.wait_for_timeout(200); await pg.screenshot(path=OUT + f'{tag}_select.png')
+            await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(200); await pg.screenshot(path=OUT + f'{tag}_select.png')
             await pg.click('.fb-row:has-text("巴黎")'); await pg.click('text=開始登機作業')
             await pg.wait_for_function("() => window.__fmb && __fmb.pax.some((p) => p.state === 'counter')"); await pg.wait_for_timeout(300)
             g = await pg.evaluate(GEOM, list(safe) if safe else None)

@@ -200,6 +200,10 @@ async def main():
         await pg.screenshot(path=OUT + 'desktop_real_flight.png')
         t0 = await pg.evaluate("__fmb.t"); await pg.wait_for_timeout(1500)
         check('正式航班的倒數會前進', await pg.evaluate("__fmb.t") > t0)
+        check('完成第一天上班：本工作階段記為 tutorial（今日執勤報到不自動彈出）', await pg.evaluate("sessionStorage.getItem('fmb_duty_checkin_session')") == 'tutorial')
+        await pg.click('.hpause'); await pg.click('text=放棄本班，回到首頁'); await pg.wait_for_timeout(300)
+        await pg.click('text=開始值勤'); await pg.wait_for_timeout(400)
+        check('完成第一天上班的工作階段：進入航班選擇不彈「今日執勤報到」', await pg.locator('.fids-board').count() == 1 and await pg.locator('[data-ui="checkin-dialog"]').count() == 0)
         check('沒有程式錯誤（新玩家完整教學）', not errs, errs)
         await ctx.close()
 
@@ -220,6 +224,7 @@ async def main():
         await pg.click('text=開始值勤'); await pg.wait_for_timeout(300)
         sel = await pg.evaluate("() => ({ intro: !!document.querySelector('.tut-intro'), sel: document.querySelector('.fb-row.sel, .fb-row.on, .fb-row.active')?.textContent || '', time: document.querySelector('.sd-time')?.textContent || '' })")
         check('跳過後再按「開始值勤」：不再出現教學入口，進入航班選擇並預選東京（第一次正式航班）', not sel['intro'] and '3:15' in sel['time'], sel)
+        check('跳過第一天上班的工作階段：進入航班選擇不彈「今日執勤報到」', await pg.locator('.fids-board').count() == 1 and await pg.locator('[data-ui="checkin-dialog"]').count() == 0)
         check('沒有程式錯誤（跳過教學）', not errs, errs)
         await ctx.close()
 
@@ -279,6 +284,7 @@ async def main():
                 diff = [k for k in VET if sv.get(k) != VET[k]]
                 check('重玩完成：遊戲幣、經驗、班數、紀錄、成就、造型、統計都和重玩前完全相同，只多記錄「已完成教學」', not diff and sv['tutorial'] == 'done' and sv['tutorialSeen'], diff)
                 check('重玩完成按「回到首頁」：回到首頁、班數仍是 12', await pg.locator('.home-badges').count() == 1 and '已執勤 12 班' in await pg.evaluate("document.querySelector('.home-badges').textContent"))
+                check('重玩完成：本工作階段記為 tutorial', await pg.evaluate("sessionStorage.getItem('fmb_duty_checkin_session')") == 'tutorial')
             else:
                 await next_pax(pg, 0); await scan(pg)
                 await pg.click('.hpause'); await pg.click('text=離開教學，回到首頁'); await pg.wait_for_timeout(300)
@@ -291,6 +297,8 @@ async def main():
         ctx, pg, errs = await ctx_with(b, VET)
         await pg.click('text=開始值勤'); await pg.wait_for_timeout(200)
         check('老玩家「開始值勤」：直接進入航班選擇', await pg.locator('.fids-board').count() == 1 and await pg.locator('.tut-intro').count() == 0)
+        check('老玩家本工作階段第一次進入航班選擇：彈出「今日執勤報到」（不是教學）', await pg.locator('[data-ui="checkin-dialog"]').count() == 1)
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(300)
         await pg.click('.fb-row >> nth=0'); await pg.click('text=開始登機作業'); await wait(pg, "() => window.__fmb && __fmb.pax.some((p) => p.state === 'counter')"); await pg.wait_for_timeout(500)
         n = await pg.evaluate("() => ({ tut: !!__fmb.tut, coach: !!document.querySelector('.dlg.coach'), target: document.querySelectorAll('.tut-target').length, oldPopup: !!document.querySelector('.tut2'), n: __fmb.pax.length + __fmb.late.length })")
         check('老玩家正常航班：沒有教學模式、前輩提示、按鈕高亮，也沒有舊的 3 頁說明視窗', not n['tut'] and not n['coach'] and n['target'] == 0 and not n['oldPopup'] and n['n'] >= 10, n)
@@ -379,6 +387,7 @@ async def main():
         await pg.click('.hpause'); await pg.click('text=放棄本班，回到首頁'); await pg.wait_for_timeout(300)
         await pg.click('text=開始值勤'); await pg.wait_for_timeout(250)
         check('挑戰模式：回到航班選擇，挑戰模式開關仍是開啟', await pg.locator('.sd-toggle .switch.on').count() == 1)
+        check('挑戰模式：重玩完成的工作階段，回到航班選擇不彈「今日執勤報到」', await pg.locator('[data-ui="checkin-dialog"]').count() == 0)
         check('沒有程式錯誤（挑戰模式重玩）', not errs, errs)
         await ctx.close()
 

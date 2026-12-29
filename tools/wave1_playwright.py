@@ -12,6 +12,14 @@ CHROME = '/usr/bin/google-chrome'
 PASS = 0
 FAIL = 0
 
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(name, cond, info=''):
     global PASS, FAIL
     if cond:
@@ -81,7 +89,7 @@ async def main():
             ({'width': 568, 'height': 320}, True, '568x320'),
         ]:
             ctx, pg, errs = await open_page(b, vp, mob)
-            await pg.locator('button:has-text("開始值勤")').click()
+            await pg.locator('button:has-text("開始值勤")').click(); await pass_checkin(pg)
             await pg.wait_for_timeout(200)
             for city, expected in TRAITS.items():
                 await pg.locator(f'.fb-row:has-text("{city}")').click()
@@ -102,7 +110,7 @@ async def main():
             ({'width': 844, 'height': 390}, True, '844x390'),
         ]:
             ctx, pg, errs = await open_page(b, vp, mob)
-            await pg.locator('button:has-text("開始值勤")').click()
+            await pg.locator('button:has-text("開始值勤")').click(); await pass_checkin(pg)
             await pg.locator('.fb-row:has-text("東京")').click()
             await pg.locator('button:has-text("開始登機作業")').click()
             await pg.wait_for_timeout(400)
@@ -132,7 +140,7 @@ async def main():
 
         # dutyFree on Seoul (desktop)
         ctx, pg, errs = await open_page(b, {'width': 1280, 'height': 720}, False)
-        await pg.locator('button:has-text("開始值勤")').click()
+        await pg.locator('button:has-text("開始值勤")').click(); await pass_checkin(pg)
         await pg.locator('.fb-row:has-text("首爾")').click()
         await pg.locator('button:has-text("開始登機作業")').click()
         await pg.wait_for_timeout(400)
@@ -162,7 +170,7 @@ async def main():
             ({'width': 844, 'height': 390}, True, '844x390'),
         ]:
             ctx, pg, errs = await open_page(b, vp, mob)
-            await pg.locator('button:has-text("開始值勤")').click()
+            await pg.locator('button:has-text("開始值勤")').click(); await pass_checkin(pg)
             await pg.locator('.fb-row:has-text("紐約")').click()
             await pg.locator('button:has-text("開始登機作業")').click()
             await pg.wait_for_timeout(450)

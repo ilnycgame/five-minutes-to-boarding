@@ -25,6 +25,9 @@ async def open_select(b, src, save, w, h):
     await pg.reload(); await pg.wait_for_timeout(300)
     if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
     await pg.click('text=開始值勤'); await pg.wait_for_timeout(250)
+    # 「今日執勤報到」：每個工作階段第一次進入選航班會自動彈出（新的 context＝新的工作階段），先按確認關掉；舊版建置（argv[3]）沒有這個視窗
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(300)
     return ctx, pg, errs
 async def main():
     async with async_playwright() as p:

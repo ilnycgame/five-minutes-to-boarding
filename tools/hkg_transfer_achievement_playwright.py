@@ -18,6 +18,14 @@ OUT = (sys.argv[2] if len(sys.argv) > 2 else '/workspace/fmbt-hkg-pr3-shots').rs
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
 P = F = 0
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(n, c, info=''):
     global P, F
     print(('PASS ' if c else 'FAIL ') + n + ('' if c else '  ' + json.dumps(info, ensure_ascii=False)))
@@ -43,7 +51,7 @@ async def new_page(b, w, h, save):
 
 async def play(b, choice, overtime):
     ctx, pg, errs = await new_page(b, 1280, 720, SAVE)
-    await pg.click('text=開始值勤'); await pg.wait_for_timeout(250)
+    await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(250)
     await pg.locator('.fb-row:has-text("香港")').first.click(); await pg.wait_for_timeout(150)
     await pg.locator('button:has-text("開始登機作業")').click()
     await pg.wait_for_function('() => window.__fmb && window.__fmb.pax && window.__fmb.pax.some(p => p.state === "counter")', timeout=8000)

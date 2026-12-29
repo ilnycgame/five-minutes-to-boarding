@@ -36,7 +36,10 @@ async def ev(pg, js, arg=None): return await pg.evaluate(js, arg)
 async def wait(pg, js, timeout=20000): await pg.wait_for_function(js, timeout=timeout)
 
 async def start(pg, city):
-    await pg.click('text=開始值勤'); await pg.click(f'.fb-row:has-text("{city}")'); await pg.click('text=開始登機作業')
+    await pg.click('text=開始值勤')
+    # 「今日執勤報到」：每個工作階段第一次進入選航班會自動彈出，先按確認關掉
+    if await pg.locator('[data-ui="checkin-confirm"]').count(): await pg.click('[data-ui="checkin-confirm"]')
+    await pg.click(f'.fb-row:has-text("{city}")'); await pg.click('text=開始登機作業')
     await wait(pg, "() => window.__fmb && __fmb.pax.length > 0")
 
 async def handle_modal(pg):
