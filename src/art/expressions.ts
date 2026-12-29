@@ -3,6 +3,8 @@
 // 顯示時才依 p.expr 選擇表情圖；沒有表情圖的角色一律顯示原圖。
 import type { ArtKey } from '../art';
 import type { Expr, Pax } from '../types';
+import { PERSONAS } from '../personas';
+import { TRANSFER_RUSH } from '../transferRush';
 
 export type Face = 'base' | 'worried' | 'angry';
 
@@ -18,7 +20,25 @@ export function faceOf(expr: Expr): Face {
   return 'base'; // happy / thankful / neutral
 }
 
-export function paxArt(p: Pick<Pax, 'sprite' | 'expr'>): ArtKey {
+/**
+ * 今日故事旅客的專屬立繪（只換顯示用的圖與比例）：p.sprite 仍是原 persona，
+ * 台詞、標籤、規則等以 persona 為依據的邏輯都不受影響。
+ * 香港「趕轉機的急驚風商務哥」：persona 仍是 pax_business，畫面改用 pax_hkg_transfer；
+ * 與 v5_pax_businesswoman 同為 345px 高的原圖，比例同樣用 1.12。
+ */
+export const FEATURED_ART: Partial<Record<string, { sprite: ArtKey; scale: number }>> = {
+  [TRANSFER_RUSH.ID]: { sprite: 'pax_hkg_transfer', scale: 1.12 },
+};
+
+/** 場景中旅客立繪的高度倍率（以 176px 為基準） */
+export function paxScale(p: Pick<Pax, 'sprite' | 'featured'>): number {
+  const own = p.featured ? FEATURED_ART[p.featured] : undefined;
+  return own ? own.scale : PERSONAS[p.sprite]?.scale || 1;
+}
+
+export function paxArt(p: Pick<Pax, 'sprite' | 'expr' | 'featured'>): ArtKey {
+  const own = p.featured ? FEATURED_ART[p.featured] : undefined;
+  if (own) return own.sprite; // 專屬立繪目前沒有表情圖
   const set = PAX_FACES[p.sprite];
   const face = faceOf(p.expr);
   if (!set || face === 'base') return p.sprite;

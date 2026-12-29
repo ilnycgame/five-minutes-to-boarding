@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusTrap } from '../focusTrap';
-import { FG_STYLE } from '../art/skyMask';
+import { FG_STYLE, gateBg } from '../art/skyMask';
 import type { Save, FlightResult, Destination } from '../types';
 import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
 import { ACHIEVEMENTS, RANK_REWARDS, achievementIcon, commentLines } from '../progress';
@@ -123,7 +123,7 @@ export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
   );
 }
 
-const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_lost', hkg: 'v5_pax_businesswoman', bkk: 'pax_vacation', par: 'pax_foreign', nyc: 'pax_rush' };
+const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_lost', hkg: 'pax_hkg_transfer', bkk: 'pax_vacation', par: 'pax_foreign', nyc: 'pax_rush' };
 
 // ================= 航班選擇 =================
 export function FlightSelect({ save, setSave, onBack, onStart }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onStart: (d: Destination) => void }) {
@@ -612,7 +612,7 @@ export function Result({ r, save, rankUp, onAgain, onHome, onUpgrade }: { r: Fli
   const doneMissions = r.missions.filter((m) => m.done);
   return (
     <div className={`screen result2 scene-${save.scene}`}>
-      <Img k="bg_gate" className="home-bg blur" />
+      <Img k={gateBg(r.dest.id, save.scene)} className="home-bg blur" />
       <div className="scene-grade" />
       <div className="card res4">
         <div className="res4-scroll">

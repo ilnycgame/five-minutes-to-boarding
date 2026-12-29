@@ -2002,9 +2002,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 /* 首爾 ICN：明亮購物熱線：明亮、活潑、略帶粉彩的現代航廈光感 */
 .game2.scene-s_day.route-sel .bg-img { filter: saturate(1.22) brightness(1.06) contrast(1.03); }
 .game2.scene-s_day.route-sel .scene-grade { background: linear-gradient(180deg, rgba(255,180,220,.50), rgba(190,245,225,.34)); mix-blend-mode: soft-light; }
-/* 香港 HKG：日間轉機尖峰：俐落明亮、略帶夕陽暖光（暫定色調，沿用 bg_gate，美術出圖後替換） */
-.game2.scene-s_day.route-hkg .bg-img { filter: saturate(1.08) brightness(1.06) contrast(1.05); }
-.game2.scene-s_day.route-hkg .scene-grade { background: linear-gradient(180deg, rgba(255,226,170,.26), rgba(255,196,150,.18)); mix-blend-mode: soft-light; }
+/* 香港 HKG：專屬背景 bg_gate_hkg（見 src/art/skyMask.ts gateBg），不再另外調色 */
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }

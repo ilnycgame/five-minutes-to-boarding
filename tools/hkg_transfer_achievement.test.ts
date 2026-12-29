@@ -2,7 +2,7 @@
 // npx esbuild tools/hkg_transfer_achievement.test.ts --bundle --platform=node --format=esm --loader:.png=empty --loader:.webp=empty --outfile=tools/.hkg_transfer_achievement.test.mjs && node tools/.hkg_transfer_achievement.test.mjs; rm -f tools/.hkg_transfer_achievement.test.mjs
 // 測 Iris 2026-12-24 定案：香港、沒進延長登機、妥善處理商務哥才解鎖；
 // 「安撫，請他照常排隊」（transferRushQueued）絕對不解鎖；進延長登機不解鎖；沒有商務哥的班次不解鎖；
-// 存檔保存與舊存檔相容；徽章沿用星星；排在【跨洲全制霸】之前；其他成就條件不變。
+// 存檔保存與舊存檔相容；徽章 badge_hkg_transfer；排在【跨洲全制霸】之前；其他成就條件不變。
 import { readFileSync } from 'node:fs';
 import { DESTS } from '../src/data';
 import { ACHIEVEMENTS, achievementIcon } from '../src/progress';
@@ -37,7 +37,7 @@ const s0 = defaultSave();
 ok('ACHIEVEMENTS 有 hkg_transfer', !!ach);
 ok('標題【轉機不掉棒】', ach.title === '轉機不掉棒' && TRANSFER_ACH.title === '轉機不掉棒');
 ok('說明與企劃一致', ach.desc === '在香港（HKG）航線沒有進入延長登機，並妥善處理「趕轉機的急驚風商務哥」', ach.desc);
-ok('徽章沿用星星（不指定 icon → p_star）', ach.icon === undefined && achievementIcon(ach) === 'p_star');
+ok('徽章使用專屬 badge_hkg_transfer', ach.icon === 'badge_hkg_transfer' && achievementIcon(ach) === 'badge_hkg_transfer');
 const idx = (id: string) => ACHIEVEMENTS.findIndex((a) => a.id === id);
 ok('排在 transcontinental_master 正前方', idx('hkg_transfer') === idx('transcontinental_master') - 1 && idx('hkg_transfer') > idx('jfk_gatekeeper'));
 ok('成就 id 不重複', new Set(ACHIEVEMENTS.map((a) => a.id)).size === ACHIEVEMENTS.length);
