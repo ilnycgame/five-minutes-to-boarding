@@ -1015,8 +1015,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     if (opt.good === 'violation') { g.violations++; if (mp) mp.violated = true; staffAct('nervous', 1800); }
     else if (opt.good === 'best') staffAct('happy', 1200);
     if (mp && outcome !== 'stay') mp.bestEv = opt.good === 'best';
-    // 札幌冬旅新手：今日故事依最終處理結果（被退回後再妥善處理就改回 false）
-    if (mp && m.ev === 'winterCarry' && outcome !== 'stay') mp.winterPassed = outcome === 'pass';
+    // 札幌冬旅新手：曾被直接放行就記住（不清除）；被退回後再妥善處理，今日故事仍記為處理不當（規格第 89 行，Iris 2026-12-29）
+    if (mp && m.ev === 'winterCarry' && outcome === 'pass') mp.winterPassed = true;
     if (!(o.outcome === 'retry' && outcome === 'stay')) g.recap.push({ ev: m.ev, title: EVENTS[m.ev].title, name: mp ? mp.name : '航班', good: opt.good, text: o.label });
     if (o.outcome !== 'retry') audio.play(opt.good === 'best' ? 'ok' : opt.good === 'ok' ? 'pop' : 'err');
     addScore(o.outcome === 'retry' && opt.good === 'ok' ? 0 : pts); // 重新掃描失敗不扣分

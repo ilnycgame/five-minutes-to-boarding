@@ -111,5 +111,5 @@ export function applyWinterBounce(p: Pax, c: BounceCtx): boolean {
   return true;
 }
 
-/** 今日故事：直接放行（不論有沒有被退回）記為處理不當；被退回後再妥善處理，依最終處理結果 */
+/** 今日故事：曾被直接放行（不論有沒有被退回、之後有沒有再妥善處理）就記為處理不當（規格第 89 行，Iris 2026-12-29） */
 export const isWinterPassed = (p: Pick<Pax, 'featured' | 'winterPassed'>) => p.featured === WINTER_CARRY.ID && !!p.winterPassed;

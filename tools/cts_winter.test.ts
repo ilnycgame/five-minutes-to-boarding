@@ -139,9 +139,10 @@ const snapshot = (s: Scene, skip: number) => JSON.stringify(s.pax.filter((p) => 
   ok('從 served 移除（結算滿意度改用未處理旅客的算法）', !s.served.has(w.id));
   ok('bounceAt 清除、標記 bounced', w.bounceAt === undefined && !!w.bounced);
   s.t = 40; ok('同一次放行只退回一次', !applyWinterBounce(w, s));
-  // 被退回後再妥善處理（resolve → 確認登機）：故事判定依最終結果
-  w.winterPassed = false; w.issue = null; w.state = 'boarding'; w.boarded = true; w.status = 'boarded';
-  ok('被退回後再妥善處理：今日故事算妥善（isWinterPassed false）', !isWinterPassed(w));
+  // 被退回後再妥善處理（resolve → 確認登機）：winterPassed 不清除，今日故事仍記為處理不當（規格第 89 行）
+  ok('退回不清除 winterPassed', w.winterPassed === true);
+  w.issue = null; w.state = 'boarding'; w.boarded = true; w.status = 'boarded';
+  ok('被退回後再妥善處理：今日故事仍記為處理不當（isWinterPassed true）', isWinterPassed(w));
   ok('再登機後人數回到原本、不超過總人數', summarizePax(s.pax).boardedAll === before.boardedAll && summarizePax(s.pax).boardedAll <= s.pax.length);
 }
 {
@@ -195,7 +196,13 @@ ok('bounceFrontOrder：介於櫃檯與隊首之間、沒有櫃檯時在隊首之
 
 // ---- 8. 今日故事判定 ----
 ok('直接放行沒被退回：處理不當', isWinterPassed({ featured: WINTER_CARRY.ID, winterPassed: true }));
-ok('妥善處理：不算處理不當', !isWinterPassed({ featured: WINTER_CARRY.ID, winterPassed: false }) && !isWinterPassed({ featured: WINTER_CARRY.ID }));
+ok('直接放行被退回後再妥善處理：仍是處理不當', isWinterPassed({ featured: WINTER_CARRY.ID, winterPassed: true, bounced: true } as Pax));
+ok('從未直接放行、妥善處理：不算處理不當', !isWinterPassed({ featured: WINTER_CARRY.ID, winterPassed: false }) && !isWinterPassed({ featured: WINTER_CARRY.ID }));
+{
+  // 故事結局文字：處理不當用既有 badEnd（不是成功的 goodEnd）
+  const f = FEATURED.find((x) => x.id === WINTER_CARRY.ID)!;
+  ok('冬旅新手故事有既有的處理不當結局文案，且與妥善處理不同', !!f.badEnd && f.badEnd !== f.goodEnd && !f.badEnd.includes('行動電源'));
+}
 ok('其他故事旅客不受影響', !isWinterPassed({ featured: 'grandma', winterPassed: true }));
 
 // ---- 9. Game.tsx 接線（原始碼檢查） ----
@@ -205,7 +212,9 @@ ok('其他故事旅客不受影響', !isWinterPassed({ featured: 'grandma', wint
   ok('Game.tsx：step 迴圈用 applyWinterBounce（傳入 ended／gateClose／served），並顯示退回泡泡', /applyWinterBounce\(p, \{ t: g\.t, ended: g\.ended, closed: !!g\.gateClose, order: g\.order, pax: g\.pax, served: g\.served \}\)/.test(g) && /p\.line = WINTER_CARRY\.BOUNCE_LINE/.test(g));
   ok('Game.tsx：退回在延長登機／結束判定之前執行（同一幀可延長登機）', g.indexOf('applyWinterBounce(p,') < g.indexOf('if (g.ot) {\n      const st = overtimeStep'));
   ok('Game.tsx：今日故事加上 !isWinterPassed(p)', /isTransferRushSnubbed\(p\) && !isWinterPassed\(p\)/.test(g));
-  ok("Game.tsx：選冬旅選項時依最終結果更新 winterPassed（stay 不改）", /m\.ev === 'winterCarry' && outcome !== 'stay'\) mp\.winterPassed = outcome === 'pass'/.test(g));
+  ok("Game.tsx：選冬旅「直接放行」時設定 winterPassed＝true（只設不清）", /m\.ev === 'winterCarry' && outcome === 'pass'\) mp\.winterPassed = true/.test(g));
+  ok('Game.tsx：沒有任何地方把 winterPassed 改回 false 或依結果重設', (g.match(/winterPassed\s*=/g) || []).length === 1 && !/winterPassed\s*=\s*(false|outcome)/.test(g));
+  ok('Game.tsx：故事文字由同一個 good 決定 goodEnd／badEnd', /text: good \? st\.goodEnd : st\.badEnd, good/.test(g));
   ok('Game.tsx：被退回到櫃檯時保留退回泡泡', /q\[0\]\.line === WINTER_CARRY\.BOUNCE_LINE/.test(g));
   ok('Game.tsx：沒有加入【冬旅收運達人】統計（PR 3）', !/ctsCarry|ctsBounced|winterAchDone/.test(g));
 }

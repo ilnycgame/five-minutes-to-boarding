@@ -7,7 +7,9 @@
    選項不重疊、點得到、文字不裁切；第一個選項（最長）不換成三行；圖示暫借 ev_bigBag。
 2. 直接放行 → 先算登機（已登機人數＋1）；退回時間落在 10～16 遊戲秒（固定亂數驗證）；時間到時被空服員從空橋口退回：
    已登機人數減回、回到隊伍（櫃檯旅客之後）、其他旅客順序與櫃檯旅客不變、滿意度 −8、退回泡泡、紀錄；
-   之後輪到他時保留退回泡泡、再掃描事件卡重開；選機邊托運 → 問題解決，winterPassed 改回 false；只退回一次。
+   之後輪到他時保留退回泡泡、再掃描事件卡重開；選機邊托運 → 問題解決，winterPassed 仍為 true（不清除）；只退回一次；
+   結束本班 → 今日故事記為處理不當，結算資料與畫面顯示既有的處理不當結局文案（不是成功文案）。
+2b. 對照：從未直接放行、直接選機邊托運 → 結束本班，今日故事記為妥善處理、顯示成功結局文案（維持原樣）。
 3. 退回泡泡版面（手機橫向 568×320、667×375、740×360、844×390、932×430，含模擬安全區；一般時段與最後登機期間；字寬 +2%）：
    - 在隊伍裡（櫃檯有人、櫃檯旅客沒台詞時才顯示，畫面同時只有一個旅客泡泡）與在櫃檯兩種位置都量；
    - 泡泡本體與尾巴不碰「還有 N 位排隊」、旅客頭上的 ★（所有故事旅客）、掃描槍、最後登機卡片／細長條、頂部資訊列、地勤；
@@ -19,7 +21,7 @@
 7. LED 提示與換組／最後登機公告同一幀發生（568×320）：提示不被蓋掉、公告在提示結束後照跑；減少動態也顯示；字寬 +2% 仍在框內。
 4. 退回落在延長登機期間：仍會退回、延長登機繼續；已進入關艙流程（關門核對面板）後到期：不再退回、人數不變。
 """
-import ast, asyncio, json, os, sys
+import ast, asyncio, json, os, re, sys
 from playwright.async_api import async_playwright
 
 FILE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
@@ -149,6 +151,41 @@ async def pass_newbie(pg, rand=0.1):
     await pg.wait_for_selector('.evcard2 .ev2-result', timeout=4000)
     await pg.locator('.evcard2 button:has-text("繼續")').click()  # 結果在按「繼續」時套用（Game.tsx applyOutcome）
     await pg.evaluate("() => { Math.random = window.__rnd; }"); await pg.wait_for_timeout(200)
+
+_PER = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'personas.ts'), encoding='utf-8').read()
+_m = re.search(r"id: WINTER_CARRY\.ID, title: '([^']+)'[\s\S]*?goodEnd: '([^']+)', badEnd: '([^']+)'", _PER)
+TITLE_STORY, GOOD_END, BAD_END = _m.group(1), _m.group(2), _m.group(3)
+
+async def finish_flight(pg, shot):
+    """冬旅新手已在櫃檯且問題已解決：按「確認登機」，其他旅客標記為已登機、未到旅客不需處理，倒數歸零結束本班；
+    回傳結算資料中的冬旅新手故事與結算畫面上的故事列文字"""
+    await pg.evaluate("() => { __fmb.pax.find(x => x.featured === 'winter_newbie').group = 1; }")
+    await pg.locator('button:has-text("確認登機")').first.click()
+    await pg.wait_for_function("() => !!__fmb.pax.find(x => x.featured === 'winter_newbie').boarded", timeout=6000)
+    await pg.evaluate("""() => { const g = __fmb;
+      g.pax.forEach((p) => { if (p.featured === 'winter_newbie') return; p.state = 'boarded'; p.boarded = true; p.returnAt = undefined; p.denyAt = undefined; });
+      g.late.forEach((p) => { p.contacted = false; p.validDenial = true; });
+      g.globals.forEach(x => { x.fired = true; }); g.t = g.total; }""")
+    for _ in range(40):
+        if await pg.evaluate('() => !!window.__fmb_result'): break
+        rep = pg.locator('button:has-text("通報")')
+        if await rep.count() and await rep.first.is_enabled():
+            try: await rep.first.click(timeout=500)
+            except Exception: pass
+        await pg.wait_for_timeout(250)
+    r = await pg.evaluate("""() => { const r = window.__fmb_result; if (!r) return null; const s = r.stories.find(x => x.id === 'winter_newbie');
+      return s ? { good: s.good, text: s.text } : { good: null, text: null }; }""")
+    rows = []
+    try:
+        await pg.locator('.rc-row.story').first.wait_for(state='attached', timeout=8000)
+        rows = await pg.evaluate("() => [...document.querySelectorAll('.rc-row.story')].map(e => ({ cls: e.className, text: e.textContent }))")
+        # 截圖用：展開「本班特殊事件回顧」並捲到冬旅新手那列（只為了截圖，判定用上面的 DOM 文字）
+        await pg.evaluate("() => { document.querySelectorAll('details').forEach(d => { if (d.querySelector('.rc-row.story')) d.open = true; }); }")
+        row = pg.locator('.rc-row.story', has_text=TITLE_STORY).first
+        await row.wait_for(state='visible', timeout=8000); await row.scroll_into_view_if_needed(); await pg.wait_for_timeout(1200)
+    except Exception: pass
+    await pg.screenshot(path=OUT + shot)
+    return r, [x for x in rows if TITLE_STORY in x['text']]
 
 async def trigger_bounce(pg):
     await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.t = Math.max(g.t, p.bounceAt - 0.02); }")
@@ -383,11 +420,25 @@ async def main():
         s5 = await pg.evaluate(STATE)
         e5 = await pg.evaluate("() => { const p = __fmb.pax.find(x => x.featured === 'winter_newbie'); return { expr: p.expr, patience: p.patience, note: p.note }; }")
         check('處理後表情恢復（不再焦急）、登機證註記為手提件數已處理', e5['expr'] != 'anxious' and e5['patience'] >= 58 and e5['note'] == '手提件數已處理，符合規定', e5)
-        check('被退回後選機邊托運：問題解決、winterPassed 改回 false、不再排定退回', s5['status'] == 'resolved' and not s5['passed'] and s5['bounceAt'] is None and '行動電源' in res, s5)
+        check('被退回後選機邊托運：問題解決、winterPassed 仍為 true（曾直接放行，不清除）、不再排定退回', s5['status'] == 'resolved' and s5['passed'] and s5['bounceAt'] is None and '行動電源' in res, s5)
         await pg.evaluate("() => { __fmb.t += 40 * __fmb.rpg; }"); await pg.wait_for_timeout(300)
         s6 = await pg.evaluate(STATE)
         check('只退回一次（時間再往後也不會再退回）', s6['state'] == 'counter' and s6['bounced'], s6)
+        r, rows = await finish_flight(pg, 'story_passed_then_handled.png')
+        check('曾直接放行、被退回後再妥善處理：結算今日故事記為處理不當、文字為既有處理不當文案', r is not None and r['good'] is False and r['text'] == BAD_END, r)
+        check('結算畫面故事列：處理不當樣式、顯示處理不當文案、不顯示成功文案', len(rows) == 1 and ' b' in rows[0]['cls'] and BAD_END in rows[0]['text'] and GOOD_END not in rows[0]['text'], rows)
         check('流程無程式錯誤', not errs, errs)
+        await ctx.close()
+
+        # 2b. 對照：從未直接放行、直接選機邊托運 → 今日故事妥善處理（維持原樣）
+        ctx, pg, errs = await open_cts(b, 844, 390)
+        await bring_newbie(pg); await open_event(pg); await choose(pg, LABELS[0])
+        s = await pg.evaluate(STATE)
+        check('從未直接放行：winterPassed 為 false、問題解決', not s['passed'] and s['status'] == 'resolved', s)
+        r, rows = await finish_flight(pg, 'story_handled.png')
+        check('從未直接放行、妥善處理：今日故事記為妥善處理、成功文案', r is not None and r['good'] is True and r['text'] == GOOD_END, r)
+        check('結算畫面故事列：妥善處理樣式、顯示成功文案', len(rows) == 1 and ' g' in rows[0]['cls'] and GOOD_END in rows[0]['text'] and BAD_END not in rows[0]['text'], rows)
+        check('對照流程無程式錯誤', not errs, errs)
         await ctx.close()
 
         # 3. 退回泡泡版面：手機橫向各尺寸（隊伍中、櫃檯兩種位置）
