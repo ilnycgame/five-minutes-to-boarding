@@ -3,7 +3,7 @@
 涵蓋：新視窗、每個工作階段只彈一次、第一天上班後不彈、更新公告不衝突、未解鎖制服試穿與還原、購買（含幣不足）、
 角落頭像重新打開、各尺寸（含 568×320）版面不溢出、「第一天上班」女／男與「我的地勤 → 制服」照舊。
 工作階段＝同一個分頁（sessionStorage 的 fmb_duty_checkin_session）；Playwright 每個 new_context 就是新的工作階段。
-香港 HKG（PR #83）加入後共 6 條航線。手機航班列是 height:auto＋line-height:normal，列高會隨字型度量變動：Google Fonts（Huninn）
+香港 HKG（PR #83）加入後共 6 條航線，札幌 CTS 加入後共 7 條。手機航班列是 height:auto＋line-height:normal，列高會隨字型度量變動：Google Fonts（Huninn）
 沒載到時 Linux Chromium 會改用 Noto Sans CJK 等替代字型，列會變高。手機橫屏因此採方案 B：航班表可以捲動，驗證「能乾淨捲動、
 捲動後每一列 100% 顯示、列之間不重疊、文字不裁切、『開始登機作業』不用捲動就看得到」，不依賴首屏剛好塞滿；封鎖 Google Fonts 時也應全數通過。
 """
@@ -190,7 +190,7 @@ SCROLL = """() => { /*TEXT_CLIP*/ const fb = document.querySelector('.fids-board
  if (window.scrollX || window.scrollY || frame.scrollTop) out.pageMoved = true;
  return out; }""".replace('/*TEXT_CLIP*/', TEXT_CLIP_JS)
 
-N_ROUTES = 6  # 東京、首爾、香港、曼谷、巴黎、紐約
+N_ROUTES = 7  # 東京、首爾、香港、曼谷、札幌、巴黎、紐約
 
 def scroll_checks(label, S):
     check(f'{label}：航班表可捲動（overflow-y 為 auto/scroll）或不需捲動', S['overflowY'] in ('auto', 'scroll') or S['scroll'][0] <= S['scroll'][1] + 1, (S['overflowY'], S['scroll'], S['maxScrollTop']))
@@ -222,7 +222,7 @@ def select_layout_checks(label, L, mob):
     check(f'{label}：角落頭像入口在畫面內', L['entryInFrame'], L['entry'])
     check(f'{label}：角落頭像不擋航線列表、開始按鈕、返回、標題、遊戲幣', not L['entryOverlap'], L['entryOverlap'])
     check(f'{label}：標題不與返回／遊戲幣重疊', not L['titleOverlap'], L['titleOverlap'])
-    check(f'{label}：航班表含香港共 {N_ROUTES} 條', L['rows'] == N_ROUTES, L['rows'])
+    check(f'{label}：航班表含香港、札幌共 {N_ROUTES} 條', L['rows'] == N_ROUTES, L['rows'])
     if mob:
         # 手機橫屏：方案 B。首屏只要求「目前選取的航線」完整，其餘由捲動檢查（scroll_checks）驗證每一列都能 100% 顯示與點擊
         check(f'{label}：目前選取的航線列首屏完整可見', (L.get('selFrac') or 0) >= 0.98, (L.get('selText'), L.get('selFrac'), L['rowFrac']))
@@ -416,7 +416,7 @@ async def main():
             select_layout_checks(f'F 選航班 {w}×{h}', L, mob)
             await pg.screenshot(path=OUT + f'select_{w}x{h}.png')
             scroll_checks(f'F 選航班 {w}×{h}', await pg.evaluate(SCROLL))
-            if mob:  # 捲到底的樣子（第 6 條完整）也存一張
+            if mob:  # 捲到底的樣子（第 7 條完整）也存一張
                 await pg.evaluate("document.querySelector('.fids-board').scrollTop = 1e6"); await pg.wait_for_timeout(150)
                 await pg.screenshot(path=OUT + f'select_scrolled_{w}x{h}.png')
                 await pg.evaluate("document.querySelector('.fids-board').scrollTop = 0"); await pg.wait_for_timeout(100)

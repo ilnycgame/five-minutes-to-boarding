@@ -4,6 +4,8 @@
 # 用法：npx vite build && python3 tools/flight_select_playwright.py dist/index.html <截圖資料夾> [修前 index.html]
 # 給了修前版本時，另外比對低職級東京的開始按鈕位置（應該完全相同）。
 # Iris 2026-12-28：另外檢查預設選取（.fb-row.on）——flights 0 → 東京；否則第一條已解鎖但還沒飛過；已解鎖全都飛過 → 最後一條已解鎖。
+# 札幌 CTS（第 7 條航線）：尺寸加入 568×320；手機橫向另外逐條捲到並點選 7 條航線，確認選得到、右側詳情同步、「開始登機作業」不被擠出，
+# 最後從 568×320 選札幌開始一班（.game2.route-cts）。
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
 SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
@@ -33,7 +35,7 @@ async def open_select(b, src, save, w, h):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        for w, h in [(1280, 720), (1366, 768), (1920, 1080), (844, 390), (667, 375)]:
+        for w, h in [(1280, 720), (1366, 768), (1920, 1080), (844, 390), (667, 375), (568, 320)]:
             ctx, pg, errs = await open_select(b, SRC, TOP, w, h)
             for city in ['巴黎', '紐約']:
                 await pg.click(f'.fb-row:has-text("{city}")'); await pg.wait_for_timeout(250)
@@ -76,12 +78,15 @@ async def main():
             ('Lv.2 東京/首爾/香港飛過、曼谷未飛 → 曼谷（不是巴黎）', {**base, 'xp': 700, 'flights': 3, 'best': {'tyo': 2, 'sel': 1, 'hkg': 3}}, '曼谷'),
             ('Lv.1 東京/首爾飛過、香港未飛 → 香港', {**base, 'xp': 250, 'flights': 2, 'best': {'tyo': 1, 'sel': 2}}, '香港'),
             ('東京飛過、首爾未飛 → 首爾', {**base, 'xp': 0, 'flights': 1, 'best': {'tyo': 1}}, '首爾'),
-            ('Lv.1 已解鎖全部飛過 → 曼谷（最後一條已解鎖）', {**base, 'xp': 250, 'flights': 4, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1}}, '曼谷'),
-            ('Lv.2 已解鎖全部飛過 → 巴黎（最後一條已解鎖）', {**base, 'xp': 700, 'flights': 5, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1, 'par': 1}}, '巴黎'),
-            ('最高職級全部飛過 → 紐約', {**base, 'xp': 99999, 'flights': 9, 'best': {'tyo': 3, 'sel': 3, 'hkg': 3, 'bkk': 3, 'par': 3, 'nyc': 3}}, '紐約'),
+            ('Lv.1 東京/首爾/香港/曼谷飛過、札幌未飛 → 札幌', {**base, 'xp': 250, 'flights': 4, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1}}, '札幌'),
+            ('Lv.1 已解鎖全部飛過 → 札幌（最後一條已解鎖）', {**base, 'xp': 250, 'flights': 5, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1, 'cts': 1}}, '札幌'),
+            ('Lv.2 東京/首爾/香港/曼谷飛過、札幌未飛 → 札幌（不是巴黎）', {**base, 'xp': 700, 'flights': 4, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1}}, '札幌'),
+            ('Lv.2 已解鎖全部飛過 → 巴黎（最後一條已解鎖）', {**base, 'xp': 700, 'flights': 6, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1, 'cts': 1, 'par': 1}}, '巴黎'),
+            ('最高職級全部飛過 → 紐約', {**base, 'xp': 99999, 'flights': 9, 'best': {'tyo': 3, 'sel': 3, 'hkg': 3, 'bkk': 3, 'cts': 3, 'par': 3, 'nyc': 3}}, '紐約'),
+            ('Lv.0 東京/首爾飛過 → 首爾（札幌未解鎖，不會被選）', {**base, 'xp': 0, 'flights': 2, 'best': {'tyo': 1, 'sel': 1}}, '首爾'),
             ('舊存檔沒有 best 欄位、flights 2 → 東京', {**base, 'xp': 250, 'flights': 2}, '東京'),
         ]
-        for w, h in [(1280, 720), (844, 390)]:
+        for w, h in [(1280, 720), (844, 390), (568, 320)]:
             for name, save, city in CASES:
                 ctx, pg, errs = await open_select(b, SRC, save, w, h)
                 on = await pg.evaluate("() => [...document.querySelectorAll('.fb-row.on')].map((e) => e.textContent)")
@@ -90,6 +95,33 @@ async def main():
                 check(f'{w}x{h} 預設選取：{name}（右側詳情同步顯示{city}）', city in ttl, ttl[:60])
                 check(f'{w}x{h} 預設選取：{name}（沒有程式錯誤）', not errs, errs)
                 await ctx.close()
+        # 札幌 CTS（第 7 條航線）：手機橫向逐條捲到並點選每一條航線
+        ROUTES = ['東京', '首爾', '香港', '曼谷', '札幌', '巴黎', '紐約']
+        ROWINFO = """(city) => { const fb = document.querySelector('.fids-board'), f = document.querySelector('.frame').getBoundingClientRect();
+          const rows = [...document.querySelectorAll('.fb-row')]; const on = document.querySelector('.fb-row.on'); const b = fb.getBoundingClientRect();
+          const r = on && on.getBoundingClientRect(); const sd = (document.querySelector('.sd') || {}).textContent || '';
+          return { n: rows.length, order: rows.map((x) => (x.querySelector('.fb-city') || x).textContent.trim()), on: on && on.textContent, sdHas: sd.includes(city),
+            frac: r ? +(Math.max(0, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)) / r.height).toFixed(2) : 0,
+            pageMoved: !!(window.scrollX || window.scrollY || document.querySelector('.frame').scrollTop), docOX: document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1 }; }"""
+        for w, h in [(568, 320), (667, 375), (844, 390)]:
+            ctx, pg, errs = await open_select(b, SRC, TOP, w, h)
+            first = await pg.evaluate(ROWINFO, '東京')
+            check(f'{w}x{h} 航班表共 7 條、順序為東京→首爾→香港→曼谷→札幌→巴黎→紐約', first['n'] == 7 and all(c in t for c, t in zip(ROUTES, first['order'])), first['order'])
+            for city in ROUTES:
+                await pg.locator(f'.fb-row:has-text("{city}")').scroll_into_view_if_needed()
+                await pg.click(f'.fb-row:has-text("{city}")'); await pg.wait_for_timeout(200)
+                info = await pg.evaluate(ROWINFO, city)
+                r = await pg.evaluate(BTN, '.u-start')
+                check(f'{w}x{h} 捲到並點選{city}：被選取、右側詳情同步、該列完整可見', info['on'] and city in info['on'] and info['sdHas'] and info['frac'] >= 0.99, info)
+                check(f'{w}x{h} 選{city}時「開始登機作業」完整在畫面內、點得到；頁面沒有溢出或跟著捲動', r and r['inside'] and r['hit'] and not info['pageMoved'] and not info['docOX'], {'btn': r, 'info': info})
+            await pg.click('.fb-row:has-text("札幌")'); await pg.wait_for_timeout(200)
+            sd = await pg.evaluate("() => [(document.querySelector('.fb-row.on') || {}).textContent || '', (document.querySelector('.sd') || {}).textContent || '']")
+            check(f'{w}x{h} 札幌：航班列顯示 FM 126，詳情顯示 CTS、特色標籤「冬旅爆買・手提超件」與倒數 4:00', 'FM 126' in sd[0] and 'CTS' in sd[1] and '冬旅爆買・手提超件' in sd[1] and '倒數 4:00' in sd[1], sd)
+            if w == 568: await pg.screenshot(path=OUT + f'{w}x{h}_top_札幌.png')
+            await pg.click('.u-start'); await pg.wait_for_timeout(500)
+            check(f'{w}x{h} 選札幌按「開始登機作業」進入札幌航班（.game2.route-cts）', await pg.locator('.game2.route-cts').count() == 1)
+            check(f'{w}x{h} 札幌：沒有程式錯誤', not errs, errs)
+            await ctx.close()
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')
     if F: sys.exit(1)

@@ -12,7 +12,7 @@ _OUT = sys.argv[3] if len(sys.argv) > 3 else '/tmp/gate_close_all_qa'
 sys.argv = [sys.argv[0], _QA, _REL, _OUT]
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'noshow_playwright.py'), encoding='utf-8').read().split('async def main():')[0])
 
-CITIES = [('tyo', '東京'), ('sel', '首爾'), ('bkk', '曼谷'), ('par', '巴黎'), ('nyc', '紐約')]
+CITIES = [('tyo', '東京'), ('sel', '首爾'), ('bkk', '曼谷'), ('cts', '札幌'), ('par', '巴黎'), ('nyc', '紐約')]  # 札幌 CTS（第二批新航線）：關艙核對開、協尋不開
 RES = """(() => { const r = window.__fmb_result; if (!r) return null;
   return { boarded: r.boarded, waitingLeft: r.waitingLeft, playerDenied: r.playerDenied, boardable: r.boardable, redirected: r.redirected, validDenied: r.validDenied,
     total: r.total, noShow: r.noShow, pulledPax: r.pulledPax, offloadedBags: r.offloadedBags, closeDelay: r.closeDelay, delayPenalty: r.delayPenalty, overtimeSec: r.overtimeSec, overtimeEntered: r.overtimeEntered }; })()"""
