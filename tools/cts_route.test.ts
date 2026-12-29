@@ -1,7 +1,7 @@
 // 札幌 CTS 航線資料（第二批新航線 PR 1）與航線數 7 條里程碑（PR 4）單元測試：
 // npx esbuild tools/cts_route.test.ts --bundle --platform=node --loader:.png=empty --loader:.webp=empty | node
 // 只測航線資料、共用系統開關、RANK_REWARDS、選航班圖示、7 條里程碑成就。
-// 冬旅新手、事件卡、空橋口退回、【冬旅收運達人】屬於後續 PR，本檔另外確認它們「還沒」進來。
+// 冬旅新手、事件卡、空橋口退回已在 PR 2 加入（細節見 tools/cts_winter.test.ts）；【冬旅收運達人】屬於 PR 3，本檔另外確認它「還沒」進來。
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DESTS, EVENTS, ISSUE_LINE, RANKS, rankOf } from '../src/data';
@@ -101,7 +101,7 @@ const sprite = menusSrc.match(/const DEST_SPRITE[^{]*\{([^}]*)\}/);
 const spriteMap: Record<string, string> = sprite ? Object.fromEntries([...sprite[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]])) : {};
 ok('選航班圖示：每條航線都有，札幌沿用既有觀光客立繪 v5_pax_tourist', DESTS.every((d) => !!spriteMap[d.id] && spriteMap[d.id] in ART) && spriteMap.cts === 'v5_pax_tourist', spriteMap);
 const artSrc = src('src/art.ts');
-ok('沒有新增美術素材（art.ts 沒有札幌／冬旅相關 import）', !/cts|sapporo|winter/i.test(artSrc));
+ok('沒有新增美術素材（art.ts 沒有札幌／冬旅相關 import；冬旅事件卡圖示只借用 ev_bigBag）', !artSrc.split('\n').some((l) => /^import/.test(l) && /cts|sapporo|winter/i.test(l)) && /ev_winterCarry: ev_bigBag/.test(artSrc));
 const css = src('src/styles.css');
 ok('札幌暫定調色只套在預設白天場景（.game2.scene-s_day.route-cts）', css.includes('.game2.scene-s_day.route-cts .bg-img') && css.includes('.game2.scene-s_day.route-cts .scene-grade')
   && css.split('\n').filter((l) => /\.route-cts\b/.test(l)).every((l) => l.trim().startsWith('.game2.scene-s_day.route-cts')));
@@ -153,14 +153,14 @@ ok('航線數成就說明文字不依航線清單產生', [w7, tm7].every((a) =>
 ok('wave1.ts／progress.ts 不依 DESTS 動態判定航線數成就', !/DESTS|ALL_ROUTE_IDS|hasAllRoutesThreeStars/.test(src('src/progress.ts') + src('src/wave1.ts')));
 
 // ---- 5. 範圍：冬旅新手等後續 PR 內容還沒進來 ----
-ok('沒有冬旅新手事件卡 winterCarry（EVENTS／ISSUE_LINE／RANK_EVENTS）', !('winterCarry' in EVENTS) && !('winterCarry' in ISSUE_LINE) && !RANK_EVENTS.flat().includes('winterCarry' as never));
-ok('沒有札幌專屬故事旅客', FEATURED.every((f) => !(f.onlyRoutes || []).includes('cts')));
+ok('PR 2：冬旅新手事件卡 winterCarry 已加入（EVENTS／ISSUE_LINE／RANK_EVENTS Lv.1）', ('winterCarry' in EVENTS) && ('winterCarry' in ISSUE_LINE) && RANK_EVENTS[1].includes('winterCarry' as never));
+ok('PR 2：札幌專屬故事旅客只有冬旅新手 winter_newbie', JSON.stringify(FEATURED.filter((f) => (f.onlyRoutes || []).includes('cts')).map((f) => f.id)) === '["winter_newbie"]');
 ok('沒有【冬旅收運達人】成就', !ACHIEVEMENTS.some((a) => /冬旅|winter|cts_/i.test(a.id + a.title)));
-ok('沒有 src/winterCarry.ts 與模擬工具 tools/cts_sim/', !existsSync(resolve(process.cwd(), 'src/winterCarry.ts')) && !existsSync(resolve(process.cwd(), 'tools/cts_sim')));
+ok('PR 2：有 src/winterCarry.ts；沒有模擬工具 tools/cts_sim/', existsSync(resolve(process.cwd(), 'src/winterCarry.ts')) && !existsSync(resolve(process.cwd(), 'tools/cts_sim')));
 {
-  const all = ['src/types.ts', 'src/engine.ts', 'src/data.ts', 'src/progress.ts', 'src/personas.ts', 'src/screens/Game.tsx', 'src/art.ts'].map(src).join('\n');
-  ok('src 沒有冬旅新手／延後退回／收運達人統計欄位（winterCarry、WINTER_、ctsCarry、ctsBounced、winterPassed、bounceAt、outcome pass）',
-    !/winterCarry|WINTER_|ctsCarry|ctsBounced|winterPassed|bounceAt|'pass'/.test(all));
+  const all = ['src/types.ts', 'src/engine.ts', 'src/data.ts', 'src/progress.ts', 'src/personas.ts', 'src/screens/Game.tsx', 'src/art.ts', 'src/winterCarry.ts'].map(src).join('\n');
+  ok('src 沒有【冬旅收運達人】統計與判定（PR 3：ctsCarry、ctsBounced、winterAchDone、WINTER_ACH）',
+    !/ctsCarry|ctsBounced|winterAchDone|WINTER_ACH/.test(all));
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');
