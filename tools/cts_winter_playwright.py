@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""札幌 CTS「第一次去北海道的冬旅新手」（winterCarry，第二批新航線 PR 2）瀏覽器情境測試
+用法：npm run build && python tools/cts_winter_playwright.py dist/index.html <截圖資料夾>
+截圖只寫到指定資料夾（請放 repo 外），不要 commit。
+存檔為 Lv.1、札幌 0 班 → 冬旅新手必出；把他移到櫃檯，走「與旅客對話 → 掃描 → 事件卡」的實際流程。
+1. 事件卡（568×320、667×375、740×360、844×390、932×430、1280×720）：台詞＋耐心、登機證、三個選項不用捲動就看得到、
+   選項不重疊、點得到、文字不裁切；第一個選項（最長）不換成三行；圖示暫借 ev_bigBag。
+2. 直接放行 → 先算登機（已登機人數＋1）；退回時間落在 10～16 遊戲秒（固定亂數驗證）；時間到時被空服員從空橋口退回：
+   已登機人數減回、回到隊伍（櫃檯旅客之後）、其他旅客順序與櫃檯旅客不變、滿意度 −8、退回泡泡、紀錄；
+   之後輪到他時保留退回泡泡、再掃描事件卡重開；選機邊托運 → 問題解決，winterPassed 改回 false；只退回一次。
+3. 退回泡泡版面（手機橫向 568×320、667×375、740×360、844×390、932×430，含模擬安全區；一般時段與最後登機期間；字寬 +2%）：
+   - 在隊伍裡（櫃檯有人、櫃檯旅客沒台詞時才顯示，畫面同時只有一個旅客泡泡）與在櫃檯兩種位置都量；
+   - 泡泡本體與尾巴不碰「還有 N 位排隊」、旅客頭上的 ★（所有故事旅客）、掃描槍、最後登機卡片／細長條、頂部資訊列、地勤；
+     不和其他旅客泡泡重疊；每個字的墨跡在泡泡圓角框內、不被遮住；尾巴指向他的頭。量測方法沿用 tools/playtest_hkg_layout_playwright.py 的 GEOM_HKG。
+   - 已知 568×320「已登機」卡壓到最後登機卡片上緣約 1.2 px 是既有問題（不修）：HUD 卡彼此的重疊不在本檔量測範圍，本檔只確認退回泡泡不新增重疊。
+4. 退回落在延長登機期間：仍會退回、延長登機繼續；已進入關艙流程（關門核對面板）後到期：不再退回、人數不變。
+"""
+import ast, asyncio, json, os, sys
+from playwright.async_api import async_playwright
+
+FILE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
+OUT = (sys.argv[2] if len(sys.argv) > 2 else '/tmp/cts_winter_qa').rstrip('/') + '/'
+os.makedirs(OUT, exist_ok=True)
+CHROME = '/usr/bin/google-chrome'
+P = F = 0
+def check(n, c, info=''):
+    global P, F
+    print(('PASS ' if c else 'FAIL ') + n + ('' if c else '  ' + json.dumps(info, ensure_ascii=False)))
+    P += bool(c); F += (not c)
+
+# 沿用香港試玩修正的精確量測（GEOM_HKG、clearance、hkg_problems、clip_problems、inter、inside），只換成量「指定旅客」的泡泡
+_HKG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'playtest_hkg_layout_playwright.py')
+_tree = ast.parse(open(_HKG, encoding='utf-8').read())
+_ns = {}
+for node in _tree.body:
+    if (isinstance(node, ast.Assign) and any(getattr(t, 'id', '') == 'GEOM_HKG' for t in node.targets)) or \
+       (isinstance(node, ast.FunctionDef) and node.name in ('clearance', 'hkg_problems', 'clip_problems', 'inter', 'inside')):
+        exec(compile(ast.Module(body=[node], type_ignores=[]), _HKG, 'exec'), _ns)
+GEOM = _ns['GEOM_HKG'].replace("const a = q('.pax2.active');", "const a = q('.pax2[data-meas]');")
+assert GEOM != _ns['GEOM_HKG']
+hkg_problems, inter = _ns['hkg_problems'], _ns['inter']
+
+SAVE = {'version': 2, 'xp': 300, 'flights': 3, 'coins': 100, 'tutorialSeen': True, 'tutorial': 'done',
+        'strollerTutorial': 'done', 'wheelchairTutorial': 'done', 'records': [], 'best': {}}
+TITLE = '手提塞爆的冬旅新手'
+LABELS = ['辦理登機箱機邊托運（提醒取出行動電源）', '請他把羽絨衣先穿上、小袋合併成兩件', '直接放行上機']
+OPEN = '大件雪具我已經在櫃檯托運了，但羽絨衣、毛帽加上免稅店伴手禮一塞變三袋⋯登機箱真的不能直接帶上去嗎？'
+BOUNCE = '置物櫃滿了，空服員請我回來。'
+HKG_URGE = '還沒輪到我嗎？我真的會趕不上轉機！'
+MOBILE = [(568, 320, None), (667, 375, None), (740, 360, None), (844, 390, None), (844, 390, (47, 47, 21)), (932, 430, None), (932, 430, (59, 59, 21))]
+
+LAYOUT = """() => {
+  const f = document.querySelector('.frame').getBoundingClientRect();
+  const card = document.querySelector('.evcard2'); if (!card) return null;
+  const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+  const inside = (r) => r.w > 0 && r.h > 0 && r.l >= f.left - 1 && r.r <= f.right + 1 && r.t >= f.top - 1 && r.b <= f.bottom + 1 && r.b <= innerHeight + 1 && r.r <= innerWidth + 1;
+  const parts = ['.ev2-title', '.ev2-desc', '.ev2-say', '.ev2-opts', '.ev2-icon img', '.ev2-pax img'];
+  const items = {}; for (const s of parts) { const e = card.querySelector(s); items[s] = e ? { ...R(e), inside: inside(R(e)) } : null; }
+  // 耐心與登機證：卡片內的耐心條／登機證區塊（存在就要完整可見）
+  const extra = [...card.querySelectorAll('[class*="patience"], [class*="pass"], .bpass, .ev2-bp')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => ({ cls: e.className, ...R(e), inside: inside(R(e)) }));
+  const cr = R(card);
+  const opts = [...card.querySelectorAll('.ev2-opt')].map((b) => {
+    const r = R(b); const hit = document.elementFromPoint(r.l + r.w / 2, r.t + r.h / 2);
+    const lab = b.querySelector('b'); const ls = getComputedStyle(lab); const lh = parseFloat(ls.lineHeight) || parseFloat(ls.fontSize) * 1.3;
+    const txt = b.querySelector('.ev-otext');
+    return { label: lab.textContent, lines: Math.round(lab.getBoundingClientRect().height / (lh * (lab.getBoundingClientRect().height / lab.offsetHeight || 1))), ...r,
+      inside: inside(r) && r.t >= cr.t - 1 && r.b <= cr.b + 1, hit: !!hit && b.contains(hit),
+      textClip: txt ? (txt.scrollWidth > txt.clientWidth + 1 || txt.scrollHeight > txt.clientHeight + 1) : false };
+  });
+  let overlap = false;
+  for (let i = 0; i < opts.length; i++) for (let j = i + 1; j < opts.length; j++) {
+    const a = opts[i], b = opts[j];
+    if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) overlap = true;
+  }
+  const needScroll = card.scrollHeight > card.clientHeight + 1 || [...card.querySelectorAll('*')].some((e) => { const s = getComputedStyle(e).overflowY; return (s === 'auto' || s === 'scroll') && e.scrollHeight > e.clientHeight + 1; });
+  const icon = card.querySelector('.ev2-icon img');
+  return { card: { ...cr, inside: inside(cr) }, items, extra, opts, overlap, needScroll, iconSrc: icon ? icon.getAttribute('src') : null,
+    iconOk: !!icon && icon.complete && icon.naturalWidth > 0, docOX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+}"""
+
+async def open_cts(b, w, h, safe=None):
+    mob = h <= 500
+    ctx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob, device_scale_factor=2)
+    pg = await ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    await pg.goto('file://' + FILE + '?speed=1.001')
+    await pg.evaluate("""(s) => { localStorage.clear(); localStorage.setItem('fmb_save_v1', JSON.stringify(s));
+      localStorage.setItem('fmb_seen_notice_stable', '9.9.9'); localStorage.setItem('fmb_seen_notice_beta', '9.9.9'); }""", SAVE)
+    await pg.reload(); await pg.wait_for_timeout(300)
+    if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
+    await pg.click('text=開始值勤'); await pg.wait_for_timeout(250)
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(300)
+    await pg.locator('.fb-row:has-text("札幌")').first.click(); await pg.wait_for_timeout(150)
+    await pg.locator('button:has-text("開始登機作業")').click()
+    await pg.wait_for_function('() => window.__fmb && __fmb.pax.some(p => p.state === "counter")', timeout=10000)
+    await pg.evaluate("(r) => { window.__safe = r; }", list(safe) if safe else [0, 0, 0])
+    if safe:
+        await pg.evaluate("""([l, r, bt]) => { const f = document.querySelector('.frame'); const s = f.getBoundingClientRect().height / f.offsetHeight;
+          f.style.setProperty('--safe-l', l / s + 'px'); f.style.setProperty('--safe-r', r / s + 'px'); f.style.setProperty('--safe-b', bt / s + 'px'); }""", list(safe))
+    return ctx, pg, errs
+
+async def bring_newbie(pg):
+    info = await pg.evaluate("""() => { const g = __fmb; const w = g.pax.filter(p => p.featured === 'winter_newbie');
+      if (w.length !== 1) return { n: w.length }; const p = w[0];
+      g.globals.forEach(x => { x.fired = true; });
+      const cur = g.pax.find(x => x.state === 'counter'); if (cur && cur !== p) { cur.state = 'queue'; cur.line = undefined; }
+      p.name = 'Choi Woojin';  // 觀光客立繪名字裡最長的一個（事件卡描述與台詞都帶名字，用最長的量版面）
+      g.order.set(p.id, -999); return { n: 1, issue: p.issue, patience: Math.round(p.patience), sprite: p.sprite }; }""")
+    await pg.wait_for_function('() => { const p = __fmb.pax.find(x => x.featured === "winter_newbie"); return p && p.state === "counter"; }', timeout=6000)
+    await pg.wait_for_timeout(1500)
+    return info
+
+async def open_event(pg):
+    await pg.locator('button:has-text("與旅客對話")').click()
+    await pg.wait_for_selector('.evcard2.talk', timeout=4000)
+    talk = await pg.locator('.evcard2.talk .talk-bubble p').inner_text()
+    await pg.locator('.evcard2.talk .ev2-opt:has-text("我先幫您確認登機證和手提件數")').click()
+    await pg.wait_for_timeout(120)
+    await pg.locator('.evcard2.talk button:has-text("繼續")').click()
+    await pg.wait_for_selector('.evcard2:not(.talk) .ev2-title', timeout=6000)
+    await pg.wait_for_timeout(250)
+    return talk
+
+STATE = """() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie');
+  const q = g.pax.filter(x => x.state === 'queue' || x.state === 'counter').sort((a, b) => g.order.get(a.id) - g.order.get(b.id));
+  return { t: g.t, rpg: g.rpg, total: g.total, state: p.state, status: p.status, boarded: !!p.boarded, issue: p.issue, bounceAt: p.bounceAt ?? null,
+    bounced: !!p.bounced, passed: !!p.winterPassed, sat: p.sat, line: p.line || '', scanned: !!p.scanned,
+    boardedN: g.pax.filter(x => x.boarded).length, queue: q.map(x => x.id), counter: (g.pax.find(x => x.state === 'counter') || {}).id ?? null,
+    id: p.id, log: g.log.slice(-3), modal: g.modal ? g.modal.ev : null, ended: g.ended, closing: !!g.gateClose, ot: !!g.ot }; }"""
+
+async def choose(pg, label):
+    await pg.locator(f'.evcard2 .ev2-opt:has-text("{label}")').click()
+    await pg.wait_for_selector('.evcard2 .ev2-result', timeout=4000)
+    res = await pg.locator('.evcard2 .ev2-result').inner_text()
+    await pg.locator('.evcard2 button:has-text("繼續")').click()
+    await pg.wait_for_timeout(200)
+    return res
+
+async def pass_newbie(pg, rand=0.1):
+    """直接放行（固定亂數：0.1 → 必退回、延遲 10＋0.1×6＝10.6 遊戲秒）"""
+    await pg.evaluate("(r) => { window.__rnd = Math.random; Math.random = () => r; }", rand)
+    await pg.locator(f'.evcard2 .ev2-opt:has-text("{LABELS[2]}")').click()
+    await pg.wait_for_selector('.evcard2 .ev2-result', timeout=4000)
+    await pg.locator('.evcard2 button:has-text("繼續")').click()  # 結果在按「繼續」時套用（Game.tsx applyOutcome）
+    await pg.evaluate("() => { Math.random = window.__rnd; }"); await pg.wait_for_timeout(200)
+
+async def trigger_bounce(pg):
+    await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.t = Math.max(g.t, p.bounceAt - 0.02); }")
+    await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
+    await pg.wait_for_timeout(1800)  # 從空橋口走回隊伍的動畫結束再量
+
+async def mark(pg):
+    """標記說退回台詞的旅客元素（.pax2 裡 .bubble2 文字是退回泡泡），回傳畫面上的旅客泡泡數"""
+    return await pg.evaluate("""(line) => { document.querySelectorAll('[data-meas]').forEach(e => e.removeAttribute('data-meas'));
+      const bs = [...document.querySelectorAll('.pax2 .bubble2')]; const mine = bs.find(b => b.textContent === line);
+      if (mine) mine.closest('.pax2').setAttribute('data-meas', '1'); return { n: bs.length, mine: !!mine, active: mine ? mine.closest('.pax2').classList.contains('active') : null }; }""", BOUNCE)
+
+EXTRA = """() => { const me = document.querySelector('.pax2[data-meas] .bubble2'); if (!me) return null;
+  const R = (e) => { const b = e.getBoundingClientRect(); return { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom }; };
+  const others = [...document.querySelectorAll('.bubble2, .dlg')].filter(e => e !== me && e.getBoundingClientRect().width > 0).map(R);
+  const stars = [...document.querySelectorAll('.pax2:not([data-meas]) .story-star')].filter(e => e.getBoundingClientRect().width > 0).map(R);
+  return { me: R(me), others, stars }; }"""
+
+def bubble_check(tag, m, ex, need_fc=False):
+    probs, gaps = hkg_problems(m, need_fc=need_fc)
+    if ex is None: probs.append('no-bubble')
+    else:
+        for o in ex['others']:
+            if inter(ex['me'], o): probs.append('other-bubble')
+        for s in ex['stars']:
+            if inter(ex['me'], s): probs.append('other-star')
+    return probs, gaps
+
+async def bubble_suite(pg, tag, fn, where):
+    m = await pg.evaluate(GEOM); ex = await pg.evaluate(EXTRA)
+    pr, gp = bubble_check(tag, m, ex)
+    check(f'{tag} 退回泡泡（{where}・一般時段）不碰「還有 N 位」、★、頭、頂部資訊、掃描槍、地勤、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp, 'B': m.get('B'), 'tail': m.get('tail'), 'head': m.get('head'), 'scanner': m.get('scanner'), 'staff': m.get('staff')})
+    print(f'  INFO {tag} {where} 一般 {m.get("lines")} 行 間距 {json.dumps(gp, ensure_ascii=False)}')
+    await pg.screenshot(path=f'{OUT}bounce_{fn}_{where}.png')
+    await pg.evaluate("() => { __fmb.finalCalled = true; }"); await pg.wait_for_timeout(400)
+    await mark(pg)
+    m2 = await pg.evaluate(GEOM); ex2 = await pg.evaluate(EXTRA)
+    pr2, gp2 = bubble_check(tag, m2, ex2, need_fc=True)
+    check(f'{tag} 退回泡泡（{where}・最後登機期間）不碰最後登機卡片／細長條與上述元素', not pr2, {'probs': pr2, 'gaps': gp2, 'fc': m2.get('fc'), 'B': m2.get('B')})
+    print(f'  INFO {tag} {where} 最後登機 {m2.get("lines")} 行 間距 {json.dumps(gp2, ensure_ascii=False)}')
+    await pg.screenshot(path=f'{OUT}bounce_{fn}_{where}_finalcall.png')
+    await pg.evaluate("""() => { const st = document.createElement('style'); st.id = '__wide'; st.textContent = '.pax2 .bubble2 { letter-spacing: .02em; }'; document.head.appendChild(st); }""")
+    await pg.wait_for_timeout(150)
+    m3 = await pg.evaluate(GEOM); ex3 = await pg.evaluate(EXTRA)
+    pr3, gp3 = bubble_check(tag, m3, ex3, need_fc=True)
+    if m3.get('lines') != m2.get('lines'): pr3.append(f'lines {m2.get("lines")}->{m3.get("lines")}')
+    check(f'{tag} 退回泡泡（{where}・最後登機・字寬 +2%）行數不變、仍不碰任何元素、字不裁切', not pr3, {'probs': pr3, 'gaps': gp3})
+    await pg.evaluate("() => { document.getElementById('__wide').remove(); __fmb.finalCalled = false; }"); await pg.wait_for_timeout(150)
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+
+        ONLY = os.environ.get('FMB_ONLY', '')  # FMB_ONLY=bubble：只跑退回泡泡版面
+        # 1. 事件卡版面
+        for w, h in [] if ONLY == 'bubble' else [(568, 320), (667, 375), (740, 360), (844, 390), (932, 430), (1280, 720)]:
+            tag = f'{w}x{h}'
+            ctx, pg, errs = await open_cts(b, w, h)
+            info = await bring_newbie(pg)
+            check(f'{tag} 札幌 Lv.1 第 1 班：冬旅新手必出 1 位、事件 winterCarry、耐心約 90、觀光客立繪',
+                  info.get('n') == 1 and info['issue'] == 'winterCarry' and 80 <= info['patience'] <= 90 and info['sprite'] == 'v5_pax_tourist', info)
+            talk = await open_event(pg)
+            check(f'{tag} 先對話台詞是企劃原文', talk.strip('「」') == OPEN, talk)
+            title = await pg.locator('.evcard2 .ev2-title').inner_text()
+            labels = await pg.locator('.evcard2 .ev2-opt b').all_inner_texts()
+            say = await pg.locator('.evcard2 .ev2-say').inner_text()
+            check(f'{tag} 事件卡標題、台詞（企劃原文）、三個選項', title == TITLE and OPEN in say and sorted(labels) == sorted(LABELS), {'title': title, 'say': say, 'labels': labels})
+            L = await pg.evaluate(LAYOUT)
+            await pg.screenshot(path=f'{OUT}winter_event_{tag}.png')
+            check(f'{tag} 事件卡整張在畫面內、不需捲動、無橫向捲軸', L['card']['inside'] and not L['needScroll'] and not L['docOX'], {'card': L['card'], 'needScroll': L['needScroll']})
+            bad = {k: v for k, v in L['items'].items() if v is None or not v['inside']}
+            bad_extra = [e for e in L['extra'] if not e['inside']]
+            check(f'{tag} 標題、描述、台詞、選項區、圖示、立繪，以及耐心／登機證區塊都完整可見', not bad and not bad_extra, {'items': bad, 'extra': bad_extra})
+            check(f'{tag} 事件圖示暫借 ev_bigBag（已載入）', L['iconOk'], L['iconSrc'])
+            check(f'{tag} 三個選項完整、不重疊、點得到、文字不裁切', len(L['opts']) == 3 and not L['overlap'] and all(o['inside'] and o['hit'] and not o['textClip'] for o in L['opts']), L['opts'])
+            first = next(o for o in L['opts'] if o['label'] == LABELS[0])
+            check(f'{tag} 第一個選項（最長）不換成三行', first['lines'] <= 2, {'lines': first['lines'], 'h': first['h']})
+            check(f'{tag} 無程式錯誤', not errs, errs)
+            await ctx.close()
+
+        # 2. 直接放行 → 退回 → 再妥善處理（568×320）
+        ctx, pg, errs = await open_cts(b, 568, 320)
+        await bring_newbie(pg); await open_event(pg)
+        s0 = await pg.evaluate(STATE)
+        await pass_newbie(pg)
+        s1 = await pg.evaluate(STATE)
+        delay = (s1['bounceAt'] - s1['t']) / s1['rpg'] if s1['bounceAt'] is not None else None
+        check('直接放行：先算登機（已登機 +1）、winterPassed、排定退回', s1['boarded'] and s1['passed'] and s1['boardedN'] == s0['boardedN'] + 1 and s1['bounceAt'] is not None, s1)
+        check('退回時間約 10.6 遊戲秒（固定亂數 0.1；範圍 10～16）', delay is not None and 10 <= delay <= 16.5, delay)
+        # 櫃檯有人：先讓下一位上櫃檯，清掉他的台詞，讓退回泡泡在隊伍裡顯示
+        await pg.wait_for_function("() => __fmb.pax.some(x => x.state === 'counter')", timeout=6000); await pg.wait_for_timeout(1200)
+        await pg.evaluate("() => { __fmb.pax.filter(x => x.state === 'counter' || x.state === 'queue').forEach(x => { x.line = undefined; }); }")
+        s2 = await pg.evaluate(STATE)
+        await trigger_bounce(pg)
+        s3 = await pg.evaluate(STATE)
+        others_before = [i for i in s2['queue'] if i != s2['counter']]
+        check('退回：未登機、排隊、問題 winterCarry、未掃描、已登機人數減回', not s3['boarded'] and s3['state'] == 'queue' and s3['issue'] == 'winterCarry' and not s3['scanned'] and s3['boardedN'] == s2['boardedN'] - 1, s3)
+        check('退回：插在櫃檯旅客之後、其他人之前；櫃檯旅客與其他人順序不變', s3['counter'] == s2['counter'] and s3['queue'][0] == s2['counter'] and s3['queue'][1] == s3['id'] and s3['queue'][2:] == others_before, {'before': s2['queue'], 'after': s3['queue']})
+        check('退回：滿意度 −8、泡泡、紀錄', abs(s3['sat'] - (s2['sat'] - 8)) < 0.01 and s3['line'] == BOUNCE and any('空橋口' in x for x in s3['log']), s3)
+        check('退回泡泡比香港商務哥催促台詞短', len(BOUNCE) < len(HKG_URGE))
+        mk = await mark(pg)
+        check('隊伍中的退回泡泡元素存在（極小螢幕排隊時隱藏），畫面同時只有一個旅客泡泡', mk['mine'] and mk['n'] == 1, mk)
+        await pg.screenshot(path=f'{OUT}bounce_flow_568x320_queue.png')
+        # 輪到他：櫃檯旅客完成登機 → 他上櫃檯、保留退回泡泡 → 掃描後事件卡重開
+        await pg.evaluate("() => { const g = __fmb; const c = g.pax.find(x => x.state === 'counter'); c.state = 'boarding'; c.boarded = true; c.status = 'boarded'; }")
+        await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').state === 'counter'", timeout=4000); await pg.wait_for_timeout(1500)
+        s4 = await pg.evaluate(STATE)
+        check('輪到他時上櫃檯、仍顯示退回泡泡', s4['state'] == 'counter' and s4['line'] == BOUNCE, s4)
+        await pg.screenshot(path=f'{OUT}bounce_flow_568x320_counter.png')
+        await pg.locator('button:has-text("掃描")').first.click()
+        await pg.wait_for_selector('.evcard2:not(.talk) .ev2-title', timeout=6000)
+        check('再掃描：冬旅新手事件卡重開', await pg.locator('.evcard2 .ev2-title').inner_text() == TITLE)
+        res = await choose(pg, LABELS[0])
+        s5 = await pg.evaluate(STATE)
+        check('被退回後選機邊托運：問題解決、winterPassed 改回 false、不再排定退回', s5['status'] == 'resolved' and not s5['passed'] and s5['bounceAt'] is None and '行動電源' in res, s5)
+        await pg.evaluate("() => { __fmb.t += 40 * __fmb.rpg; }"); await pg.wait_for_timeout(300)
+        s6 = await pg.evaluate(STATE)
+        check('只退回一次（時間再往後也不會再退回）', s6['state'] == 'counter' and s6['bounced'], s6)
+        check('流程無程式錯誤', not errs, errs)
+        await ctx.close()
+
+        # 3. 退回泡泡版面：手機橫向各尺寸（隊伍中、櫃檯兩種位置）
+        for (w, h, safe) in MOBILE:
+            tag = f'{w}x{h}' + ('（模擬安全區）' if safe else '')
+            fn = f'{w}x{h}' + ('_safe' if safe else '')
+            ctx, pg, errs = await open_cts(b, w, h, safe)
+            await bring_newbie(pg); await open_event(pg); await pass_newbie(pg)
+            await pg.wait_for_function("() => __fmb.pax.some(x => x.state === 'counter')", timeout=6000); await pg.wait_for_timeout(1200)
+            await pg.evaluate("() => { __fmb.pax.filter(x => x.state === 'counter' || x.state === 'queue').forEach(x => { x.line = undefined; }); }")
+            await trigger_bounce(pg)
+            mk = await mark(pg)
+            if w == 568:  # 極小螢幕：排隊時不顯示退回泡泡（放不下），上櫃檯後才顯示（見 styles.css .pax-cts-bounce）
+                hid = await pg.evaluate("(l) => [...document.querySelectorAll('.pax2 .bubble2')].filter(b => b.textContent === l).every(b => b.getBoundingClientRect().width === 0)", BOUNCE)
+                check(f'{tag} 極小螢幕：排隊中的退回泡泡不顯示（上櫃檯後顯示）', hid and not mk['active'], mk)
+            else:
+                check(f'{tag} 隊伍中的退回泡泡顯示、畫面只有一個旅客泡泡', mk['mine'] and mk['n'] == 1 and not mk['active'], mk)
+                if mk['mine']: await bubble_suite(pg, tag, fn, 'queue')
+            # 櫃檯旅客有台詞時：櫃檯優先，同時只顯示一個泡泡（不和櫃檯泡泡重疊）
+            await pg.evaluate("() => { __fmb.pax.find(x => x.state === 'counter').line = '這袋免稅伴手禮可以直接帶上機嗎？'; }"); await pg.wait_for_timeout(300)
+            n = await pg.evaluate("() => [...document.querySelectorAll('.pax2 .bubble2')].map(b => b.textContent)")
+            check(f'{tag} 櫃檯旅客有台詞時只顯示櫃檯泡泡（不和退回泡泡重疊）', n == ['這袋免稅伴手禮可以直接帶上機嗎？'], n)
+            await pg.evaluate("() => { const g = __fmb; const c = g.pax.find(x => x.state === 'counter'); c.line = undefined; c.state = 'boarding'; c.boarded = true; c.status = 'boarded'; }")
+            await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').state === 'counter'", timeout=4000); await pg.wait_for_timeout(1600)
+            mk2 = await mark(pg)
+            check(f'{tag} 櫃檯的退回泡泡顯示', mk2['mine'] and mk2['active'], mk2)
+            if mk2['mine']: await bubble_suite(pg, tag, fn, 'counter')
+            check(f'{tag} 無程式錯誤', not errs, errs)
+            await ctx.close()
+
+        # 4. 邊界：延長登機中退回／關艙流程後不退回（844×390）
+        ctx, pg, errs = await open_cts(b, 844, 390)
+        await bring_newbie(pg); await open_event(pg); await pass_newbie(pg)
+        await pg.wait_for_function("() => __fmb.pax.some(x => x.state === 'counter')", timeout=6000)
+        # 倒數歸零（場內還有人 → 延長登機），退回時間落在延長登機中
+        await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.t = g.total + 0.01; p.bounceAt = g.total + 1 * g.rpg; }")
+        await pg.wait_for_function("() => !!__fmb.ot", timeout=4000)
+        await pg.evaluate("() => { const g = __fmb; g.t = g.pax.find(x => x.featured === 'winter_newbie').bounceAt - 0.01; }")
+        await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
+        s = await pg.evaluate(STATE)
+        check('延長登機中到期：仍退回，延長登機繼續', s['ot'] and not s['boarded'] and s['state'] in ('queue', 'counter') and not s['ended'] and not s['closing'], s)
+        check('延長登機邊界無程式錯誤', not errs, errs)
+        await ctx.close()
+
+        ctx, pg, errs = await open_cts(b, 844, 390)
+        await bring_newbie(pg); await open_event(pg); await pass_newbie(pg)
+        await pg.wait_for_function("() => __fmb.pax.some(x => x.state === 'counter')", timeout=6000)
+        # 其他人都登機，只留 1 位不會回應的未到旅客讓關艙面板出現；把退回時間設在倒數歸零之後
+        await pg.evaluate("""() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie');
+          g.pax.forEach(x => { if (x !== p && (x.state === 'queue' || x.state === 'counter' || x.state === 'waiting')) { x.state = 'boarding'; x.boarded = true; x.status = 'boarded'; x.returnAt = undefined; } });
+          g.late.forEach(l => Object.assign(l, { spawnAt: g.total * 3, contacted: false }));
+          p.bounceAt = g.total + 2 * g.rpg; g.t = g.total + 0.01; }""")
+        await pg.wait_for_function("() => __fmb.ended || !!__fmb.gateClose", timeout=6000)
+        b0 = await pg.evaluate(STATE)
+        await pg.evaluate("() => { __fmb.t += 10 * __fmb.rpg; }"); await pg.wait_for_timeout(600)
+        b1 = await pg.evaluate(STATE)
+        check('停止登機（關艙流程／結算）後到期：不退回、已登機人數不變', b1['boarded'] and not b1['bounced'] and b1['boardedN'] == b0['boardedN'] and (b1['closing'] or b1['ended']), {'b0': b0, 'b1': b1})
+        check('關艙邊界無程式錯誤', not errs, errs)
+        await ctx.close()
+
+        await b.close()
+    print(f'\nSUMMARY {P}/{P + F} passed')
+    sys.exit(1 if F else 0)
+
+asyncio.run(main())
