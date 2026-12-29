@@ -52,6 +52,7 @@ interface G {
   gate: string; log: string[]; ended: boolean; warned: boolean; served: Set<number>;
   finalCalled?: boolean; fcReason?: 'time' | 'early'; fcAt?: number; // 最後登機廣播：觸發原因（時間到／場內已清空）與時間
   manualCalls: number; lastManualAt: number | null;
+  bounceSay?: { id: number; until: number }; // 札幌冬旅新手剛被退回：退回泡泡暫時優先顯示到 until（performance.now 毫秒）
   pendingFb?: { text: string; tone: 'good' | 'info' }; // 廣播結果在事件視窗開啟時暫存，關閉後再顯示 // Final Call Phase 1：手動再次廣播次數與時間（每班一次性，不寫入存檔）
   talkGood: number; talkTotal: number; recap: FlightResult['recap']; missions: string[]; rank: number; challenge: boolean;
   // V6.3「第一天上班」教學：目前第幾位（0 起算）、已開放到第幾組、下一位出現的時間、是否完成
@@ -740,9 +741,10 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         // 退回台詞一直保留到他上櫃檯（排隊／櫃檯泡泡不看 lineUntil）
         p.line = WINTER_CARRY.BOUNCE_LINE;
         g.log.push(`${p.name}：置物櫃塞不下，空服員從空橋口請回登機門`);
-        // 立刻提示（櫃檯旅客正在說話、或極小螢幕排隊時不顯示退回泡泡，也一定看得到）；事件視窗開著就等關閉後顯示
-        const msg = { text: WINTER_CARRY.BOUNCE_FB.replace('{name}', p.name), tone: 'info' as const };
-        if (g.modal) g.pendingFb = msg; else showFb(msg.text, msg.tone, 'staff', WINTER_CARRY.BOUNCE_FB_MS);
+        // 立刻提示：櫃檯正面 LED 跑一次「被空服員請回」（固定位置，所有尺寸都看得到、不蓋任何東西）；
+        // 並讓他的退回泡泡暫時優先於櫃檯旅客的台詞（畫面仍只有一個旅客泡泡）
+        playLed(WINTER_CARRY.BOUNCE_LED.replace('{name}', p.name));
+        g.bounceSay = { id: p.id, until: performance.now() + WINTER_CARRY.BOUNCE_SAY_MS };
       }
       if (p.state === 'waiting' && p.returnAt !== undefined && g.t >= p.returnAt) {
         p.state = 'queue'; p.returnAt = undefined; g.order.set(p.id, g.nextOrder++);
@@ -1160,7 +1162,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const overflowQ = Math.max(0, q.length - 1 - VISIBLE_Q);
   const bubbleId = q.slice(1, 6).find((p) => p.line)?.id;
   // 設計檢查第 9 項：同時最多一個「需要你做事」的旅客泡泡（櫃檯這位優先）
-  const sayId = speakerId({ counter: cp, waiting, queueSpeaker: bubbleId, now: performance.now(), counterOnly: calm });
+  // 札幌冬旅新手剛被退回：他的退回泡泡暫時優先（極小螢幕排隊位置放不下泡泡，不搶櫃檯泡泡，只靠 LED 提示）
+  const bs = g.bounceSay && g.bounceSay.until > performance.now() && !document.querySelector('.frame.tiny') ? g.pax.find((x) => x.id === g.bounceSay!.id && x.state === 'queue' && x.line === WINTER_CARRY.BOUNCE_LINE) : undefined;
+  const sayId = bs ? bs.id : speakerId({ counter: cp, waiting, queueSpeaker: bubbleId, now: performance.now(), counterOnly: calm });
 
   // ===== 教學：目前應該做的操作（依遊戲實際狀態推導）與前輩提示 =====
   const T = g.tut;
