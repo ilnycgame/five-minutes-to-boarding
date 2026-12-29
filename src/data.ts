@@ -1,4 +1,5 @@
 import type { Destination, GameEventDef, EventOption, Pax } from './types';
+import { TRANSFER_RUSH } from './transferRush';
 
 // ===== 色彩系統 =====
 export const C = {
@@ -50,6 +51,16 @@ export const DESTS: Destination[] = [
     globals: ['gateChange'], reward: 75,
     kinds: ['student', 'vacation', 'business', 'rush', 'family'],
     blurb: '應援團與免稅血拚熱線！座位協調與大包小包特別多。',
+  },
+  {
+    id: 'hkg', city: '香港', cityEn: 'HONG KONG', code: 'HKG', flightNo: 'FM 208', minRank: 1,
+    pax: 13, flightSec: 220, groups: 4, // 第二批新航線：倒數 3:40（Iris 2026-12-24 看完 3:30／3:40 模擬後定案）
+    issueRate: 0.4, color: '#F7D6B5',
+    trait: '極速轉機・連環催促',
+    weights: { late: 3, seatChange: 3, dupSeat: 2, lostPass: 2, scanFail: 2, bigBag: 1 },
+    globals: ['gateChange'], reward: 85,
+    kinds: ['business', 'rush', 'business', 'vacation', 'family'],
+    blurb: '航程短、轉機客多！要分辨誰真的趕轉機、誰只是在催。',
   },
   {
     id: 'bkk', city: '曼谷', cityEn: 'BANGKOK', code: 'BKK', flightNo: 'FM 365', minRank: 1,
@@ -144,7 +155,7 @@ const opt = (o: EventOption) => o;
 
 // 不同旅客個性的開場台詞（依角色圖）
 export const PAX_SAY: Record<string, Partial<Record<string, string>>> = {
-  pax_business: { lostPass: '糟糕，登機證剛剛明明夾在資料夾裡的……', dutyFree: '剛順手買了盒伴手禮給客戶，這袋可以提上機嗎？', scanFail: '手機螢幕剛剛摔裂了，麻煩快一點，我下飛機就要開會。', dupSeat: '我很早就選好座位了，怎麼會有人跟我同一個位子？', bigBag: '這箱放了簡報設備，我不想託運……', seatChange: '可以換到走道嗎？我想下飛機時快一點。', passport: '護照……剛剛還放在西裝內袋的。', default: '麻煩了，謝謝。' },
+  pax_business: { transferRush: '我到香港接下一班轉機只剩 50 分鐘！這件登機箱絕對不能機邊托運，不然我趕不上轉機，能讓我先上嗎？', lostPass: '糟糕，登機證剛剛明明夾在資料夾裡的……', dutyFree: '剛順手買了盒伴手禮給客戶，這袋可以提上機嗎？', scanFail: '手機螢幕剛剛摔裂了，麻煩快一點，我下飛機就要開會。', dupSeat: '我很早就選好座位了，怎麼會有人跟我同一個位子？', bigBag: '這箱放了簡報設備，我不想託運……', seatChange: '可以換到走道嗎？我想下飛機時快一點。', passport: '護照……剛剛還放在西裝內袋的。', default: '麻煩了，謝謝。' },
   pax_vacation: { lostPass: '咦？我的登機證塞在哪個口袋了？', dutyFree: '剛在免稅店買了兩大袋零食和化妝品，可以直接帶上機嗎？', scanFail: '欸？我截圖的登機證是不是太模糊了？', dupSeat: '我特地選了靠窗耶，有人跟我一樣？', bigBag: '這箱裝滿伴手禮……應該塞得進去吧？', seatChange: '可以換到靠窗嗎？我想拍雲海！', passport: '護照……是不是放在剛剛那家咖啡店了？', default: '好期待這趟旅行～' },
   pax_family: { dutyFree: '剛幫小朋友多買了免稅店玩具和點心袋，這樣會超件嗎？', scanFail: '小朋友剛剛拿我手機玩，畫面可能被調暗了……', dupSeat: '我們一家要坐在一起，孩子的座位怎麼重疊了？', bigBag: '尿布和玩具都在這箱裡，帶上去比較方便……', seatChange: '可以讓孩子坐在我旁邊嗎？', passport: '孩子的護照在我這……我的呢？', default: '小朋友第一次搭飛機，好興奮！' },
   pax_rush: { lostPass: '慘了！剛跑過來登機證不知道塞去哪了！', scanFail: '快快快！條碼怎麼讀不到！', dupSeat: '什麼？座位有問題？我快來不及了！', bigBag: '來不及託運了啦，讓我帶上去好不好？', seatChange: '隨便哪個位子都好，我只想趕快坐下！', passport: '護照呢？剛剛跑太快掉了嗎！', late: '對不起！轉機的航班延誤，我一路從另一個航廈跑過來！', default: '呼……還來得及吧？' },
@@ -256,6 +267,16 @@ export const EVENTS: Record<string, GameEventDef> = {
       opt({ label: '不檢查件數與密封狀態，口頭答應帶上機', sub: '趕時間先讓旅客過去', good: 'bad', time: 1, sat: -10, result: '未確認件數與密封袋規定，進機艙後可能因置物櫃爆滿或安檢規範被退回！請依規定協助處理。', outcome: 'stay' }),
     ],
   },
+  // 香港 HKG 專屬故事旅客「趕轉機的急驚風商務哥」（Iris 2026-12-24 拍板：最佳解代價為無線電確認 4 秒；請他排隊後 25% 再次催促）
+  transferRush: {
+    id: 'transferRush', title: '趕轉機的商務旅客', icon: '轉機',
+    desc: (p) => `${p?.name} 手持兩段登機證：台北→香港，再轉機飛倫敦。轉機時間只剩 50 分鐘，他希望能先登機，也不想讓登機箱機邊托運。`,
+    options: () => [
+      opt({ label: '請督導引導走優先通道分流登機', sub: '無線電確認後由督導陪同登機，不卡後方隊伍', good: 'best', time: TRANSFER_RUSH.BEST_SEC, sat: 14, result: '督導以無線電確認後，引導旅客走優先通道登機，後方隊伍完全沒有被卡住。', outcome: 'refer' }),
+      opt({ label: '現場核對第二段登機證與轉機時間後放行', sub: '自己處理，零違規但比較花時間', good: 'ok', time: TRANSFER_RUSH.VERIFY_SEC, sat: 6, result: '第二段登機證與轉機時間核對無誤，請旅客回到櫃檯完成登機。', outcome: 'resolve' }),
+      opt({ label: '安撫，請他照常排隊', sub: '當下最省時間，但旅客會不太高興', good: 'ok', time: TRANSFER_RUSH.QUEUE_SEC, sat: -10, result: '旅客不太情願地回到候機區，嘴裡還念著轉機時間。', outcome: 'hold' }),
+    ],
+  },
   gateChange: {
     id: 'gateChange', title: '航班臨時更換登機門', icon: '廣播',
     desc: () => '航務中心通知：因停機位調整，本航班改由隔壁 B18 登機門登機。部分旅客還在附近商店！',
@@ -277,6 +298,7 @@ export const EVENTS: Record<string, GameEventDef> = {
 };
 
 export const ISSUE_LINE: Record<string, string> = {
+  transferRush: '我到香港接下一班轉機只剩 50 分鐘！這件登機箱絕對不能機邊托運，不然我趕不上轉機，能讓我先上嗎？',
   wrongGate: '請問這裡是去{dest}嗎？',
   scanFail: '我的登機證在手機裡～',
   dupSeat: '這是我的登機證。',

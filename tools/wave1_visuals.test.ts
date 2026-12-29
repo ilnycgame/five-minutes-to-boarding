@@ -1,4 +1,4 @@
-// 第一波美術視覺強化（Iris 2026-12-23）單元測試：新事件專屬圖示、4 個新成就專屬徽章、5 條航線背景氛圍 CSS
+// 第一波美術視覺強化（Iris 2026-12-23）單元測試：新事件專屬圖示、4 個新成就專屬徽章、各航線背景氛圍 CSS（香港為暫定色調）
 // npx esbuild tools/wave1_visuals.test.ts --bundle --platform=node --loader:.png=dataurl --loader:.webp=dataurl | node
 // （PNG 以 dataurl 載入，才能比較兩張圖是否為不同素材）
 import { readFileSync } from 'node:fs';
@@ -41,11 +41,12 @@ ok('結算「新成就」晶片使用 achievementIcon', /className="ach-chip"><I
 // 3. 航線背景氛圍 CSS
 const css = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 const ids = DESTS.map((d) => d.id);
-ok('航線 id 為 tyo/sel/bkk/par/nyc', ['tyo', 'sel', 'bkk', 'par', 'nyc'].every((x) => ids.includes(x)) && ids.length === 5, ids.join(','));
-for (const id of ['tyo', 'sel', 'bkk', 'par', 'nyc']) {
+const ROUTE_IDS = ['tyo', 'sel', 'hkg', 'bkk', 'par', 'nyc'];
+ok('航線 id 為 tyo/sel/hkg/bkk/par/nyc（香港排在首爾與曼谷之間）', ids.join(',') === ROUTE_IDS.join(','), ids.join(','));
+for (const id of ROUTE_IDS) {
   ok(`CSS 有 .game2.scene-s_day.route-${id} 的背景調色與疊色`, css.includes(`.game2.scene-s_day.route-${id} .bg-img`) && css.includes(`.game2.scene-s_day.route-${id} .scene-grade`));
 }
-const routeRules = css.split('\n').filter((l) => /\.route-(tyo|sel|bkk|par|nyc)\b/.test(l));
+const routeRules = css.split('\n').filter((l) => /\.route-(tyo|sel|hkg|bkk|par|nyc)\b/.test(l));
 ok('所有航線調色規則都限定 .game2.scene-s_day（不影響黃昏／夜間場景）', routeRules.length > 0 && routeRules.every((l) => l.trim().startsWith('.game2.scene-s_day.route-')), `rules=${routeRules.length}`);
 const game = readFileSync(resolve(process.cwd(), 'src/screens/Game.tsx'), 'utf8');
 ok('Game.tsx 的 .game2 加上 route-${dest.id}', game.includes('game2 scene-${save.scene} route-${dest.id}'));

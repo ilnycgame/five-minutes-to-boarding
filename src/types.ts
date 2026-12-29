@@ -20,7 +20,7 @@ export interface Look {
 
 export type IssueId =
   | 'wrongGate' | 'scanFail' | 'dupSeat' | 'bigBag' | 'seatChange'
-  | 'late' | 'passport' | 'wheelchair' | 'lostPass' | 'dutyFree';
+  | 'late' | 'passport' | 'wheelchair' | 'lostPass' | 'dutyFree' | 'transferRush';
 
 export type GlobalEventId = 'gateChange' | 'captain';
 export type EventId = IssueId | GlobalEventId;
@@ -71,6 +71,10 @@ export interface Pax {
   origIssue?: IssueId | null; // 生成時的異常（統計用，不會被改寫）
   bag?: 'p_suit_blue' | 'p_suit_pink'; // 額外的行李箱配件（素材包道具），增加外觀變化
   bestEv?: boolean; // 遊戲經過秒數到達後，判定無法提出有效證件
+  /** 香港「趕轉機的急驚風商務哥」：選了「安撫，請他照常排隊」（不算妥善處理） */
+  transferSnub?: boolean;
+  /** 香港商務哥被請回隊伍後，再次催促的遊戲時間（25% 機率；只在候機區等候時觸發一次） */
+  urgeAt?: number;
   scanned: boolean;
   scanFailedOnce?: boolean;
   returnAt?: number; // 遊戲經過秒數 之後回到隊伍
@@ -203,7 +207,8 @@ export interface FlightResult {
   playerDenied: number;
   talkGood: number;
   talkTotal: number;
-  stories: { title: string; text: string; good: boolean }[];
+  /** id＝故事旅客 id（FEATURED.id，例：transfer_rush）；舊結果沒有這個欄位 */
+  stories: { id?: string; title: string; text: string; good: boolean }[];
   recap: { ev: string; title: string; name: string; good: 'best' | 'ok' | 'bad' | 'violation'; text: string }[];
   missions: { id: string; title: string; reward: number; done: boolean }[];
   newAch: string[];
@@ -223,6 +228,10 @@ export interface FlightResult {
   lostPassHelped?: number;
   jfkSecCheckBoarded?: number;
   jfkSecCheckMistakes?: number;
+  /** 香港商務哥：本班妥善處理（督導優先通道／現場核對）的次數；「安撫，請他照常排隊」不計入 */
+  transferRushHandled?: number;
+  /** 香港商務哥：本班選了「安撫，請他照常排隊」的次數 */
+  transferRushQueued?: number;
   /** V6.5 未到旅客處理（Issue #45 起關門核對適用所有航線；找人只在紐約）：派人找人的結果、關門後的延誤（實際秒）與扣分、卸下的行李件數、拉掉的旅客數 */
   search?: 'found' | 'notFound' | null;
   closeDelay?: number;
@@ -231,6 +240,8 @@ export interface FlightResult {
   pulledPax?: number;
   /** Issue #40：延長登機的實際秒數（已含在 closeDelay）、延長登機上限到時改搭下一班的在場旅客數 */
   overtimeSec?: number;
+  /** 香港 PR 3：本班是否進入過延長登機（不論秒數多短；舊結果沒有這個欄位，改看 overtimeSec） */
+  overtimeEntered?: boolean;
   rebooked?: number;
   /** Issue #65：有關艙面板的班次，玩家是否按下「通報裝載組與督導並關艙」（沒有關艙面板＝undefined；舊結果沒有這個欄位） */
   gateCloseReported?: boolean;

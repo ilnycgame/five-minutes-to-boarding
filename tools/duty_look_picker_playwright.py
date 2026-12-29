@@ -3,6 +3,9 @@
 涵蓋：新視窗、每個工作階段只彈一次、第一天上班後不彈、更新公告不衝突、未解鎖制服試穿與還原、購買（含幣不足）、
 角落頭像重新打開、各尺寸（含 568×320）版面不溢出、「第一天上班」女／男與「我的地勤 → 制服」照舊。
 工作階段＝同一個分頁（sessionStorage 的 fmb_duty_checkin_session）；Playwright 每個 new_context 就是新的工作階段。
+香港 HKG（PR #83）加入後共 6 條航線。手機航班列是 height:auto＋line-height:normal，列高會隨字型度量變動：Google Fonts（Huninn）
+沒載到時 Linux Chromium 會改用 Noto Sans CJK 等替代字型，列會變高。手機橫屏因此採方案 B：航班表可以捲動，驗證「能乾淨捲動、
+捲動後每一列 100% 顯示、列之間不重疊、文字不裁切、『開始登機作業』不用捲動就看得到」，不依賴首屏剛好塞滿；封鎖 Google Fonts 時也應全數通過。
 """
 import asyncio, os, sys, json
 from playwright.async_api import async_playwright
@@ -59,6 +62,7 @@ async def to_select(pg):
 #      接著把筆畫「捲到最近的可見位置」（等同 scrollIntoView nearest）再往外檢查，所以捲動容器本身被外層祖先裁掉仍會被抓到。
 #    - position: absolute 時跳過到包含塊之間的非定位祖先（它們不裁切這個元素）；遇到 position: fixed 之後只看 viewport。
 #    最後筆畫要在 viewport 內。
+SEL_TEXT = '.fb-head > span, .fb-row, .fb-row > span, .topbar .sheet-tag, .ck-entry-label, .topbar .wallet2, .sd .u-start, .sd-missions-head'
 TEXT_SEL = '.ck-uni-name, .ck-uni-state, .ck-tag, .ck-buy-text, .ck-note, .ck-g, .ck-confirm, .ck-buy-btn, .ev2-title, .ck-wallet'
 TEXT_CLIP_JS = r"""
  const inkCv = document.createElement('canvas').getContext('2d');
@@ -154,9 +158,49 @@ LAYOUT = """() => { /*TEXT_CLIP*/ const TEXT_SEL = '__TEXT_SEL__'; const f = doc
    out.rowH = rows.length ? +R(rows[0]).b.toFixed(0) - +R(rows[0]).t.toFixed(0) : 0;
    const st = document.querySelector('.sd .u-start').getBoundingClientRect(); out.startVisible = st.top >= fr.top && st.bottom <= fr.bottom + 1;
    out.legacyBar = !!document.querySelector('.duty-look, [data-duty-staff], [data-duty-uniform]');
+   const on = document.querySelector('.fb-row.on'); out.selFrac = on ? out.rowFrac[rows.indexOf(on)] : null; out.selText = on && on.textContent.trim();
+   const sd = document.querySelector('.sd-scroll'), m = document.querySelector('.sd-missions');
+   if (sd && m) { const q = sd.getBoundingClientRect(), hh = m.querySelector('.sd-missions-head').getBoundingClientRect(); out.missionsHeadVisible = hh.top >= q.top - 0.5 && hh.bottom <= q.bottom + 0.5; }
+   // 選航班的文字（航班表每一欄、頂列、開始按鈕）用同一套筆畫裁切判定；航班表是捲動容器，捲得到的列算看得到，捲動後的完整度另見 SCROLL
+   if (!d) out.selTextOut = [...document.querySelectorAll(SEL_TEXT)].flatMap(textClipped);
  }
  return out; }"""
-LAYOUT = LAYOUT.replace('/*TEXT_CLIP*/', TEXT_CLIP_JS).replace('__TEXT_SEL__', TEXT_SEL)
+LAYOUT = LAYOUT.replace('/*TEXT_CLIP*/', TEXT_CLIP_JS + f" const SEL_TEXT = '{SEL_TEXT}';").replace('__TEXT_SEL__', TEXT_SEL)
+
+# 方案 B（PR #83，香港第 6 條航線）：逐列 scrollIntoView（只捲 .fids-board 本身），量該列在航班表可視區內的比例，並在捲到的位置
+# 實際點擊測試（elementFromPoint）與筆畫裁切判定；同時確認頁面／畫面框沒有跟著捲、「開始登機作業」仍在畫面內、
+# 各列之間與標題列沒有重疊；最後把右欄 .sd-scroll 捲到「本班任務」量完整度。桌機也跑（桌機不需捲動，結果應同樣全過）
+SCROLL = """() => { /*TEXT_CLIP*/ const fb = document.querySelector('.fids-board'); const frame = document.querySelector('.frame'); const fr = frame.getBoundingClientRect();
+ const rows = [...document.querySelectorAll('.fb-row')]; const cs = getComputedStyle(fb);
+ const out = { overflowY: cs.overflowY, scroll: [fb.scrollHeight, fb.clientHeight], reach: [], hit: [], textOut: [], overlap: [], pageMoved: false, startHidden: [] };
+ const inView = (q) => { const b = fb.getBoundingClientRect(); return +(Math.max(0, Math.min(q.bottom, b.bottom - 2) - Math.max(q.top, b.top)) / q.height).toFixed(2); };
+ const st = () => { const r = document.querySelector('.sd .u-start').getBoundingClientRect(); return r.top >= fr.top && r.bottom <= fr.bottom + 1; };
+ const hit = (e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t); };
+ for (const rw of rows) { rw.scrollIntoView({ block: 'center', inline: 'nearest' }); // center：前幾列靠上、最後幾列會停在捲到底，量「最多能露出多少」
+   out.reach.push(inView(rw.getBoundingClientRect())); out.hit.push(hit(rw));
+   out.textOut.push(...[rw, ...rw.children].flatMap(textClipped));
+   if (window.scrollX || window.scrollY || document.scrollingElement.scrollTop || frame.scrollTop) out.pageMoved = true;
+   if (!st()) out.startHidden.push(rw.textContent.trim()); }
+ fb.scrollTop = fb.scrollHeight; out.atBottom = inView(rows[rows.length - 1].getBoundingClientRect()); out.maxScrollTop = fb.scrollTop;
+ const boxes = [document.querySelector('.fb-head'), ...rows].map((e) => e.getBoundingClientRect());
+ for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j]; if (a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.overlap.push(i + '/' + j); }
+ fb.scrollTop = 0;
+ const sd = document.querySelector('.sd-scroll'), m = document.querySelector('.sd-missions');
+ if (sd && m) { m.scrollIntoView({ block: 'nearest' }); const a = m.getBoundingClientRect(), q = sd.getBoundingClientRect(); out.missionsReach = +(Math.max(0, Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top)) / a.height).toFixed(2); out.startAfterMissions = st(); sd.scrollTop = 0; }
+ if (window.scrollX || window.scrollY || frame.scrollTop) out.pageMoved = true;
+ return out; }""".replace('/*TEXT_CLIP*/', TEXT_CLIP_JS)
+
+N_ROUTES = 6  # 東京、首爾、香港、曼谷、巴黎、紐約
+
+def scroll_checks(label, S):
+    check(f'{label}：航班表可捲動（overflow-y 為 auto/scroll）或不需捲動', S['overflowY'] in ('auto', 'scroll') or S['scroll'][0] <= S['scroll'][1] + 1, (S['overflowY'], S['scroll'], S['maxScrollTop']))
+    check(f'{label}：捲動後每一條航線列（共 {N_ROUTES} 條）都能 100% 可見', len(S['reach']) == N_ROUTES and all(v >= 0.99 for v in S['reach']) and S['atBottom'] >= 0.99, (S['reach'], S['atBottom']))
+    check(f'{label}：捲到的每一條航線列都點得到（沒被擋住）', len(S['hit']) == N_ROUTES and all(S['hit']), S['hit'])
+    check(f'{label}：捲動航班表時頁面／畫面框不跟著捲', not S['pageMoved'])
+    check(f'{label}：航班列之間與標題列沒有重疊', not S['overlap'], S['overlap'])
+    check(f'{label}：捲動後航班列文字筆畫都在自己的框內（沒有被裁切）', not S['textOut'], S['textOut'])
+    check(f'{label}：捲動航班表時「開始登機作業」始終不用捲動就看得到', not S['startHidden'], S['startHidden'])
+    check(f'{label}：捲動右欄後「本班任務」100% 可見，且「開始登機作業」仍在畫面內', (S.get('missionsReach') or 0) >= 0.99 and S.get('startAfterMissions'), (S.get('missionsReach'), S.get('startAfterMissions')))
 
 def dialog_layout_checks(label, L, mob):
     check(f'{label}：頁面沒有溢出（無捲軸）', not L['docOX'])
@@ -178,9 +222,18 @@ def select_layout_checks(label, L, mob):
     check(f'{label}：角落頭像入口在畫面內', L['entryInFrame'], L['entry'])
     check(f'{label}：角落頭像不擋航線列表、開始按鈕、返回、標題、遊戲幣', not L['entryOverlap'], L['entryOverlap'])
     check(f'{label}：標題不與返回／遊戲幣重疊', not L['titleOverlap'], L['titleOverlap'])
-    check(f'{label}：每條航線列與「開始登機作業」都點得到（沒被擋住）', all(L['rowsHit']) and L['startHit'], (L['rowsHit'], L['startHit']))
-    check(f'{label}：5 條航班完整可見', L['rowsVisible'] == 5, f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
-    check(f'{label}：「開始登機作業」完整可見', L['startVisible'])
+    check(f'{label}：航班表含香港共 {N_ROUTES} 條', L['rows'] == N_ROUTES, L['rows'])
+    if mob:
+        # 手機橫屏：方案 B。首屏只要求「目前選取的航線」完整，其餘由捲動檢查（scroll_checks）驗證每一列都能 100% 顯示與點擊
+        check(f'{label}：目前選取的航線列首屏完整可見', (L.get('selFrac') or 0) >= 0.98, (L.get('selText'), L.get('selFrac'), L['rowFrac']))
+        check(f'{label}：首屏完整可見的航線列都點得到（沒被擋住）', all(h for h, f in zip(L['rowsHit'], L['rowFrac']) if f > 0.98) and L['startHit'], (L['rowsHit'], L['rowFrac'], L['startHit']))
+    else:
+        check(f'{label}：全部 {N_ROUTES} 條航班完整可見（桌機不需捲動）', L['rowsVisible'] == L['rows'], f"{L['rowsVisible']}/{L['rows']} frac={L['rowFrac']}")
+        check(f'{label}：每條航線列與「開始登機作業」都點得到（沒被擋住）', all(L['rowsHit']) and L['startHit'], (L['rowsHit'], L['startHit']))
+    check(f'{label}：「開始登機作業」不用捲動就完整可見', L['startVisible'])
+    # 「本班任務」每班隨機抽，文字長度不同，首屏比例不是穩定基準：標題首屏完整可見，捲動右欄後整個任務區 100% 可見（scroll_checks）
+    check(f'{label}：右欄「本班任務」標題首屏完整可見', L.get('missionsHeadVisible'))
+    check(f'{label}：選航班文字筆畫都在自己的框內（航班表、頂列、開始按鈕，沒有被裁切）', not L['selTextOut'], L['selTextOut'])
     if mob:
         check(f'{label}：角落頭像觸控範圍 ≥ 44 CSS px', L['entryCss'][0] >= 44 and L['entryCss'][1] >= 44, L['entryCss'])
 
@@ -362,6 +415,11 @@ async def main():
             L = await pg.evaluate(LAYOUT)
             select_layout_checks(f'F 選航班 {w}×{h}', L, mob)
             await pg.screenshot(path=OUT + f'select_{w}x{h}.png')
+            scroll_checks(f'F 選航班 {w}×{h}', await pg.evaluate(SCROLL))
+            if mob:  # 捲到底的樣子（第 6 條完整）也存一張
+                await pg.evaluate("document.querySelector('.fids-board').scrollTop = 1e6"); await pg.wait_for_timeout(150)
+                await pg.screenshot(path=OUT + f'select_scrolled_{w}x{h}.png')
+                await pg.evaluate("document.querySelector('.fids-board').scrollTop = 0"); await pg.wait_for_timeout(100)
             await tap(pg, '[data-ui="checkin-entry"]', mob); await pg.wait_for_timeout(400)
             check(f'F {w}×{h}：點角落頭像重新打開', await dlg_open(pg))
             check(f'F {w}×{h}：沒有 JS 錯誤', not errs, errs)

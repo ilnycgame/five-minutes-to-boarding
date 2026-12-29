@@ -8,6 +8,14 @@ SV={'xp':2000,'flights':20,'coins':100,'tutorialSeen':True,'tutorial':'done','st
 SIZES=[(667,375,True),(740,360,True),(844,390,True),(896,414,True),(932,430,True),(1280,720,False)]
 ALL=['pax_business','pax_vacation','pax_family','pax_rush','pax_special','pax_foreign','pax_lost','v5_pax_businesswoman','v5_pax_tourist','v5_pax_parent_child','stroller_family','v5_pax_late','v5_pax_senior','v5_pax_accessibility']
 CASES=[('v5_pax_accessibility','x'),('v5_pax_accessibility',None)]+[(a,'x') for a in ALL if a!='v5_pax_accessibility']
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 async def main():
   res={}
   async with async_playwright() as p:
@@ -17,7 +25,7 @@ async def main():
       await pg.goto('file://'+SRC+'?speed=1.001'); await pg.evaluate("s=>{localStorage.setItem('fmb_save_v1',JSON.stringify(s));localStorage.setItem('fmb_seen_notice_stable','9.9.9');localStorage.setItem('fmb_seen_notice_beta','9.9.9')}",SV)
       await pg.reload(); await pg.wait_for_timeout(300)
       if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
-      await pg.click('text=開始值勤'); await pg.click('.fb-row:has-text("東京")'); await pg.click('text=開始登機作業')
+      await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.click('.fb-row:has-text("東京")'); await pg.click('text=開始登機作業')
       await pg.wait_for_function("()=>window.__fmb&&__fmb.pax.some(p=>p.state==='counter')")
       for sp,ft in CASES+[('pax_foreign',None)]:
         await pg.evaluate("([sp,ft])=>{const c=__fmb.pax.find(p=>p.state==='counter');c.sprite=sp;c.featuredTitle=ft||undefined;if(sp==='pax_foreign')c.need='language';else if(sp.includes('access')||sp==='pax_special')c.need='elderly';__fmb.paused=true;}",[sp,ft]); await pg.wait_for_timeout(250)

@@ -11,6 +11,14 @@ os.makedirs(OUT, exist_ok=True)
 TOP = {'xp': 99999, 'flights': 80, 'coins': 500, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'wheelchairTutorial': 'done'}
 LOW = {'xp': 0, 'flights': 1, 'coins': 0, 'tutorialSeen': True, 'tutorial': 'done'}
 P = F = 0
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def check(n, c, info=''):
     global P, F
     print(('PASS ' if c else 'FAIL ') + n + ('' if c else '  ' + json.dumps(info, ensure_ascii=False))); P += bool(c); F += (not c)
@@ -28,7 +36,7 @@ async def open_select(b, src, save, w, h):
     await pg.goto('file://' + src); await pg.evaluate("s => { localStorage.setItem('fmb_save_v1', JSON.stringify(s)); localStorage.setItem('fmb_seen_notice_stable', '9.9.9'); localStorage.setItem('fmb_seen_notice_beta', '9.9.9'); }", save)
     await pg.reload(); await pg.wait_for_timeout(300)
     if await pg.locator('.cl-close').count(): await pg.click('.cl-close')
-    await pg.click('text=開始值勤'); await pg.wait_for_timeout(350)
+    await pg.click('text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(350)
     return ctx, pg, errs
 async def main():
     async with async_playwright() as p:

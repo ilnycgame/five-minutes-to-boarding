@@ -13,7 +13,7 @@ const rec = (dest: string, flightNo: string, stars: number, score: number): Flig
 // #11 各航線最佳
 {
   const b = routeBests({ best: {}, records: [] });
-  ok('五條航線都列出', b.length === 5 && b.map((x) => x.city).join() === '東京,首爾,曼谷,巴黎,紐約', b.map((x) => x.city));
+  ok('六條航線都列出（含香港，排在首爾與曼谷之間）', b.length === 6 && b.map((x) => x.city).join() === '東京,首爾,香港,曼谷,巴黎,紐約', b.map((x) => x.city));
   ok('沒玩過：0 星、沒有最高分、標為未值勤', b.every((x) => x.stars === 0 && x.bestScore === null && !x.played), b);
 }
 {

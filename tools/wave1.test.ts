@@ -8,7 +8,7 @@ import { personasForIssue } from '../src/personas';
 import {
   planJfkSecCheck, shouldStartSecCheck, startSecCheck, isSecCheckActive,
   secCheckRemainSec, scanDurationForSecCheck, jfkLastMinReminderStep,
-  isJfkUrgentLastMin, isBagDutyEvent, hasAllRoutesThreeStars, JFK_SEC_CHECK,
+  isJfkUrgentLastMin, isBagDutyEvent, threeStarRouteCount, distinctRoutesFlown, ROUTE_MILESTONES, JFK_SEC_CHECK,
 } from '../src/wave1';
 import type { FlightResult } from '../src/types';
 
@@ -18,8 +18,8 @@ const ok = (name: string, cond: boolean, info = '') => {
   if (!cond) fail++;
 };
 
-// 1. 五條航線特色標籤與事件權重傾斜
-ok('五條航線皆有非空白的特色標籤 trait', DESTS.length === 5 && DESTS.every((d) => typeof d.trait === 'string' && d.trait.trim().length > 0));
+// 1. 各航線特色標籤與事件權重傾斜
+ok('所有航線（含香港共 6 條）皆有非空白的特色標籤 trait', DESTS.length === 6 && DESTS.every((d) => typeof d.trait === 'string' && d.trait.trim().length > 0));
 const byId = Object.fromEntries(DESTS.map((d) => [d.id, d]));
 ok('東京／紐約 lostPass 權重高於巴黎', (byId.tyo.weights.lostPass || 0) >= 3 && (byId.nyc.weights.lostPass || 0) >= 3 && (byId.tyo.weights.lostPass || 0) > (byId.par.weights.lostPass || 0));
 ok('首爾／曼谷 dutyFree 權重高於巴黎與紐約', (byId.sel.weights.dutyFree || 0) >= 3 && (byId.bkk.weights.dutyFree || 0) >= 3 && (byId.sel.weights.dutyFree || 0) > (byId.par.weights.dutyFree || 0) && (byId.bkk.weights.dutyFree || 0) > (byId.nyc.weights.dutyFree || 0));
@@ -99,11 +99,28 @@ ok('【JFK 終局守門員】需在紐約二次抽檢期間零失誤通關 >= 3 
   !ach.jfk_gatekeeper.check(baseResult({ dest: byId.par, jfkSecCheckBoarded: 3, jfkSecCheckMistakes: 0 }), s0) &&
   ach.jfk_gatekeeper.check(baseResult({ dest: byId.nyc, jfkSecCheckBoarded: 3, jfkSecCheckMistakes: 0 }), s0),
 );
-ok('【跨洲全制霸】需五條航線皆拿過 3 星（區別於飛遍五條航線）',
-  !hasAllRoutesThreeStars({ tyo: 3, sel: 3, bkk: 3, par: 3, nyc: 2 }) &&
-  hasAllRoutesThreeStars({ tyo: 3, sel: 3, bkk: 3, par: 3, nyc: 3 }) &&
+ok('【跨洲全制霸】固定里程碑：5 條不同航線拿過 3 星（區別於飛遍五條航線）',
+  ROUTE_MILESTONES.THREE_STAR_5 === 5 &&
+  threeStarRouteCount({ tyo: 3, sel: 3, bkk: 3, par: 3, nyc: 2 }) === 4 &&
+  threeStarRouteCount({ tyo: 3, sel: 3, hkg: 3, bkk: 3, par: 3, nyc: 3 }) === 6 &&
+  threeStarRouteCount(undefined) === 0 &&
+  // 原本 5 條全 3 星的存檔仍解鎖（香港沒玩過也一樣）
+  ach.transcontinental_master.check(baseResult({}), { ...s0, best: { tyo: 3, sel: 3, bkk: 3, par: 3, nyc: 3 } }) &&
+  // 任 5 條不同航線 3 星即解鎖（含香港、少一條原本航線）
+  ach.transcontinental_master.check(baseResult({}), { ...s0, best: { tyo: 3, sel: 3, hkg: 3, bkk: 3, par: 3, nyc: 2 } }) &&
+  ach.transcontinental_master.check(baseResult({}), { ...s0, best: { tyo: 3, hkg: 3, bkk: 3, par: 3, nyc: 3 } }) &&
+  // 只有 4 條 3 星不解鎖
   !ach.transcontinental_master.check(baseResult({}), { ...s0, best: { tyo: 3, sel: 3, bkk: 3, par: 3, nyc: 2 } }) &&
-  ach.transcontinental_master.check(baseResult({}), { ...s0, best: { tyo: 3, sel: 3, bkk: 3, par: 3, nyc: 3 } }),
+  !ach.transcontinental_master.check(baseResult({}), { ...s0, best: { tyo: 3, sel: 3, hkg: 3, bkk: 3, par: 2, nyc: 2 } }),
+);
+ok('【飛遍三條／五條航線】固定里程碑：以不同航線數判定（重複 id 只算一次）',
+  ROUTE_MILESTONES.WORLD_3 === 3 && ROUTE_MILESTONES.WORLD_5 === 5 &&
+  distinctRoutesFlown(['tyo', 'tyo', 'sel']) === 2 && distinctRoutesFlown(undefined) === 0 &&
+  !ach.world_3.check(baseResult({}), { ...s0, stats: { ...s0.stats, routes: ['tyo', 'sel', 'tyo', 'sel'] } }) &&
+  ach.world_3.check(baseResult({}), { ...s0, stats: { ...s0.stats, routes: ['tyo', 'sel', 'hkg'] } }) &&
+  !ach.world.check(baseResult({}), { ...s0, stats: { ...s0.stats, routes: ['tyo', 'sel', 'hkg', 'bkk', 'bkk'] } }) &&
+  ach.world.check(baseResult({}), { ...s0, stats: { ...s0.stats, routes: ['tyo', 'sel', 'bkk', 'par', 'nyc'] } }) &&
+  ach.world.check(baseResult({}), { ...s0, stats: { ...s0.stats, routes: ['tyo', 'sel', 'hkg', 'bkk', 'par'] } }),
 );
 
 // 舊版 localStorage 存檔（沒有 stats.lostPassHelped）應乾淨相容

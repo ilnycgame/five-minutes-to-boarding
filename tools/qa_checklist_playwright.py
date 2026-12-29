@@ -2,6 +2,14 @@ import asyncio, json, random
 from playwright.async_api import async_playwright
 BASE='file:///home/claude/fmb/dist/index.html'
 results=[]
+async def pass_checkin(pg):
+    """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
+    進到的是「第一天上班」或舊版建置（沒有這個視窗）時什麼都不做"""
+    try: await pg.wait_for_selector('.fids-board, .tut-intro', timeout=3000)
+    except Exception: pass
+    if await pg.locator('[data-ui="checkin-confirm"]').count():
+        await pg.click('[data-ui="checkin-confirm"]'); await pg.wait_for_timeout(150)
+
 def ok(name, cond, info=''): results.append((name, bool(cond), info)); print(('PASS' if cond else 'FAIL'), name, info)
 async def safe(pg, sel):
     try: await pg.click(sel, timeout=1200)
@@ -10,7 +18,7 @@ async def start(pg, save, dest='東京', speed=4):
     await pg.goto(f'{BASE}?speed={speed}'); await pg.wait_for_timeout(200)
     await pg.evaluate(f"localStorage.setItem('fmb_save_v1', {json.dumps(json.dumps(save)) if not isinstance(save,str) else json.dumps(save)})")
     await pg.reload(); await pg.wait_for_timeout(400)
-    await safe(pg,'text=開始值勤'); await pg.wait_for_timeout(200)
+    await safe(pg,'text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(200)
     await safe(pg, f'.fb-row:has-text("{dest}")'); await safe(pg,'text=開始登機作業'); await pg.wait_for_timeout(600)
     if await pg.locator('.tut2').count():
         for _ in range(3): await safe(pg,'.tut2 .u-start'); await pg.wait_for_timeout(100)
@@ -123,7 +131,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE+'?speed=10'); await pg.wait_for_timeout(200)
         await pg.evaluate("localStorage.setItem('fmb_save_v1', JSON.stringify({coins:500,xp:300,tutorialSeen:true}))"); await pg.reload(); await pg.wait_for_timeout(400)
-        await safe(pg,'text=開始值勤'); await pg.wait_for_timeout(200)
+        await safe(pg,'text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(200)
         locked = await pg.locator('.fb-row.locked').count()
         await safe(pg,'.fb-row:has-text("巴黎")'); await pg.wait_for_timeout(100)
         title = await pg.locator('.sd-title').inner_text()
@@ -152,7 +160,7 @@ async def main():
         ok('12 設定：音效開關切換並存檔', sfx is False and sfx2 is True)
         await safe(pg,'.back2'); await safe(pg,'text=航班紀錄'); await pg.wait_for_timeout(200)
         ok('12 航班紀錄頁可開啟', await pg.locator('.rec-list').count() == 1)
-        await safe(pg,'.back2'); await safe(pg,'text=開始值勤'); await safe(pg,'text=開始登機作業'); await pg.wait_for_timeout(700)
+        await safe(pg,'.back2'); await safe(pg,'text=開始值勤'); await pass_checkin(pg); await safe(pg,'text=開始登機作業'); await pg.wait_for_timeout(700)
         await safe(pg,'.hpause'); await pg.wait_for_timeout(200)
         p1 = await pg.locator('.pause2').count()
         await safe(pg,'text=繼續值勤'); await pg.wait_for_timeout(200)
@@ -167,7 +175,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE+'?speed=12'); await pg.wait_for_timeout(200)
         await pg.evaluate("localStorage.setItem('fmb_save_v1', JSON.stringify({xp:5000,tutorialSeen:true}))"); await pg.reload(); await pg.wait_for_timeout(400)
-        await safe(pg,'text=開始值勤'); await safe(pg,'.fb-row:has-text("東京")'); await safe(pg,'text=開始登機作業')
+        await safe(pg,'text=開始值勤'); await pass_checkin(pg); await safe(pg,'.fb-row:has-text("東京")'); await safe(pg,'text=開始登機作業')
         done=0
         for flight in range(3):
             for i in range(900):
@@ -228,7 +236,7 @@ async def main():
             await pg.evaluate("v => localStorage.setItem('fmb_save_v1', v)", sv if isinstance(sv,str) else json.dumps(sv))
             await pg.reload(); await pg.wait_for_timeout(500)
             home = await pg.locator('.home-badges').count()
-            await safe(pg,'text=開始值勤'); await pg.wait_for_timeout(200); await safe(pg,'text=開始登機作業'); await pg.wait_for_timeout(500)
+            await safe(pg,'text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(200); await safe(pg,'text=開始登機作業'); await pg.wait_for_timeout(500)
             if await pg.locator('.tut2').count():
                 for _ in range(3): await safe(pg,'.tut2 .u-start'); await pg.wait_for_timeout(80)
             ingame = await pg.locator('.hud2').count()
@@ -240,7 +248,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE+'?speed=4'); await pg.wait_for_timeout(200)
         await pg.evaluate("localStorage.setItem('fmb_save_v1', JSON.stringify({tutorialSeen:true}))"); await pg.reload(); await pg.wait_for_timeout(400)
-        await pg.tap('text=開始值勤'); await pg.wait_for_timeout(200); await pg.tap('text=開始登機作業'); await pg.wait_for_timeout(1500)
+        await pg.tap('text=開始值勤'); await pass_checkin(pg); await pg.wait_for_timeout(200); await pg.tap('text=開始登機作業'); await pg.wait_for_timeout(1500)
         await pg.tap('.u-scan'); await pg.wait_for_timeout(1200)
         scanned = await pg.evaluate("() => !!__fmb.pax.find(p=>p.state==='counter'||p.boarded)?.scanned")
         h = await pg.evaluate("() => { const r = document.querySelector('.act-grid .ubtn, .act2 .ubtn').getBoundingClientRect(); return Math.round(r.height); }")
