@@ -716,7 +716,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       else if (p.state === 'waiting') p.patience = clamp(p.patience - dt * 0.35);
       if (p.state === 'queue' || p.state === 'counter' || p.state === 'waiting') {
         // V6：已查出異常尚未解決、或在候機區等候時，表情至少是「焦急」（耐心耗盡仍為「生氣」）
-        const troubled = (p.scanned && !!p.issue && p.status === 'pending') || p.state === 'waiting';
+        // 札幌冬旅新手被空服員退回、尚未重新處理（未掃描也算）：保持焦急，處理後（issue 清除）恢復
+        const troubled = (p.scanned && !!p.issue && p.status === 'pending') || p.state === 'waiting' || (!!p.bounced && !!p.issue && p.status === 'pending');
         if (p.expr !== 'thankful' && p.expr !== 'confused') p.expr = p.patience < 30 ? 'angry' : p.patience < 58 || p.kind === 'rush' || troubled ? 'anxious' : 'neutral';
         if (p.state === 'queue' && p.patience < 30 && !p.line) p.line = '還要排多久啊……';
       }
@@ -736,8 +737,12 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       // 札幌冬旅新手：直接放行後在空橋口被空服員退回 → 回到隊伍最前面（櫃檯旅客之後），掃描後事件卡重開
       // 延長登機中仍會退回（延長登機因此拉長）；停止登機進入關艙流程或已結算則不再退回（見 winterCarry.ts）
       if (p.bounceAt !== undefined && applyWinterBounce(p, { t: g.t, ended: g.ended, closed: !!g.gateClose, order: g.order, pax: g.pax, served: g.served })) {
-        p.line = WINTER_CARRY.BOUNCE_LINE; p.lineUntil = performance.now() + WINTER_CARRY.BOUNCE_LINE_MS;
+        // 退回台詞一直保留到他上櫃檯（排隊／櫃檯泡泡不看 lineUntil）
+        p.line = WINTER_CARRY.BOUNCE_LINE;
         g.log.push(`${p.name}：置物櫃塞不下，空服員從空橋口請回登機門`);
+        // 立刻提示（櫃檯旅客正在說話、或極小螢幕排隊時不顯示退回泡泡，也一定看得到）；事件視窗開著就等關閉後顯示
+        const msg = { text: WINTER_CARRY.BOUNCE_FB.replace('{name}', p.name), tone: 'info' as const };
+        if (g.modal) g.pendingFb = msg; else showFb(msg.text, msg.tone, 'staff', WINTER_CARRY.BOUNCE_FB_MS);
       }
       if (p.state === 'waiting' && p.returnAt !== undefined && g.t >= p.returnAt) {
         p.state = 'queue'; p.returnAt = undefined; g.order.set(p.id, g.nextOrder++);
@@ -1025,7 +1030,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     switch (m.outcome) {
       case 'resolve':
         resolvePax(p);
-        p.note = ({ scanFail: '人工核對完成，登機資格已確認', dupSeat: `座位已調整為 ${p.seat}`, bigBag: '行李問題已處理，符合規定', seatChange: '座位已依系統處理', late: '查驗完成，仍在登機時間內', transferRush: '第二段登機證與轉機時間已核對', lostPass: '電子登機證已核對完成', dutyFree: '免稅品攜帶已確認符合規定' } as Record<string, string>)[ev] || '異常已解決';
+        p.note = ({ scanFail: '人工核對完成，登機資格已確認', dupSeat: `座位已調整為 ${p.seat}`, bigBag: '行李問題已處理，符合規定', seatChange: '座位已依系統處理', late: '查驗完成，仍在登機時間內', transferRush: '第二段登機證與轉機時間已核對', lostPass: '電子登機證已核對完成', dutyFree: '免稅品攜帶已確認符合規定', winterCarry: '手提件數已處理，符合規定' } as Record<string, string>)[ev] || '異常已解決';
         if (ev === 'dupSeat' || (ev === 'seatChange' && good === 'best')) p.seat = `${Math.floor(rnd(3, 42))}${'ABCDEFGHJK'[Math.floor(rnd(0, 10))]}`;
         if (ev === 'dupSeat') p.note = `座位已調整為 ${p.seat}`;
         showFb('問題已解決。請再確認登機組別，完成登機流程。', 'info', 'staff', 2600);
@@ -1625,7 +1630,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               <div className={`ev2-result r-${modal.opt!.good}`}>
                 <div className="ev-rlabel">{{ best: '處理得很好！', ok: '還可以', bad: '不太理想', violation: '違反規範' }[modal.opt!.good]}</div>
                 <p>{modal.opt!.result}</p>
-                {modal.kind === 'pax' && <p className="next-step">{{ resolve: '下一步：問題已解決，請確認登機組別後按「確認登機」。', repack: '', refer: '下一步：協助人員陪同旅客登機。', hold: '下一步：旅客到候機區等候，狀況處理好後會回到櫃檯。', redirect: '下一步：旅客前往正確的登機門。', deny: '下一步：旅客改搭下一班，這班無法登機。', stay: '下一步：問題尚未解決，請重新選擇處理方式。', retry: '', none: '' }[modal.outcome || 'none']}</p>}
+                {modal.kind === 'pax' && <p className="next-step">{{ resolve: '下一步：問題已解決，請確認登機組別後按「確認登機」。', repack: '', refer: '下一步：協助人員陪同旅客登機。', hold: '下一步：旅客到候機區等候，狀況處理好後會回到櫃檯。', redirect: '下一步：旅客前往正確的登機門。', deny: '下一步：旅客改搭下一班，這班無法登機。', stay: '下一步：問題尚未解決，請重新選擇處理方式。', pass: '下一步：旅客直接進空橋登機；置物櫃若塞不下，空服員可能會把他請回登機門。', retry: '', none: '' }[modal.outcome || 'none']}</p>}
               </div>
               <button className={`ubtn u-board wide${tcls('eventContinue')}`} onClick={closeResult}><Glyph name="check" />繼續</button>
             </>)}
@@ -1693,7 +1698,7 @@ function PaxSprite({ p, pos, active, showLine, onTap, inspected }: { p: Pax; pos
   const x = entered ? pos.x : -300;
   const fast = p.state === 'boarding' || p.state === 'leaving';
   return (
-    <div className={`pax2 ${walking ? 'walking' : ''} ${active ? 'active' : ''} ${inspected ? 'inspected' : ''} ${p.expr === 'angry' ? 'angry' : ''} ${p.featured === TRANSFER_RUSH.ID ? 'pax-hkg-transfer' : ''} ${p.featured === WINTER_CARRY.ID && p.line === WINTER_CARRY.BOUNCE_LINE ? 'pax-cts-bounce' : ''}`}
+    <div className={`pax2 ${walking ? 'walking' : ''} ${active ? 'active' : ''} ${inspected ? 'inspected' : ''} ${p.expr === 'angry' ? 'angry' : ''} ${p.featured === TRANSFER_RUSH.ID ? 'pax-hkg-transfer' : ''} ${p.featured === WINTER_CARRY.ID && p.line === WINTER_CARRY.BOUNCE_LINE ? 'pax-cts-bounce' : ''} ${p.featured === WINTER_CARRY.ID && p.line === ISSUE_LINE.winterCarry ? 'pax-cts-open' : ''}`}
       style={{ transform: `translate(${x}px, ${pos.y}px) scale(${pos.s})`, opacity: pos.op, zIndex: pos.z, transition: `transform ${fast ? 1.7 : 1.15}s linear, opacity ${fast ? 1.5 : 0.4}s ease ${fast ? '0.3s' : '0s'}` }}
       onClick={onTap}>
       <div className="pax2-inner">
