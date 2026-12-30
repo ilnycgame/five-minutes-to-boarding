@@ -2295,20 +2295,27 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .game2 .fc-card.mini.mini, .m960.tiny .game2 .fc-card.mini.mini { width: max-content; max-width: var(--fcw); min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 6px; row-gap: 2px; padding: 2px 4px 2px 6px; border-radius: 14px; }
 .m960.tiny .game2 .fc-card.mini.mini.open { width: var(--fcw); }
 .m960 .game2 .fc-card.mini.mini.open { width: var(--fcw); }
-.m960 .game2 .fc-card.mini.mini > .fc-head { order: 0; flex: 1 0 auto; display: flex; align-items: center; gap: 2px; min-height: var(--tap); padding: 0 2px; }
+.m960 .game2 .fc-card.mini.mini > .fc-head { order: 0; flex: 0 0 auto; display: flex; align-items: center; gap: 2px; min-height: var(--tap); padding: 0 2px; }
 .m960 .game2 .fc-card.mini.mini > .fc-head > b { padding: 2px 8px; font-size: max(14px, var(--fmin)); }
 .m960 .game2 .fc-card.mini.mini > .fc-head > .fc-num { display: inline; font-size: max(15px, var(--fbody, 15px)); font-weight: 900; color: #45556C; white-space: nowrap; }
 .m960 .game2 .fc-card.mini.mini > .fc-head > .fc-num em { font-size: inherit; line-height: 1; }
 .m960 .game2 .fc-card.mini.mini > .fc-head > i { margin-left: 4px; font-size: var(--fmin); }
 .m960 .game2 .fc-card.mini.mini > .fc-head > i::after { content: none; }
-.m960 .game2 .fc-card.mini.mini > .fc-foot { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-end; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-start; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-icbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; flex-direction: row;
-  width: max(32px, var(--tap)); height: max(32px, var(--tap)); min-width: max(32px, var(--tap)); min-height: max(32px, var(--tap)); padding: 0; border-radius: 999px; overflow: visible; }
+  /* --tap 換算後 = 44 CSS px；0.75 倍 ≈ 33 CSS px（點擊範圍 ≥ 32 CSS px），視覺上比原本的大按鈕小很多 */
+  width: calc(var(--tap) * .75); height: calc(var(--tap) * .75); min-width: calc(var(--tap) * .75); min-height: calc(var(--tap) * .75); padding: 0; border-radius: 999px; overflow: visible; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-icbtn svg { width: 62%; height: 62%; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-spk:disabled { filter: grayscale(1) opacity(.5); box-shadow: 0 0 0 2px #D5D5DD; background: #EEEEF2; color: #8A8A96; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn { background: #F5F1FC; box-shadow: 0 0 0 2px #5B4385; border: 0; }
-.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn .fc-ic { width: 26px; height: 26px; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn .fc-ic { width: 70%; height: 70%; }
 .m960 .game2 .fc-card.mini.mini > .fc-line { order: 2; flex: 1 1 100%; min-width: 0; font-size: var(--fmin); font-weight: 800; color: #4A3A78; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; padding: 0 4px 2px; }
 .m960 .game2 .fc-card.mini.mini > .wc-row { order: 3; flex: 1 1 100%; }
 .m960 .game2 .fc-card.mini.mini > .fc-body { order: 4; flex: 1 1 100%; }
 .m960 .game2 .fc-card.mini.mini .fc-cnt, .m960 .game2 .fc-card.mini.mini .fc-callst { font-size: max(13px, var(--fmin)); font-weight: 800; color: #3C3555; }
 .m960 .game2 .fc-card.mini.mini .fc-why { white-space: normal; overflow: visible; }
+/* 展開詳情時卡片不壓到下方操作區：詳情可捲動，高度上限依尺寸、有輪椅列時再扣一列 */
+.m960 .game2 .fc-card.mini.mini > .fc-body { max-height: 110px; overflow-y: auto; gap: 2px; }
+.m960 .game2 .fc-card.mini.mini:has(> .wc-row) > .fc-body, .m960 .game2 .fc-card.mini.mini:has(> .fc-line) > .fc-body { max-height: 84px; }
+.m960.tiny .game2 .fc-card.mini.mini > .fc-body { max-height: 120px; }
+.m960.tiny .game2 .fc-card.mini.mini:has(> .wc-row) > .fc-body, .m960.tiny .game2 .fc-card.mini.mini:has(> .fc-line) > .fc-body { max-height: 64px; }

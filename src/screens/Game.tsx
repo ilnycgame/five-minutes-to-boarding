@@ -1350,7 +1350,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           const k = g.crew.kind;
           const note = calm && fcNote.current && fcNote.current.until > performance.now() ? fcNote.current.text : null;
           const why = can.ok ? '' : `${g.ot ? '延長登機中' : can.text}${can.waitSec ? `（${can.waitSec} 秒）` : ''}`;
-          const callLabel = can.ok ? `再次廣播（剩 ${left} 次）` : `再次廣播（無法使用：${why}；剩 ${left} 次）`;
+          const leftN = Math.max(0, left);
+          const callLabel = can.ok ? `再次廣播（剩 ${leftN} 次）` : `再次廣播（無法使用：${why}；剩 ${leftN} 次）`;
           const status = !calm ? null : k === 'search' ? `${searchMethodInfo(g.crew.method).shortLabel} ${crewEta(g.crew, g.t, RPG)}秒`
             : g.clue?.result === 'found' && tg ? (tg.boarded ? `${tg.name} 已登機` : `已找到 ${tg.name}，請掃證`)
             : g.clue?.result === 'notFound' && tg ? `沒找到 ${tg.name}`
@@ -1376,8 +1377,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
                 <div className="fc-body">
                   <div className="fc-flight">{dest.flightNo} 飛往{dest.city}・登機門 {g.gate}</div>
                   <div className="fc-cnt">{counts}</div>
-                  <div className="fc-callst">{can.ok ? `可以再次廣播：剩 ${left} 次` : `再次廣播：${why}（剩 ${left} 次）`}</div>
-                  {pending && <div className="fc-why">有協尋線索：按喇叭旁的放大鏡選擇協尋方式。</div>}
+                  <div className="fc-callst">{can.ok ? `可以再次廣播：剩 ${leftN} 次` : `再次廣播：${why}（剩 ${leftN} 次）`}</div>
                   {miss.length ? miss.map((p) => (
                     <div key={p.id} className={`fc-pax ${p.contacted ? 'go' : ''}`}><b>{p.name}</b><span>{p.contacted ? (p.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG ? `已聯繫，約 ${etaSeconds(p, g.t, RPG)} 秒後抵達` : '已聯繫，恐怕趕不上') : '尚未抵達登機門'}</span></div>
                   )) : <div className="fc-pax none">目前沒有尚未抵達登機門的旅客</div>}
