@@ -11,7 +11,7 @@
    - 一般手機尺寸、28 字以內：在卡片右邊、上緣對齊卡片，右緣離地勤 ≤ 12 px，尾巴高度落在地勤的臉（圖片上方 45%）——「在地勤旁邊」；
    - 替代位置（568×320 極小螢幕、超過 28 字的長句）：櫃檯前方、掃描槍下方、地勤下方（右緣不超過地勤右緣）；
    - 所有情況：不碰到地勤（整個人）、最後登機卡片、看得到的旅客泡泡、旅客頭上的 ★、掃描槍、頂部資訊列、下方操作區，
-     在畫面（含安全區）內，文字不裁切；櫃檯旅客泡泡同時出現時仍看得到（不可隱藏），且兩者不重疊。
+     在畫面（含安全區）內，文字不裁切，標籤「地勤（你）」不蓋住任何一行文字；櫃檯旅客泡泡同時出現時仍看得到（不可隱藏），且兩者不重疊。
 3. 桌面 1280×720：地勤平常對話的位置與最後登機以外的時段相同（版面不變）。
 """
 import asyncio, json, os, sys
@@ -77,9 +77,12 @@ GEOM = """() => {
   const view = { x1: Math.max(0, fr.x1) + sl, y1: Math.max(0, fr.y1), x2: Math.min(innerWidth, fr.x2) - sr, y2: Math.min(innerHeight, fr.y2) - sb };
   const hud = [...document.querySelectorAll('.hud2 .hcard, .hud2 .hud-mission, .hud2 button')].filter(vis).map(R);
   const d = q('.dlg'); const body = d && d.querySelector('.dlg-body'); const tx = d && d.querySelector('.dlg-text');
-  let clip = null, lines = 0;
+  let clip = null, lines = 0, tagText = false;
+  const tgEl = d && d.querySelector('.dlg-tag');
   if (tx) { const B = R(body); const rg = document.createRange(); rg.selectNodeContents(tx); const rs = [...rg.getClientRects()];
     lines = new Set(rs.map((r) => Math.round(r.top))).size;
+    // 標籤「地勤（你）」不可蓋住任何一行對話文字
+    if (vis(tgEl)) { const T = R(tgEl); tagText = rs.some((r) => r.width > 0 && r.left < T.x2 && T.x1 < r.right && r.top < T.y2 && T.y1 < r.bottom); }
     clip = rs.some((r) => r.left < B.x1 - .5 || r.right > B.x2 + .5 || r.top < B.y1 - .5 || r.bottom > B.y2 + .5) || tx.scrollWidth > tx.clientWidth + 1 || tx.scrollHeight > tx.clientHeight + 1; }
   const sc = body ? body.getBoundingClientRect().width / body.offsetWidth : 1;
   const bub = [...document.querySelectorAll('.pax2 .bubble2')].filter(vis).map(R);
@@ -89,7 +92,7 @@ GEOM = """() => {
   // .dlg 的外框包含凸出的標籤「地勤（你）」
   const dU = d ? U(R(d), vis(tg) ? R(tg) : null) : null;
   if (dU) { dU.w = dU.x2 - dU.x1; dU.h = dU.y2 - dU.y1; }
-  return { view, hud, dlg: dU, dlgBox: d ? R(d) : null, tag: vis(tg) ? R(tg) : null, paxImg: R(q('.pax2.active .pax2-img')), led: R(q('.counter-led')), body: body ? R(body) : null, cls: d ? d.className : '', text: tx ? tx.textContent : '', clip, lines,
+  return { view, hud, dlg: dU, dlgBox: d ? R(d) : null, tag: vis(tg) ? R(tg) : null, paxImg: R(q('.pax2.active .pax2-img')), led: R(q('.counter-led')), body: body ? R(body) : null, cls: d ? d.className : '', text: tx ? tx.textContent : '', clip, lines, tagText,
     tailY: body ? body.getBoundingClientRect().top + 42 * sc : null,
     bub, star, actBubHidden: !!actBub && getComputedStyle(actBub).visibility === 'hidden', actBub: !!actBub,
     scanner: R(q('.scanner3')), staff: R(q('.staff3')), panel: R(q('.panel2')),
@@ -122,6 +125,7 @@ def common_problems(m):
     if inter(D, m.get('led')): probs.append('counter-led')
     if not inside(D, m['view']): probs.append('off-screen')
     if m['clip']: probs.append('text-clipped')
+    if m.get('tagText'): probs.append('tag-covers-text')
     return probs
 
 def staff_problems(m, expect_beside):
