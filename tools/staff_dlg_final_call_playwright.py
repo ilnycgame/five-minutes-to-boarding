@@ -52,6 +52,18 @@ FC_SETUP = """() => { const g = __fmb; g.late = g.late.filter((l) => !l.unreacha
 NO_ANCHOR = """() => { let n = 0; for (const ss of document.styleSheets) { let rules; try { rules = ss.cssRules; } catch { continue; }
   for (let i = rules.length - 1; i >= 0; i--) { const r = rules[i]; if (r instanceof CSSSupportsRule && /anchor/.test(r.conditionText)) { ss.deleteRule(i); n++; } } } return n; }"""
 WIDE_FONT = """() => { const s = document.createElement('style'); s.textContent = '.dlg-text, .bubble2 { letter-spacing: .02em !important; }'; document.head.appendChild(s); }"""
+# 12/30 Iris「最後登機廣播可以不用那麼長」：手機橫向的最後登機卡片（非 calm）縮窄。量測卡片寬度占畫面比例、資訊是否完整不裁切、「再次廣播」是否可點
+FC_INFO = """() => { const c = document.querySelector('.fc-card'); const f = document.querySelector('.frame'); if (!c) return null;
+  const cb = c.getBoundingClientRect(); const fb = f.getBoundingClientRect();
+  const vis = (e) => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
+  const texts = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head em, .fc-call, .fc-call span, .fc-call small')].filter(vis);
+  const clipped = texts.filter((e) => { const r = e.getBoundingClientRect();
+    return e.scrollWidth > e.clientWidth + 1 || r.left < cb.left - .5 || r.right > cb.right + .5 || r.top < cb.top - .5 || r.bottom > cb.bottom + .5; }).map((e) => e.className || e.tagName);
+  const btn = c.querySelector('.fc-call'); const br = btn.getBoundingClientRect();
+  const hit = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
+  const sc = fb.height / f.offsetHeight;
+  return { ratio: cb.width / fb.width, w: cb.width / sc, h: cb.height / sc, head: c.querySelector('.fc-head')?.innerText || '', btn: btn.innerText, clipped,
+    btnHit: !!hit && btn.contains(hit), btnH: br.height / sc, tap: parseFloat(getComputedStyle(f).getPropertyValue('--tap')) || 44, calm: c.classList.contains('calm') }; }"""
 WC_PENDING = """() => { const g = __fmb; const p = g.pax.find((x) => x.state !== 'counter');
   Object.assign(p, { wcFlow: true, wcBoarded: true, wcChairDone: false }); g.wc = null; return p.id; }"""
 # 櫃檯旅客講話、頭上有 ★（故事旅客），與 Iris 截圖相同
@@ -220,6 +232,13 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
     m0 = await pg.evaluate(GEOM)
     if route == 'bkk': check(f'{tag} 卡片內有輪椅列', 'wc-row' in m0['fcExtra'], m0['fcExtra'])
     if route == 'nyc': check(f'{tag} 卡片內有協尋線索（.fc-clue 或手機版 .fc-bar.s-clue）', m0['fcClue'], {'extra': m0['fcExtra'], 'clue': m0['fcClue']})
+    if route in ('sap', 'bkk'):
+        fi = await pg.evaluate(FC_INFO)
+        # 原本寬度約占畫面 48–53%（568×320 458／960、667×375 510／960、844×390 620／1168 畫布 px）；縮窄後須 ≤ 45%
+        check(f'{tag} 最後登機卡片已縮窄（≤ 畫面寬 45%）', fi and fi['ratio'] <= 0.45, fi)
+        need = ['最後登機', '未抵達'] + ([] if m0['tiny'] else ['場內'])
+        check(f'{tag} 最後登機卡片資訊完整、文字不裁切', fi and all(k in fi['head'] for k in need) and '再次廣播' in fi['btn'] and not fi['clipped'], fi)
+        check(f'{tag}「再次廣播」按鈕可點（沒被蓋住、高度 ≥ 觸控高度）', fi and fi['btnHit'] and fi['btnH'] >= fi['tap'] - 0.5, fi)
     if route == 'sap': check(f'{tag} 櫃檯旅客泡泡與 ★ 出現', talk and len(m0['bub']) >= 1 and len(m0['star']) >= 1, {'bub': m0['bub'], 'star': m0['star']})
     # 1. 廣播泡泡（#88 的位置）
     can = await pg.evaluate("() => { const b = document.querySelector('.fc-call'); return !!b && !b.disabled; }")

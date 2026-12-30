@@ -1640,6 +1640,25 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .fc-card.calm .fc-more { font-size: 0; min-width: var(--tap); }
 .m960.tiny .fc-card.calm .fc-more::after { content: '▾'; font-size: var(--fmin); }
 .m960.tiny .fc-card.calm.open .fc-more::after { content: '▴'; }
+/* 12/30 Iris：「或許最後登機廣播可以不用那麼長」——手機橫向的最後登機卡片（一般版，非紐約 calm）縮窄，不再橫跨約半個畫面，
+   空間讓給地勤平常的對話。資訊不刪：標籤＋「未抵達／場內」人數疊成上下兩行（極小螢幕：標籤在上、未抵達在下，場內仍在「詳情」裡，同原本），
+   「再次廣播」按鈕改成上下兩行（剩 N 次／冷卻原因）；按鈕仍 ≥ 觸控高度。寬度用 --fcw，地勤對話與 #88 廣播泡泡的位置公式也改用它。 */
+.m960 .game2 { --fcw: 420px; }
+.m960.tiny .game2 { --fcw: 372px; }
+.m960 .game2:has(.fc-card.calm) { --fcw: min(620px, calc(var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px))); }
+.m960.tiny .game2:has(.fc-card.calm) { --fcw: calc(var(--fw) - 500px - var(--safe-l, 0px) - var(--safe-r, 0px)); }
+.m960 .fc-card:not(.calm), .m960.tiny .fc-card:not(.calm) { width: var(--fcw); flex-wrap: wrap; }
+.m960 .fc-card:not(.calm) > .fc-head { display: grid; grid-template-columns: auto auto auto; column-gap: 6px; row-gap: 0; align-items: center; justify-items: start; line-height: 1.15; }
+.m960 .fc-card:not(.calm) > .fc-head > b { grid-column: 1; grid-row: 1 / span 2; }
+.m960 .fc-card:not(.calm) > .fc-head > span:nth-of-type(1) { grid-column: 2; grid-row: 1; }
+.m960 .fc-card:not(.calm) > .fc-head > span:nth-of-type(2) { grid-column: 2; grid-row: 2; }
+.m960 .fc-card:not(.calm) > .fc-head > i { grid-column: 3; grid-row: 1 / span 2; margin-left: 0; }
+.m960.tiny .fc-card:not(.calm) > .fc-head { grid-template-columns: auto auto; }
+.m960.tiny .fc-card:not(.calm) > .fc-head > b { grid-column: 1; grid-row: 1; padding: 0 10px; }
+.m960.tiny .fc-card:not(.calm) > .fc-head > span:nth-of-type(1) { grid-column: 1; grid-row: 2; }
+.m960.tiny .fc-card:not(.calm) > .fc-head > i { grid-column: 2; grid-row: 1 / span 2; }
+.m960 .fc-card:not(.calm) > .fc-foot .fc-call { flex-direction: column; gap: 0; line-height: 1.15; padding: 2px 10px; white-space: normal; text-align: center; }
+.m960 .fc-card:not(.calm) .fc-call:disabled .fc-why-in { white-space: nowrap; }
 
 /* ===== 設計檢查 #8／#10：選航班右欄精簡、本班任務、旅客數定義一致 ===== */
 .sd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 8px 0 10px; font-size: 15px; font-weight: 800; color: #5B6B82; }
@@ -1920,9 +1939,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   width: max-content; max-width: 520px; margin: 0; transform: none; }
 .m960.tiny .game2:has(.fc-card) .dlg { max-width: 460px; }
 .m960 .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { top: 84px; width: fit-content; max-width: none;
-  left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px);
+  left: calc(8px + var(--safe-l, 0px) + var(--fcw) + 8px);
   right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
-.m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px); }
+.m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(8px + var(--safe-l, 0px) + var(--fcw) + 8px); }
 .m960 .game2:has(.fc-card) .dlg .dlg-ava { display: none; }
 .m960 .game2:has(.fc-card) .dlg .dlg-body { min-width: 0; }
 .fc-card { anchor-name: --fmb-fc-card; }
@@ -1940,7 +1959,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    長句與 568×320 的處理見下方「第三輪」說明（不沿用 #88 的位置）。
    最後登機廣播本身的泡泡（.dlg-fc：自動廣播、再次廣播結果）與旅客回饋泡泡位置不變。 */
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) { top: 84px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
-  left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px);
+  left: calc(8px + var(--safe-l, 0px) + var(--fcw) + 8px);
   right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) .dlg-ava { display: none; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) .dlg-body { min-width: 0; padding-top: 16px; padding-bottom: 8px; }
@@ -1954,22 +1973,22 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 15px; line-height: 1.2; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) { top: 84px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
-  left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px);
+  left: calc(8px + var(--safe-l, 0px) + var(--fcw) + 8px);
   right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-ava { display: none; }
 /* 568×320（.tiny）：卡片右邊到掃描槍只剩約 1 行高 → 替代位置：卡片右邊、與卡片上緣對齊、往下延伸到掃描槍左側（不跨過櫃檯旅客、LED），
    右緣停在地勤左側 8px，尾巴仍在右側上方、指向地勤的臉；字級 13px。 */
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) { top: 86px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
-  left: max(calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px), 512px); /* 第四輪：左緣避開置中的頂部計時器（脈動時右緣約 503px） */
+  left: calc(8px + var(--safe-l, 0px) + var(--fcw) + 8px);
   right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-ava { display: none; }
 /* 第四輪：.m960 .dlg-tag 的 font-size: var(--fmin) !important 會蓋掉縮小的標籤字級（568×320 約 22px，壓到第一行），這裡同樣用 !important。
-   標籤移到右上（靠地勤那一側，避開置中的計時器），只凸出 8px，本體上內距 8px 大於標籤下緣（-8 + 14.4 = 6.4px），不壓文字；
+   卡片縮窄後：標籤改為浮在第一行右側（靠地勤那一側、不凸出，不碰置中的計時器；文字自動繞開，不壓文字），長句也只要 2 行；
    整個泡泡（含標籤）高度收到約 48px，讓同時出現的櫃檯旅客泡泡（行距收緊）能完整放在下方、掃描槍上方，兩者不重疊；尾巴上移到泡泡高度內。 */
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -8px; left: auto; right: 10px; font-size: 12px !important; padding: 0 8px; height: 14px; line-height: 14px; box-sizing: border-box; }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding: 8px 10px 3px; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { position: static; float: right; margin: 1px 0 1px 6px; font-size: 12px !important; padding: 0 8px; height: 14px; line-height: 14px; box-sizing: border-box; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding: 4px 10px 3px; }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body::before { top: 10px; }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 13px; line-height: 1.1; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
 .m960.tiny .game2:has(.fc-card):has(.dlg.who-staff:not(.dlg-fc)) .pax2.active .bubble2 { line-height: 1.02; padding-top: 2px; padding-bottom: 2px; }
 @supports (anchor-name: --a) {
   .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) { position-anchor: --fmb-fc-card; left: calc(anchor(right) + 8px); top: anchor(top); }
