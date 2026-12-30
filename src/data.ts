@@ -1,5 +1,6 @@
 import type { Destination, GameEventDef, EventOption, Pax } from './types';
 import { TRANSFER_RUSH } from './transferRush';
+import { WINTER_CARRY } from './winterCarry';
 
 // ===== 色彩系統 =====
 export const C = {
@@ -165,6 +166,8 @@ export const COSMETICS: CosmeticDef[] = [
 const opt = (o: EventOption) => o;
 
 // 不同旅客個性的開場台詞（依角色圖）
+/** 札幌冬旅新手的企劃原文台詞：先對話（dialogs.ts）與事件卡（PAX_SAY）使用；櫃檯泡泡用 ISSUE_LINE 的縮短版 */
+export const WINTER_OPEN_LINE = '大件雪具我已經在櫃檯托運了，但羽絨衣、毛帽加上免稅店伴手禮一塞變三袋⋯登機箱真的不能直接帶上去嗎？';
 export const PAX_SAY: Record<string, Partial<Record<string, string>>> = {
   pax_business: { transferRush: '我到香港轉機只剩 50 分鐘，登機箱不能機邊托運，能讓我先上嗎？', lostPass: '糟糕，登機證剛剛明明夾在資料夾裡的……', dutyFree: '剛順手買了盒伴手禮給客戶，這袋可以提上機嗎？', scanFail: '手機螢幕剛剛摔裂了，麻煩快一點，我下飛機就要開會。', dupSeat: '我很早就選好座位了，怎麼會有人跟我同一個位子？', bigBag: '這箱放了簡報設備，我不想託運……', seatChange: '可以換到走道嗎？我想下飛機時快一點。', passport: '護照……剛剛還放在西裝內袋的。', default: '麻煩了，謝謝。' },
   pax_vacation: { lostPass: '咦？我的登機證塞在哪個口袋了？', dutyFree: '剛在免稅店買了兩大袋零食和化妝品，可以直接帶上機嗎？', scanFail: '欸？我截圖的登機證是不是太模糊了？', dupSeat: '我特地選了靠窗耶，有人跟我一樣？', bigBag: '這箱裝滿伴手禮……應該塞得進去吧？', seatChange: '可以換到靠窗嗎？我想拍雲海！', passport: '護照……是不是放在剛剛那家咖啡店了？', default: '好期待這趟旅行～' },
@@ -173,7 +176,7 @@ export const PAX_SAY: Record<string, Partial<Record<string, string>>> = {
   pax_foreign: { scanFail: 'Sorry, my phone screen is broken... 這樣可以嗎？', dupSeat: 'Excuse me, someone has the same seat?', bigBag: 'Is this bag too big? 不好意思……', seatChange: 'Could I have a window seat, please?', passport: 'My passport... I can\'t find it!', wrongGate: 'Excuse me, is this the gate to {dest}? 這、這裡？', default: 'Thank you! 謝謝！' },
   pax_lost: { wrongGate: '導航說是這裡啊……請問這是去{dest}的登機門嗎？', default: '這張機場地圖好難看懂……' },
   v5_pax_businesswoman: { lostPass: '不好意思，我剛剛還把登機證收在西裝口袋的……', dutyFree: '剛在免稅店多買了一袋禮盒，請問可以一起帶上機嗎？', scanFail: '我的電子登機證剛剛還好好的……可以幫我查一下嗎？', dupSeat: '我特別選了前排走道，怎麼會跟別人重複？', seatChange: '可以換到走道位置嗎？下機後要趕去會議。', passport: '護照我一向放在這個夾層……怎麼不見了？', late: '不好意思！前一個會議拖太久了！', default: '麻煩您了，謝謝。' },
-  v5_pax_tourist: { dutyFree: '不好意思，免稅店太好買不小心多提了一大袋伴手禮……', scanFail: '欸？我手機螢幕太亮還是太暗啊？', bigBag: '背包裡裝了腳架和兩顆鏡頭……應該可以帶吧？', seatChange: '可以換靠窗嗎？我想拍起飛的畫面！', wrongGate: '請問這裡是去{dest}的嗎？我照著地圖走的……', default: '出發囉！這趟要拍好多照片！' },
+  v5_pax_tourist: { winterCarry: WINTER_OPEN_LINE, dutyFree: '不好意思，免稅店太好買不小心多提了一大袋伴手禮……', scanFail: '欸？我手機螢幕太亮還是太暗啊？', bigBag: '背包裡裝了腳架和兩顆鏡頭……應該可以帶吧？', seatChange: '可以換靠窗嗎？我想拍起飛的畫面！', wrongGate: '請問這裡是去{dest}的嗎？我照著地圖走的……', default: '出發囉！這趟要拍好多照片！' },
   v5_pax_parent_child: { scanFail: '女兒剛剛拿我手機看卡通，螢幕好像被調暗了……', dupSeat: '我們母女要坐一起，座位沒問題吧？', bigBag: '這箱都是女兒的衣服和小兔子……', seatChange: '可以讓女兒坐窗邊嗎？她好想看雲。', default: '寶貝，跟姐姐說謝謝喔！' },
   v5_pax_late: { late: '對不起！前一班延誤，我是一路跑過來的！', scanFail: '快快快，條碼怎麼讀不到！', passport: '護照呢？剛剛跑太快掉了嗎？', default: '呼……還來得及吧？' },
   v5_pax_senior: { default: '少年仔，慢慢來沒關係，阿嬤不趕。' },
@@ -288,6 +291,16 @@ export const EVENTS: Record<string, GameEventDef> = {
       opt({ label: '安撫，請他照常排隊', sub: '當下最省時間，但旅客會不太高興', good: 'ok', time: TRANSFER_RUSH.QUEUE_SEC, sat: -10, result: '旅客不太情願地回到候機區，嘴裡還念著轉機時間。', outcome: 'hold' }),
     ],
   },
+  // 札幌 CTS 專屬故事旅客「第一次去北海道的冬旅新手」（Iris 2026-12-29 核准 cts-spec.md）
+  winterCarry: {
+    id: 'winterCarry', title: '手提塞爆的冬旅新手', icon: '手提',
+    desc: (p) => `${p?.name} 抱著羽絨衣和雪靴，手提變成三袋、超過件數規定，客艙置物櫃今天也很滿。`,
+    options: () => [
+      opt({ label: '辦理登機箱機邊托運（提醒取出行動電源）', sub: '掛牌收運最符合規範，但比較花時間', good: 'best', time: WINTER_CARRY.BEST_SEC, sat: 12, result: '登機箱掛好機邊托運牌，行動電源已取出隨身，旅客抵達札幌後在空橋口領回。', outcome: 'resolve' }),
+      opt({ label: '請他把羽絨衣先穿上、小袋合併成兩件', sub: '符合件數規定，會短暫卡住登機口', good: 'ok', time: WINTER_CARRY.MERGE_SEC, sat: 4, result: '旅客穿上羽絨衣、把伴手禮塞進登機箱外袋，現在剛好兩件。', outcome: 'resolve' }),
+      opt({ label: '直接放行上機', sub: '最省時間，但置物櫃可能塞不下', good: 'bad', time: WINTER_CARRY.PASS_SEC, sat: -4, result: '旅客抱著大包小包走進空橋……希望置物櫃還有位子。', outcome: 'pass' }),
+    ],
+  },
   gateChange: {
     id: 'gateChange', title: '航班臨時更換登機門', icon: '廣播',
     desc: () => '航務中心通知：因停機位調整，本航班改由隔壁 B18 登機門登機。部分旅客還在附近商店！',
@@ -309,6 +322,8 @@ export const EVENTS: Record<string, GameEventDef> = {
 };
 
 export const ISSUE_LINE: Record<string, string> = {
+  // 櫃檯泡泡用縮短版（Iris 2026-12-29 核准；原文 47 字在手機橫向會蓋到 ★、「還有 N 位」；泡泡只濃縮核心意思，含標點不超過 25 字）。先對話與事件卡仍用企劃原文 WINTER_OPEN_LINE
+  winterCarry: '大件托運了，手提還是有三袋⋯登機箱能直接帶上機嗎？',
   transferRush: '我到香港轉機只剩 50 分鐘，登機箱不能機邊托運，能讓我先上嗎？',
   wrongGate: '請問這裡是去{dest}嗎？',
   scanFail: '我的登機證在手機裡～',

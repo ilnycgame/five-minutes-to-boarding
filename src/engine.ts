@@ -2,6 +2,7 @@ import type { Destination, IssueId, Pax, Save, FlightResult } from './types';
 import { DESTS } from './data';
 import { PERSONAS, personasForIssue, FEATURED, type Persona, type FeaturedStory } from './personas';
 import { TRANSFER_RUSH, transferRushOn } from './transferRush';
+import { WINTER_CARRY, winterNewbieOn } from './winterCarry';
 import { eventsUnlocked } from './progress';
 import { isStrollerRoute, strollerSlot, STROLLER_PER_FLIGHT, STROLLER_SLOT_MAX } from './stroller';
 import { isGateCheckRoute, makeCheckedBags, rollUnreachable } from './noShow';
@@ -85,7 +86,8 @@ export function generateFlight(dest: Destination, save: Save, rank: number, chal
     && (!f.onlyRoutes || f.onlyRoutes.includes(dest.id)) && !(f.skipRoutes || []).includes(dest.id));
   // 航線專屬故事旅客（香港商務哥）：前 2 班必出、之後 50%；出現時佔兩位故事旅客的其中一位
   const routeDone = (save.records || []).filter((r) => r.flightNo === dest.flightNo).length;
-  const forced = eligible.filter((f) => f.onlyRoutes && (f.id !== TRANSFER_RUSH.ID || transferRushOn(routeDone)));
+  // 札幌冬旅新手比照：前 2 班必出、之後 50%（依 id 分派；香港規則不變）
+  const forced = eligible.filter((f) => f.onlyRoutes && (f.id === TRANSFER_RUSH.ID ? transferRushOn(routeDone) : f.id === WINTER_CARRY.ID ? winterNewbieOn(routeDone) : true));
   const stories = [...forced, ...eligible.filter((f) => !f.onlyRoutes).sort(() => Math.random() - 0.5)].slice(0, 2);
   const lateStory = stories.find((f) => f.issue === 'late');
   const inQueueStories = stories.filter((f) => f.issue !== 'late');
