@@ -60,7 +60,7 @@ WIDE_FONT = """() => { const s = document.createElement('style'); s.textContent 
 FC_INFO = """() => { const c = document.querySelector('.fc-card'); const f = document.querySelector('.frame'); if (!c) return null;
   const cb = c.getBoundingClientRect(); const fb = f.getBoundingClientRect();
   const vis = (e) => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
-  const texts = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head em, .fc-head i, .fc-chip, .fc-status, .fc-more, .fc-cluebtn, .fc-call, .fc-call span, .fc-call small, .wc-row, .wc-row-txt, .wc-row-btn')].filter(vis);
+  const texts = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head em, .fc-head i, .fc-chip, .fc-status, .fc-cnt, .fc-more, .fc-cluebtn, .fc-call, .fc-call span, .fc-call small, .wc-row, .wc-row-txt, .wc-row-btn')].filter(vis);
   const clipped = texts.filter((e) => { const r = e.getBoundingClientRect();
     return e.scrollWidth > e.clientWidth + 1 || r.left < cb.left - .5 || r.right > cb.right + .5 || r.top < cb.top - .5 || r.bottom > cb.bottom + .5; }).map((e) => e.className || e.tagName);
   const btn = c.querySelector('.fc-call'); const br = btn.getBoundingClientRect();
@@ -68,7 +68,7 @@ FC_INFO = """() => { const c = document.querySelector('.fc-card'); const f = doc
   const sc = fb.height / f.offsetHeight;
   // 第六輪：按鈕（含停用原因）不可與卡片其他內容（標籤、人數、▾、狀態、協尋線索鈕、輪椅列）重疊
   const ov = (a, b) => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5;
-  const others = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head i, .fc-chip, .fc-status, .fc-more, .fc-cluebtn, .wc-row')].filter(vis);
+  const others = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head i, .fc-chip, .fc-status, .fc-cnt, .fc-more, .fc-cluebtn, .wc-row')].filter(vis);
   const btnOverlap = others.filter((e) => ov(br, e.getBoundingClientRect())).map((e) => (e.className || e.tagName) + ':' + e.innerText.slice(0, 8));
   const why = btn.querySelector('.fc-why-in');
   const wc = c.querySelector('.wc-row'); const wcb = wc && c.querySelector('.wc-row-btn');
@@ -285,6 +285,9 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
         mb = await pg.evaluate(GEOM); pr = bc_problems(mb)
         if route == 'nyc':  # calm：廣播結果收進卡片狀態列、不出泡泡（Game.tsx 既有設計）
             check(f'{tag} 紐約 calm：再次廣播不出泡泡、結果在卡片狀態列', not mb['dlg'] and mb['fc'], mb['cls'])
+            # 第七輪（Antigravity BLOCK 2）：狀態列顯示廣播結果（通知）時，卡片仍顯示未抵達／場內，狀態文字不截斷
+            fn2 = await pg.evaluate(FC_INFO); st = await pg.evaluate("() => document.querySelector('.fc-card .fc-status')?.innerText || ''")
+            check(f'{tag} 紐約 calm：顯示通知「{st[:12]}」時仍顯示最後登機、未抵達、場內，文字不截斷', fn2 and all(k in fn2['allText'] for k in ('最後登機', '未抵達', '場內')) and not fn2['clipped'] and not fn2['btnOverlap'], fn2)
             pr = None
         if pr is not None: check(f'{tag} 再次廣播：廣播泡泡（dlg-fc）不蓋地勤、卡片、旅客泡泡、★、掃描槍、頂部資訊、操作區', not pr and '最後登機通知' in mb['text'],
               {'probs': pr, 'dlg': mb['dlg'], 'fc': mb['fc'], 'cls': mb['cls']})

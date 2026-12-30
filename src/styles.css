@@ -1666,6 +1666,13 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .fc-card.calm > .fc-bar { flex: 1 1 100%; }
 .m960 .fc-card.calm > .fc-foot, .m960.tiny .fc-card.calm > .fc-foot { flex: 1 1 100%; }
 .m960.tiny .fc-card.calm .fc-chip { display: inline-block; }
+/* 第七輪（Antigravity BLOCK 2）：紐約 calm 卡片顯示協尋線索、廣播結果等提示時，仍顯示「未抵達／場內」人數（.fc-cnt，Game.tsx 只在狀態列不是人數時輸出）。
+   狀態列改成兩列：「最後登機」＋狀態文字（可換行、不截斷）／人數；▾（詳情）在右邊跨兩列、仍 ≥ 觸控高度。 */
+.m960 .fc-card.calm > .fc-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; row-gap: 0; align-items: center; align-content: center; }
+.m960 .fc-card.calm > .fc-bar > .fc-chip { grid-column: 1; grid-row: 1; justify-self: start; }
+.m960 .fc-card.calm > .fc-bar > .fc-status { grid-column: 2; grid-row: 1; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.15; }
+.m960 .fc-card.calm > .fc-bar > .fc-cnt { grid-column: 1 / span 2; grid-row: 2; font-size: var(--fmin, 14px); font-weight: 800; color: #3C3555; line-height: 1.15; white-space: nowrap; }
+.m960 .fc-card.calm > .fc-bar > .fc-more { grid-column: 3; grid-row: 1 / span 2; }
 .m960 .fc-card .wc-row { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .m960 .fc-card .wc-row-txt { white-space: normal; min-width: 0; flex: 1 1 auto; line-height: 1.12; overflow-wrap: anywhere; }
 .m960 .fc-card .wc-row-btn { flex: none; }

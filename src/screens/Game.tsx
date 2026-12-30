@@ -1353,6 +1353,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
           const suggest: 'send' | 'call' | null = busyCounter || k === 'search' || g.clue?.result === 'found' ? null
             : pending && ds.ok && remainSec >= NO_SHOW.DISPATCH_COST + NO_SHOW.OPTIMAL_SEARCH_SEC + FC.ARRIVE_CUTOFF ? 'send'
             : can.ok ? 'call' : null;
+          const counts = `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
           const status = k === 'search' ? `${searchMethodInfo(g.crew.method).shortLabel} ${crewEta(g.crew, g.t, RPG)}秒`
             : g.clue?.result === 'found' && tg ? (tg.boarded ? `${tg.name} 已登機` : `已找到 ${tg.name}，請掃證`)
             : g.clue?.result === 'notFound' && tg ? `沒找到 ${tg.name}`
@@ -1362,12 +1363,13 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             : k === 'stroller' ? `同事交接娃娃車 ${crewEta(g.crew, g.t, RPG)}秒`
             : k === 'wheelchair' ? `同事交接輪椅 ${crewEta(g.crew, g.t, RPG)}秒`
             : pending ? '有協尋線索'
-            : `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
+            : counts;
           return (
             <div className={`fc-card calm ${fcOpen ? 'open' : ''} ${busyCounter ? 'secondary' : ''} ${jfkUrgent ? 'jfk-urgent' : ''}`} aria-label="最後登機">
               <div className={`fc-bar s-${suggest ? 'suggest' : k !== 'idle' ? 'busy' : g.clue?.result ?? (pending ? 'clue' : 'none')}`}>
                 <b className="fc-chip">最後登機</b>
                 <span className="fc-status" role="status">{status}</span>
+                {status !== counts && <span className="fc-cnt">{counts}</span>}
                 <button className="fc-more" aria-expanded={fcOpen} onClick={() => { audio.play('click'); setFcOpen((o) => !o); setClueOpen(false); }}>{fcOpen ? '收合' : '詳情'}</button>
               </div>
               {wcRow}
