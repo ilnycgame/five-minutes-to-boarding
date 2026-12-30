@@ -1109,7 +1109,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const cp = counterPax();
   // V6.5 手機橫向（紐約最後登機）：同一時間只留一個要處理的提示。
   // 地勤的一般訊息（廣播、找人結果）收進最後登機狀態列；排隊旅客的對話泡泡先隱藏，只留櫃檯這位
-  const calm = !!g.noShow && !!g.finalCalled && !!document.querySelector('.frame.m960');
+  const phoneFc = !!document.querySelector('.frame.m960');
+  const calm = !!g.noShow && !!g.finalCalled && phoneFc;
   // V6.6：已推往空橋、自有輪椅待交接的旅客（計時中收合畫面後，交接留在左上狀態列；最後登機時併進最後登機卡）
   const wcPend = g.wc ? null : g.pax.find(chairPending) ?? null;
   const wcRow = wcPend ? (() => {
@@ -1341,6 +1342,51 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         const left = FC.MAX_MANUAL - g.manualCalls;
         const miss = missingPassengers(g.late);
         const jfkUrgent = isJfkUrgentLastMin(dest.id, remain / RPG, miss.length, !!g.ot);
+        // 12/30 Iris（最多三個焦點）：手機橫向的最後登機卡片縮成精簡標籤「最後登機・未抵達／場內」＋喇叭按鈕（再次廣播）。
+        // 規則、冷卻與文案不變；完整資訊（人數說明、名單、停用原因、協尋狀態）在 ▾ 詳情裡。輪椅待交接列與紐約 calm 的通知保留為一小行，協尋線索是喇叭旁的放大鏡按鈕。桌面不走這裡。
+        if (phoneFc) {
+          const tg = calm ? clueTarget() : null; const lateTg = calm ? clueLate() : null;
+          const pending = calm && !!g.clue && !g.clue.used && !!lateTg && !lateTg.contacted;
+          const k = g.crew.kind;
+          const note = calm && fcNote.current && fcNote.current.until > performance.now() ? fcNote.current.text : null;
+          const why = can.ok ? '' : `${g.ot ? '延長登機中' : can.text}${can.waitSec ? `（${can.waitSec} 秒）` : ''}`;
+          const callLabel = can.ok ? `再次廣播（剩 ${left} 次）` : `再次廣播（無法使用：${why}；剩 ${left} 次）`;
+          const status = !calm ? null : k === 'search' ? `${searchMethodInfo(g.crew.method).shortLabel} ${crewEta(g.crew, g.t, RPG)}秒`
+            : g.clue?.result === 'found' && tg ? (tg.boarded ? `${tg.name} 已登機` : `已找到 ${tg.name}，請掃證`)
+            : g.clue?.result === 'notFound' && tg ? `沒找到 ${tg.name}`
+            : note ? note
+            : k === 'stroller' ? `同事交接娃娃車 ${crewEta(g.crew, g.t, RPG)}秒`
+            : k === 'wheelchair' ? `同事交接輪椅 ${crewEta(g.crew, g.t, RPG)}秒`
+            : pending ? '有協尋線索' : null;
+          const counts = `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
+          return (
+            <div className={`fc-card mini ${calm ? 'calm' : ''} ${fcOpen ? 'open' : ''} ${jfkUrgent ? 'jfk-urgent' : ''}`} aria-label="最後登機">
+              <button className="fc-head fc-tag" aria-expanded={fcOpen} aria-label={`最後登機：${counts}${wcRow ? '；有輪椅待交接' : ''}${pending ? '；有協尋線索' : ''}。${fcOpen ? '收合' : '展開'}詳情`} title={counts} onClick={() => { audio.play('click'); setFcOpen((o) => !o); setClueOpen(false); }}>
+                <b>最後登機</b><span className="fc-num">・<em>{sum.missing}</em>／{sum.inScene}</span><i aria-hidden="true">{fcOpen ? '▴' : '▾'}</i>
+              </button>
+              <div className="fc-foot">
+                {pending && <button type="button" className="fc-cluebtn fc-icbtn" aria-label={`協尋線索：選擇協尋方式${tg ? `（${tg.name}）` : ''}`} title="協尋線索" onClick={() => { audio.play('click'); setFcOpen(false); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" /></button>}
+                <button type="button" className="fc-call fc-spk fc-icbtn" disabled={!can.ok} aria-label={callLabel} title={callLabel} onClick={reannounce}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 9.5v5h4l5 4.5v-14L7 9.5H3z" fill="currentColor" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                </button>
+              </div>
+              {status && <div className={`fc-line fc-status ${pending && !note && k === 'idle' && !g.clue?.result ? 's-clue' : ''}`} role="status">{status}</div>}
+              {wcRow}
+              {fcOpen && (
+                <div className="fc-body">
+                  <div className="fc-flight">{dest.flightNo} 飛往{dest.city}・登機門 {g.gate}</div>
+                  <div className="fc-cnt">{counts}</div>
+                  <div className="fc-callst">{can.ok ? `可以再次廣播：剩 ${left} 次` : `再次廣播：${why}（剩 ${left} 次）`}</div>
+                  {pending && <div className="fc-why">有協尋線索：按喇叭旁的放大鏡選擇協尋方式。</div>}
+                  {miss.length ? miss.map((p) => (
+                    <div key={p.id} className={`fc-pax ${p.contacted ? 'go' : ''}`}><b>{p.name}</b><span>{p.contacted ? (p.spawnAt < g.total - FC.ARRIVE_CUTOFF * RPG ? `已聯繫，約 ${etaSeconds(p, g.t, RPG)} 秒後抵達` : '已聯繫，恐怕趕不上') : '尚未抵達登機門'}</span></div>
+                  )) : <div className="fc-pax none">目前沒有尚未抵達登機門的旅客</div>}
+                  <div className="fc-note">場內待處理＝排隊與櫃檯查驗 {sum.queue} 位＋候機區 {sum.waiting} 位；不含已登機、不得登機與非本航班旅客。</div>
+                </div>
+              )}
+            </div>
+          );
+        }
         if (calm) {
           // ===== Phase 2 手機橫向（巴黎／紐約）：緊湊狀態列＋2 顆鈕；點「協尋線索」開啟 5 種方法面板 =====
           const tg = clueTarget(); const lateTg = clueLate();

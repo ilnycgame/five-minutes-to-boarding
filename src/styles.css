@@ -2286,3 +2286,29 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 /* 香港 HKG 第 6 條航線（PR #83）：6 列放不進手機航班表時，flex 會把列壓到 min-height（--tap），換行的鎖定航線文字（巴黎「需：資深地勤服務員」）
    會跑出列外。原本的 flex-shrink: 0 隨執勤形象快選列的樣式一起被刪掉，這裡加回：手機列高＝內容高度，放不下就由 .fids-board 捲動（方案 B） */
 .m960 .sel-screen .fids-board .fb-row { flex-shrink: 0; }
+
+/* ===== 12/30 Iris（畫面最多三個焦點）：手機橫向最後登機卡片縮成精簡標籤 =====
+   收合：一列「最後登機・未抵達／場內」＋▾（整個標籤是展開詳情的按鈕）＋喇叭圖示按鈕（再次廣播；冷卻／不可用時變灰停用，aria-label 含剩餘次數或停用原因）。
+   紐約 calm 有協尋線索時，喇叭左邊多一顆放大鏡（開啟協尋方式）；通知（廣播結果、協尋中、找到／沒找到）是標籤下的一小行。
+   輪椅待交接列（含「交接輪椅」）照舊是一小行。展開後的 .fc-body 顯示航班、完整人數、廣播狀態、名單與說明。
+   收合高度仍是觸控高度＋8px（#88 廣播泡泡不支援 anchor 時的位置公式不變）；寬度依內容，最多 --fcw（地勤對話位置公式不變）。桌面不受影響。 */
+.m960 .game2 .fc-card.mini.mini, .m960.tiny .game2 .fc-card.mini.mini { width: max-content; max-width: var(--fcw); min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 6px; row-gap: 2px; padding: 2px 4px 2px 6px; border-radius: 14px; }
+.m960.tiny .game2 .fc-card.mini.mini.open { width: var(--fcw); }
+.m960 .game2 .fc-card.mini.mini.open { width: var(--fcw); }
+.m960 .game2 .fc-card.mini.mini > .fc-head { order: 0; flex: 1 0 auto; display: flex; align-items: center; gap: 2px; min-height: var(--tap); padding: 0 2px; }
+.m960 .game2 .fc-card.mini.mini > .fc-head > b { padding: 2px 8px; font-size: max(14px, var(--fmin)); }
+.m960 .game2 .fc-card.mini.mini > .fc-head > .fc-num { display: inline; font-size: max(15px, var(--fbody, 15px)); font-weight: 900; color: #45556C; white-space: nowrap; }
+.m960 .game2 .fc-card.mini.mini > .fc-head > .fc-num em { font-size: inherit; line-height: 1; }
+.m960 .game2 .fc-card.mini.mini > .fc-head > i { margin-left: 4px; font-size: var(--fmin); }
+.m960 .game2 .fc-card.mini.mini > .fc-head > i::after { content: none; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-end; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-icbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; flex-direction: row;
+  width: max(32px, var(--tap)); height: max(32px, var(--tap)); min-width: max(32px, var(--tap)); min-height: max(32px, var(--tap)); padding: 0; border-radius: 999px; overflow: visible; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-spk:disabled { filter: grayscale(1) opacity(.5); box-shadow: 0 0 0 2px #D5D5DD; background: #EEEEF2; color: #8A8A96; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn { background: #F5F1FC; box-shadow: 0 0 0 2px #5B4385; border: 0; }
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn .fc-ic { width: 26px; height: 26px; }
+.m960 .game2 .fc-card.mini.mini > .fc-line { order: 2; flex: 1 1 100%; min-width: 0; font-size: var(--fmin); font-weight: 800; color: #4A3A78; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; padding: 0 4px 2px; }
+.m960 .game2 .fc-card.mini.mini > .wc-row { order: 3; flex: 1 1 100%; }
+.m960 .game2 .fc-card.mini.mini > .fc-body { order: 4; flex: 1 1 100%; }
+.m960 .game2 .fc-card.mini.mini .fc-cnt, .m960 .game2 .fc-card.mini.mini .fc-callst { font-size: max(13px, var(--fmin)); font-weight: 800; color: #3C3555; }
+.m960 .game2 .fc-card.mini.mini .fc-why { white-space: normal; overflow: visible; }
