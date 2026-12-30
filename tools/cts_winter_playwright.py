@@ -28,6 +28,8 @@ FILE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
 OUT = (sys.argv[2] if len(sys.argv) > 2 else '/tmp/cts_winter_qa').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
+THROTTLE = float(os.environ.get('FMB_CPU_THROTTLE', '1') or 1)
+SHOT_DELAY = float(os.environ.get('FMB_SHOT_DELAY_MS', '0') or 0) / 1000  # 穩定性驗證：每張截圖後多等幾 ms（模擬截圖較慢的機器）
 P = F = 0
 def check(n, c, info=''):
     global P, F
@@ -90,6 +92,8 @@ async def open_cts(b, w, h, safe=None):
     ctx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob, device_scale_factor=2)
     pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
+    if THROTTLE > 1:  # 穩定性驗證：FMB_CPU_THROTTLE=4 → 用 CDP 把頁面 CPU 降速 4 倍（模擬較慢的機器）
+        cdp = await ctx.new_cdp_session(pg); await cdp.send('Emulation.setCPUThrottlingRate', {'rate': THROTTLE})
     await pg.goto('file://' + FILE + '?speed=1.001')
     await pg.evaluate("""(s) => { localStorage.clear(); localStorage.setItem('fmb_save_v1', JSON.stringify(s));
       localStorage.setItem('fmb_seen_notice_stable', '9.9.9'); localStorage.setItem('fmb_seen_notice_beta', '9.9.9'); }""", SAVE)
@@ -106,6 +110,10 @@ async def open_cts(b, w, h, safe=None):
         await pg.evaluate("""([l, r, bt]) => { const f = document.querySelector('.frame'); const s = f.getBoundingClientRect().height / f.offsetHeight;
           f.style.setProperty('--safe-l', l / s + 'px'); f.style.setProperty('--safe-r', r / s + 'px'); f.style.setProperty('--safe-b', bt / s + 'px'); }""", list(safe))
     return ctx, pg, errs
+
+async def snap(pg, **kw):
+    await pg.screenshot(**kw)
+    if SHOT_DELAY: await asyncio.sleep(SHOT_DELAY)
 
 async def bring_newbie(pg):
     info = await pg.evaluate("""() => { const g = __fmb; const w = g.pax.filter(p => p.featured === 'winter_newbie');
@@ -184,7 +192,7 @@ async def finish_flight(pg, shot):
         row = pg.locator('.rc-row.story', has_text=TITLE_STORY).first
         await row.wait_for(state='visible', timeout=8000); await row.scroll_into_view_if_needed(); await pg.wait_for_timeout(1200)
     except Exception: pass
-    await pg.screenshot(path=OUT + shot)
+    await snap(pg, path=OUT + shot)
     return r, [x for x in rows if TITLE_STORY in x['text']]
 
 async def trigger_bounce(pg):
@@ -197,6 +205,10 @@ async def mark(pg, line=BOUNCE):
     return await pg.evaluate("""(line) => { document.querySelectorAll('[data-meas]').forEach(e => e.removeAttribute('data-meas'));
       const bs = [...document.querySelectorAll('.pax2 .bubble2')]; const mine = bs.find(b => b.textContent === line);
       if (mine) mine.closest('.pax2').setAttribute('data-meas', '1'); return { n: bs.length, mine: !!mine, active: mine ? mine.closest('.pax2').classList.contains('active') : null }; }""", line)
+
+MARK_JS = """() => { document.querySelectorAll('[data-meas]').forEach(e => e.removeAttribute('data-meas'));
+  const bs = [...document.querySelectorAll('.pax2 .bubble2')]; const mine = bs.find(b => b.textContent === '%s');
+  if (mine) mine.closest('.pax2').setAttribute('data-meas', '1'); return { n: bs.length, mine: !!mine, active: mine ? mine.closest('.pax2').classList.contains('active') : null }; }""" % BOUNCE
 
 EXTRA = """() => { const me = document.querySelector('.pax2[data-meas] .bubble2'); if (!me) return null;
   const R = (e) => { const b = e.getBoundingClientRect(); return { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom }; };
@@ -220,6 +232,33 @@ LED_FIT = """() => { const a = document.querySelector('.counter-led.alert .cled-
 def led_ok(m):
     return bool(m and m.get('shown') and m['text'] == ALERT and m['vis'] and m['inside'] and not m['overflow'] and m['fontPx'] >= 10 and not m['run'])
 
+# 對時間敏感的檢查（LED 提示 4 秒 BOUNCE_ALERT_MS、退回泡泡優先 3.5 秒 BOUNCE_SAY_MS）都從「提示實際開始顯示」起算，
+# 並在頁面內用計時器準時量：不經過 Playwright 往返、截圖或其他量測，所以機器快慢不影響量到的時間點。
+# 觸發退回前先 arm_alert：MutationObserver 記下 .cled-alert 出現的 performance.now()（t0），再排好各取樣點（t0 + ms）。
+# 計時器依到期時間先後執行：t0 + 3000 的取樣一定先於遊戲在 4 秒時清掉提示的計時器（後者排在 t0 之前、到期 ≥ t0 + 4000 之後才跑）。
+# 另外記下提示開始後 LED 跑過的每一則跑馬燈（文字＋開始時間＋當時提示是否還在，A.runs），檢查排隊公告時不必趕在 2.5 秒跑馬燈期間內讀畫面。
+ARM_ALERT = """(specs) => { const A = window.__alert = { t0: null, s: {}, runs: [] };
+  const fns = specs.map(([k, ms, src]) => [k, ms, (0, eval)('(' + src + ')')]);
+  let lastRun = null;
+  const go = () => { if (A.t0 !== null) { const r = document.querySelector('.counter-led .cled-run');
+      if (r && r !== lastRun) { lastRun = r; A.runs.push({ text: r.textContent, at: performance.now() - A.t0, alertOn: !!document.querySelector('.counter-led .cled-alert') }); } else if (!r) lastRun = null; return; }
+    if (!document.querySelector('.counter-led.alert .cled-alert')) return;
+    const t0 = A.t0 = performance.now();
+    for (const [k, ms, fn] of fns) setTimeout(async () => { const at = performance.now() - t0; let v; try { v = await fn(); } catch (e) { v = { err: String(e) }; } A.s[k] = { at, v }; }, ms); };
+  const mo = new MutationObserver(go); mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); go(); }"""
+
+async def arm_alert(pg, specs):
+    """specs: [(名稱, 提示開始後幾 ms, JS 函式字串)]"""
+    await pg.evaluate(ARM_ALERT, [list(x) for x in specs])
+
+async def alert_sample(pg, k):
+    await pg.wait_for_function("(k) => window.__alert && window.__alert.s[k]", arg=k, timeout=20000)
+    return await pg.evaluate("(k) => window.__alert.s[k]", k)
+
+async def wait_alert_elapsed(pg, ms):
+    """等到提示開始後至少 ms 毫秒（只當下限用：機器慢只會等更久）"""
+    await pg.wait_for_function("(ms) => window.__alert && window.__alert.t0 !== null && performance.now() - window.__alert.t0 >= ms", arg=ms, timeout=20000)
+
 def bubble_check(tag, m, ex, need_fc=False):
     probs, gaps = hkg_problems(m, need_fc=need_fc)
     if ex is None: probs.append('no-bubble')
@@ -235,14 +274,14 @@ async def bubble_suite(pg, tag, fn, where, line=BOUNCE, kind='退回泡泡', pre
     pr, gp = bubble_check(tag, m, ex)
     check(f'{tag} {kind}（{where}・一般時段）不碰「還有 N 位」、★、頭、頂部資訊、掃描槍、地勤、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp, 'B': m.get('B'), 'tail': m.get('tail'), 'head': m.get('head'), 'scanner': m.get('scanner'), 'staff': m.get('staff')})
     print(f'  INFO {tag} {where} 一般 {m.get("lines")} 行 間距 {json.dumps(gp, ensure_ascii=False)}')
-    await pg.screenshot(path=f'{OUT}{prefix}_{fn}_{where}.png')
+    await snap(pg, path=f'{OUT}{prefix}_{fn}_{where}.png')
     await pg.evaluate("() => { __fmb.finalCalled = true; }"); await pg.wait_for_timeout(400)
     await mark(pg, line)
     m2 = await pg.evaluate(GEOM); ex2 = await pg.evaluate(EXTRA)
     pr2, gp2 = bubble_check(tag, m2, ex2, need_fc=True)
     check(f'{tag} {kind}（{where}・最後登機期間）不碰最後登機卡片／細長條與上述元素', not pr2, {'probs': pr2, 'gaps': gp2, 'fc': m2.get('fc'), 'B': m2.get('B')})
     print(f'  INFO {tag} {where} 最後登機 {m2.get("lines")} 行 間距 {json.dumps(gp2, ensure_ascii=False)}')
-    await pg.screenshot(path=f'{OUT}{prefix}_{fn}_{where}_finalcall.png')
+    await snap(pg, path=f'{OUT}{prefix}_{fn}_{where}_finalcall.png')
     await pg.evaluate("""() => { const st = document.createElement('style'); st.id = '__wide'; st.textContent = '.pax2 .bubble2 { letter-spacing: .02em; }'; document.head.appendChild(st); }""")
     await pg.wait_for_timeout(150)
     m3 = await pg.evaluate(GEOM); ex3 = await pg.evaluate(EXTRA)
@@ -270,7 +309,7 @@ async def main():
             say = await pg.locator('.evcard2 .ev2-say').inner_text()
             check(f'{tag} 事件卡標題、台詞（企劃原文）、三個選項', title == TITLE and OPEN in say and sorted(labels) == sorted(LABELS), {'title': title, 'say': say, 'labels': labels})
             L = await pg.evaluate(LAYOUT)
-            await pg.screenshot(path=f'{OUT}winter_event_{tag}.png')
+            await snap(pg, path=f'{OUT}winter_event_{tag}.png')
             check(f'{tag} 事件卡整張在畫面內、不需捲動、無橫向捲軸', L['card']['inside'] and not L['needScroll'] and not L['docOX'], {'card': L['card'], 'needScroll': L['needScroll']})
             bad = {k: v for k, v in L['items'].items() if v is None or not v['inside']}
             bad_extra = [e for e in L['extra'] if not e['inside']]
@@ -307,29 +346,30 @@ async def main():
                 if fc: await pg.evaluate("() => { __fmb.finalCalled = true; }"); await pg.wait_for_timeout(300)
                 cl = await pg.evaluate("() => __fmb.pax.find(x => x.state === 'counter').line || ''")
                 check(f'{tag} 前提：櫃檯另一位旅客正在說話', bool(cl), cl)
+                # 取樣點都從提示實際開始顯示（t0）起算、在頁面內準時量（見 ARM_ALERT）：
+                # 0.5 秒：LED 提示＋泡泡數；1.5 秒（走回隊伍的動畫結束、仍在 3.5 秒優先顯示時間內）：退回泡泡幾何；3 秒（已超過一般跑馬燈 2.5 秒）：LED 提示
+                await arm_alert(pg, [('led', 500, LED_FIT), ('mk', 500, MARK_JS),
+                                     ('geom', 1500, f'async () => {{ const mk = ({MARK_JS})(); return {{ mk, m: await ({GEOM})(), ex: ({EXTRA})() }}; }}'),
+                                     ('led3', 3000, LED_FIT)])
                 await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.t = Math.max(g.t, p.bounceAt - 0.02); }")
                 await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
-                await pg.wait_for_timeout(500)
-                name = await pg.evaluate("() => __fmb.pax.find(x => x.featured === 'winter_newbie').name")
-                led = await pg.evaluate(LED_FIT)
+                sl = await alert_sample(pg, 'led'); led = sl['v']
                 check(f'{tag} 退回當下櫃檯 LED 立刻顯示靜態提示「{ALERT}」，整句在 LED 框內、不裁切、字夠大', led_ok(led), led)
-                await pg.screenshot(path=f'{OUT}bounce_prompt_{fn}.png')
-                if led.get('shot'): await pg.screenshot(path=f'{OUT}bounce_prompt_{fn}_led.png', clip=led['shot'])
-                mk = await mark(pg)
+                await snap(pg, path=f'{OUT}bounce_prompt_{fn}.png')
+                if led.get('shot'): await snap(pg, path=f'{OUT}bounce_prompt_{fn}_led.png', clip=led['shot'])
+                mk = (await alert_sample(pg, 'mk'))['v']
                 if w == 568:
                     check(f'{tag} 極小螢幕：不搶櫃檯泡泡（排隊位置放不下退回泡泡），畫面只有櫃檯旅客一個泡泡', mk['n'] == 1 and not mk['mine'], mk)
                 else:
                     check(f'{tag} 退回泡泡暫時優先於正在說話的櫃檯旅客，畫面只有一個旅客泡泡', mk['mine'] and mk['n'] == 1 and not mk['active'], mk)
                     if mk['mine']:
-                        await pg.wait_for_timeout(1000)  # 走回隊伍的動畫結束再量（仍在優先顯示時間內）
-                        await mark(pg)
-                        m = await pg.evaluate(GEOM); ex = await pg.evaluate(EXTRA)
-                        pr, gp = bubble_check(tag, m, ex, need_fc=fc)
-                        check(f'{tag} 退回當下的泡泡不碰「還有 N 位」、★、掃描槍、最後登機卡片、頂部資訊列、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp})
-                await pg.wait_for_timeout(2000 if w == 568 else 1000)  # 退回後約 2.5～3 秒：已超過一般跑馬燈的 2.5 秒，提示仍在
-                led2 = await pg.evaluate(LED_FIT)
-                check(f'{tag} 約 3 秒後 LED 提示仍完整顯示（不被蓋掉）', led_ok(led2), led2)
-                await pg.wait_for_timeout(1200)
+                        sg = await alert_sample(pg, 'geom'); g = sg['v']
+                        pr, gp = bubble_check(tag, g.get('m'), g.get('ex'), need_fc=fc) if 'err' not in g else ([g['err']], {})
+                        check(f'{tag} 退回當下的泡泡不碰「還有 N 位」、★、掃描槍、最後登機卡片、頂部資訊列、其他泡泡，字不裁切', not pr, {'probs': pr, 'gaps': gp, 'at_ms': round(sg['at'])})
+                s3 = await alert_sample(pg, 'led3')
+                print(f'  INFO {tag} LED 提示開始後取樣：0.5 秒點實際 {sl["at"]:.0f} ms、3 秒點實際 {s3["at"]:.0f} ms')
+                check(f'{tag} 約 3 秒後 LED 提示仍完整顯示（不被蓋掉）', led_ok(s3['v']) and 2600 <= s3['at'] < 4000, {'at_ms': round(s3['at']), **s3['v']})
+                await wait_alert_elapsed(pg, 3700)  # 3.5 秒優先顯示時間已過（下限，機器慢只會更晚）
                 back = await pg.evaluate("() => { const c = __fmb.pax.find(x => x.state === 'counter'); return [...document.querySelectorAll('.pax2 .bubble2')].map(b => b.textContent).filter(t => t === c.line).length; }")
                 check(f'{tag} 優先顯示時間過後，櫃檯旅客的泡泡恢復', back == 1, back)
                 e = await pg.evaluate("() => { const p = __fmb.pax.find(x => x.featured === 'winter_newbie'); return { expr: p.expr, patience: p.patience, state: p.state }; }")
@@ -343,6 +383,9 @@ async def main():
             if case == 'reduced': await pg.emulate_media(reduced_motion='reduce')
             await bring_newbie(pg); await open_event(pg); await pass_newbie(pg)
             await pg.wait_for_function("() => __fmb.pax.some(x => x.state === 'counter')", timeout=6000); await pg.wait_for_timeout(2700)
+            # 取樣從提示實際開始顯示起算、在頁面內準時量（見 ARM_ALERT）：0.25 秒量提示，接著套字寬 +2%；0.35 秒再量；3 秒量是否仍是提示
+            await arm_alert(pg, [('a', 250, f"() => {{ const m = ({LED_FIT})(); const st = document.createElement('style'); st.textContent = '.cled-alert {{ letter-spacing: .02em; }}'; document.head.appendChild(st); return m; }}"),
+                                 ('b', 350, LED_FIT), ('c', 3000, LED_FIT)])
             if case == 'group':  # 同一幀：退回到期＋換組跑馬燈（bannerGroup 調回去讓下一幀再跑一次目前組別）
                 await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); g.bannerGroup = 0; p.bounceAt = g.t; }")
             elif case == 'final':  # 同一幀：退回到期＋時間到自動最後登機廣播
@@ -350,26 +393,25 @@ async def main():
             else:
                 await pg.evaluate("() => { const g = __fmb; const p = g.pax.find(x => x.featured === 'winter_newbie'); p.bounceAt = g.t; }")
             await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').bounced", timeout=4000)
-            await pg.wait_for_timeout(250)
-            m = await pg.evaluate(LED_FIT)
+            m = (await alert_sample(pg, 'a'))['v']
             check(f'568x320・{case} 退回當下 LED 提示完整顯示、不被其他公告蓋掉', led_ok(m), m)
             if case == 'final':
                 fc = await pg.evaluate("() => !!__fmb.finalCalled")
                 check('568x320・final 最後登機照常開始（流程不受影響）', fc, fc)
             if case == 'reduced':
-                await pg.screenshot(path=f'{OUT}bounce_led_568x320_reduced.png')
-            await pg.evaluate("() => { const st = document.createElement('style'); st.textContent = '.cled-alert { letter-spacing: .02em; }'; document.head.appendChild(st); }")
-            await pg.wait_for_timeout(100)
-            m2 = await pg.evaluate(LED_FIT)
+                await snap(pg, path=f'{OUT}bounce_led_568x320_reduced.png')
+            m2 = (await alert_sample(pg, 'b'))['v']
             check(f'568x320・{case} 字寬 +2% 時 LED 提示仍整句在框內', led_ok(m2), m2)
-            await pg.wait_for_timeout(2600)
-            m3 = await pg.evaluate(LED_FIT)
-            check(f'568x320・{case} 約 3 秒後仍是退回提示', led_ok(m3), m3)
+            s3 = await alert_sample(pg, 'c')
+            print(f'  INFO 568x320・{case} LED 提示開始後 3 秒點實際 {s3["at"]:.0f} ms')
+            check(f'568x320・{case} 約 3 秒後仍是退回提示', led_ok(s3['v']) and 2600 <= s3['at'] < 4000, {'at_ms': round(s3['at']), **s3['v']})
             if case in ('group', 'final'):
                 want = '最後登機廣播' if case == 'final' else '開始登機'
-                await pg.wait_for_function("(w) => { const e = document.querySelector('.counter-led .cled-run'); return e && e.textContent.includes(w); }", arg=want, timeout=4000)
-                await pg.screenshot(path=f'{OUT}bounce_led_568x320_{case}_after.png')
-                check(f'568x320・{case} 提示結束後，被排隊的公告（{want}）照常跑一次（不遺失）', True)
+                await pg.wait_for_function("(w) => window.__alert.runs.some(r => r.text.includes(w))", arg=want, timeout=20000)
+                await snap(pg, path=f'{OUT}bounce_led_568x320_{case}_after.png')
+                runs = await pg.evaluate("() => window.__alert.runs")
+                hit = [r for r in runs if want in r['text']]
+                check(f'568x320・{case} 提示結束後，被排隊的公告（{want}）照常跑一次（不遺失）', bool(hit) and not any(r['alertOn'] for r in hit), runs)
             check(f'568x320・{case} 無程式錯誤', not errs, errs)
             await ctx.close()
 
@@ -401,13 +443,13 @@ async def main():
         check('退回泡泡比香港商務哥催促台詞短', len(BOUNCE) < len(HKG_URGE))
         mk = await mark(pg)
         check('隊伍中的退回泡泡元素存在（極小螢幕排隊時隱藏），畫面同時只有一個旅客泡泡', mk['mine'] and mk['n'] == 1, mk)
-        await pg.screenshot(path=f'{OUT}bounce_flow_568x320_queue.png')
+        await snap(pg, path=f'{OUT}bounce_flow_568x320_queue.png')
         # 輪到他：櫃檯旅客完成登機 → 他上櫃檯、保留退回泡泡 → 掃描後事件卡重開
         await pg.evaluate("() => { const g = __fmb; const c = g.pax.find(x => x.state === 'counter'); c.state = 'boarding'; c.boarded = true; c.status = 'boarded'; }")
         await pg.wait_for_function("() => __fmb.pax.find(x => x.featured === 'winter_newbie').state === 'counter'", timeout=4000); await pg.wait_for_timeout(1500)
         s4 = await pg.evaluate(STATE)
         check('輪到他時上櫃檯、仍顯示退回泡泡', s4['state'] == 'counter' and s4['line'] == BOUNCE, s4)
-        await pg.screenshot(path=f'{OUT}bounce_flow_568x320_counter.png')
+        await snap(pg, path=f'{OUT}bounce_flow_568x320_counter.png')
         await pg.locator('button:has-text("掃描")').first.click()
         await pg.wait_for_selector('.evcard2:not(.talk) .ev2-title', timeout=6000)
         check('再掃描：冬旅新手事件卡重開', await pg.locator('.evcard2 .ev2-title').inner_text() == TITLE)
