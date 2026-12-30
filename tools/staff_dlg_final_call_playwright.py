@@ -56,36 +56,46 @@ FC_SETUP = """() => { const g = __fmb; g.late = g.late.filter((l) => !l.unreacha
 NO_ANCHOR = """() => { let n = 0; for (const ss of document.styleSheets) { let rules; try { rules = ss.cssRules; } catch { continue; }
   for (let i = rules.length - 1; i >= 0; i--) { const r = rules[i]; if (r instanceof CSSSupportsRule && /anchor/.test(r.conditionText)) { ss.deleteRule(i); n++; } } } return n; }"""
 WIDE_FONT = """() => { const s = document.createElement('style'); s.textContent = '.dlg-text, .bubble2 { letter-spacing: .02em !important; }'; document.head.appendChild(s); }"""
-# 12/30 Iris「最後登機廣播可以不用那麼長」：手機橫向的最後登機卡片（非 calm）縮窄。量測卡片寬度占畫面比例、資訊是否完整不裁切、「再次廣播」是否可點
+# 12/30 Iris（最多三個焦點）：手機橫向最後登機卡片縮成精簡標籤「最後登機・未抵達／場內」＋喇叭圖示按鈕（.fc-call.fc-spk）。
+# 量測：卡片寬度占比、標籤列（標籤＋按鈕）寬高、文字不裁切、喇叭與其他內容不重疊、點擊範圍（CSS px）、aria-label、停用變灰
 FC_INFO = """() => { const c = document.querySelector('.fc-card'); const f = document.querySelector('.frame'); if (!c) return null;
   const cb = c.getBoundingClientRect(); const fb = f.getBoundingClientRect();
   const vis = (e) => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
-  const texts = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head em, .fc-head i, .fc-chip, .fc-status, .fc-cnt, .fc-more, .fc-cluebtn, .fc-call, .fc-call span, .fc-call small, .wc-row, .wc-row-txt, .wc-row-btn')].filter(vis);
+  const texts = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head em, .fc-head i, .fc-line, .fc-cluebtn, .fc-call, .wc-row, .wc-row-txt, .wc-row-btn')].filter(vis);
   const clipped = texts.filter((e) => { const r = e.getBoundingClientRect();
     return e.scrollWidth > e.clientWidth + 1 || r.left < cb.left - .5 || r.right > cb.right + .5 || r.top < cb.top - .5 || r.bottom > cb.bottom + .5; }).map((e) => e.className || e.tagName);
   const btn = c.querySelector('.fc-call'); const br = btn.getBoundingClientRect();
   const hit = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
   const sc = fb.height / f.offsetHeight;
-  // 第六輪：按鈕（含停用原因）不可與卡片其他內容（標籤、人數、▾、狀態、協尋線索鈕、輪椅列）重疊
+  // 喇叭按鈕不可與卡片其他內容（標籤、人數、▾、協尋線索鈕、通知列、輪椅列）重疊
   const ov = (a, b) => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5;
-  const others = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head i, .fc-chip, .fc-status, .fc-cnt, .fc-more, .fc-cluebtn, .wc-row')].filter(vis);
+  const others = [...c.querySelectorAll('.fc-head b, .fc-head > span, .fc-head i, .fc-line, .fc-cluebtn, .wc-row')].filter(vis);
   const btnOverlap = others.filter((e) => ov(br, e.getBoundingClientRect())).map((e) => (e.className || e.tagName) + ':' + e.innerText.slice(0, 8));
-  const why = btn.querySelector('.fc-why-in');
+  const head = c.querySelector('.fc-head'); const hr = head.getBoundingClientRect();
+  const clue = c.querySelector('.fc-cluebtn'); const cr = clue && vis(clue) ? clue.getBoundingClientRect() : null;
+  const ch = cr && document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2);
+  const row = [hr, br].concat(cr ? [cr] : []); const rowW = Math.max(...row.map((r) => r.right)) - Math.min(...row.map((r) => r.left));
+  const rowH = Math.max(...row.map((r) => r.bottom)) - Math.min(...row.map((r) => r.top));
   const wc = c.querySelector('.wc-row'); const wcb = wc && c.querySelector('.wc-row-btn');
   let wcInfo = null;
-  if (wc) { const wr = wc.getBoundingClientRect(); const bb = wcb.getBoundingClientRect(); const h2 = document.elementFromPoint(bb.left + bb.width / 2, bb.top + bb.height / 2);
-    wcInfo = { inCard: wr.left >= cb.left - .5 && wr.right <= cb.right + .5 && bb.right <= cb.right + .5 && bb.left >= cb.left - .5,
-      btnHit: !!h2 && wcb.contains(h2), btnH: bb.height / sc, txt: wc.innerText }; }
-  return { btnOverlap, disabled: btn.disabled, why: why && vis(why) ? why.innerText : '', wc: wcInfo,
-    allText: c.innerText, ratio: cb.width / fb.width, w: cb.width / sc, h: cb.height / sc, head: c.querySelector('.fc-head')?.innerText || '', btn: btn.innerText, clipped,
-    btnHit: !!hit && btn.contains(hit), btnH: br.height / sc, tap: parseFloat(getComputedStyle(f).getPropertyValue('--tap')) || 44, calm: c.classList.contains('calm') }; }"""
+  if (wc) { const wr = wc.getBoundingClientRect(); const bb = wcb && wcb.getBoundingClientRect(); const h2 = bb && document.elementFromPoint(bb.left + bb.width / 2, bb.top + bb.height / 2);
+    wcInfo = { inCard: wr.left >= cb.left - .5 && wr.right <= cb.right + .5 && (!bb || (bb.right <= cb.right + .5 && bb.left >= cb.left - .5)),
+      btnHit: !!h2 && wcb.contains(h2), btnH: bb ? bb.height / sc : 0, txt: wc.innerText }; }
+  return { btnOverlap, disabled: btn.disabled, spk: btn.classList.contains('fc-spk'), aria: btn.getAttribute('aria-label') || '', filter: getComputedStyle(btn).filter,
+    hitW: br.width, hitH: br.height, wc: wcInfo, tagText: head.innerText.replace(/\\s+/g, ''), tagAria: head.getAttribute('aria-label') || '', expanded: head.getAttribute('aria-expanded'),
+    clue: cr ? { w: cr.width, h: cr.height, hit: !!ch && clue.contains(ch), aria: clue.getAttribute('aria-label') || '' } : null,
+    line: c.querySelector('.fc-line')?.innerText || '', open: c.classList.contains('open'), body: c.querySelector('.fc-body')?.innerText || '',
+    allText: c.innerText, ratio: cb.width / fb.width, rowRatio: rowW / fb.width, rowH: rowH / sc, w: cb.width / sc, h: cb.height / sc, btn: btn.innerText, clipped,
+    btnHit: !!hit && btn.contains(hit), btnH: br.height / sc, tap: parseFloat(getComputedStyle(f).getPropertyValue('--tap')) || 44, calm: c.classList.contains('calm'),
+    hitUi: [...document.querySelectorAll('.hud2 .hcard, .hud2 .hud-mission, .hud2 button, .panel2, .pcard2, .act2, .pc-serving')].filter((e) => vis(e) && ov(cb, e.getBoundingClientRect())).map((e) => e.className.split(' ')[0]),
+    inFrame: cb.left >= fb.left - .5 && cb.right <= fb.right + .5 && cb.top >= fb.top - .5 && cb.bottom <= fb.bottom + .5 }; }"""
 # 第六輪（BLOCK 1）：「再次廣播」停用的各種狀態（冷卻兩位數、作業中、次數用完、沒有需要廣播的旅客）。只改測試中的狀態，不改規則
 FC_DISABLE = """(k) => { const g = __fmb; window.__fcRestore = window.__fcRestore || { m: g.manualCalls, a: g.lastManualAt, c: g.late.map((l) => l.contacted) };
   if (k === 'cooldown') g.lastManualAt = g.t;
   if (k === 'limit') g.manualCalls = 99;
   if (k === 'none') g.late.forEach((l) => { l.contacted = true; });
   // 作業中（busy）：用 g.scanning 等旗標模擬會干擾遊戲流程；改為停用狀態下把原因換成遊戲的 busy 文案「請先完成目前的作業」量測（字數與 limit 相同）
-  if (k === 'busy') { g.manualCalls = 99; setTimeout(() => { const w = document.querySelector('.fc-call .fc-why-in'); if (w) w.textContent = '請先完成目前的作業'; }, 900); } }"""
+  /* 精簡卡片：停用原因只在喇叭的 aria-label 與展開詳情，不在按鈕內排版，所以不再模擬 busy 的按鈕文字 */ }"""
 FC_RESTORE = """() => { const g = __fmb; const r = window.__fcRestore; if (!r) return; g.manualCalls = r.m; g.lastManualAt = r.a;
   g.late.forEach((l, i) => { l.contacted = r.c[i] ?? l.contacted; }); window.__fcRestore = null; }"""
 WC_PENDING = """() => { const g = __fmb; const p = g.pax.find((x) => x.state !== 'counter');
@@ -135,7 +145,7 @@ GEOM = """() => {
     fc: vis(q('.fc-card')) ? R(q('.fc-card')) : null, fcOpen: !!q('.fc-card.open'),
     fcExtra: [...(q('.fc-card')?.children || [])].filter((e) => !e.matches('.fc-head, .fc-bar, .fc-foot')).map((e) => e.className.split(' ')[0]),
     // 手機版的協尋線索不是獨立的 .fc-clue，而是卡片第二列 .fc-bar.s-clue（含「協尋線索」鈕 .fc-cluebtn）
-    fcClue: !!q('.fc-card .fc-clue, .fc-card .fc-bar.s-clue'),
+    fcClue: !!q('.fc-card .fc-clue, .fc-card .fc-cluebtn'),
     tiny: !!q('.frame.tiny'), mobile: !!q('.frame.m960') };
 }"""
 
@@ -258,25 +268,41 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
     talk = await pg.evaluate(PAX_TALK, PAX_LINE); await pg.wait_for_timeout(300)
     m0 = await pg.evaluate(GEOM)
     if route == 'bkk': check(f'{tag} 卡片內有輪椅列', 'wc-row' in m0['fcExtra'], m0['fcExtra'])
-    if route == 'nyc': check(f'{tag} 卡片內有協尋線索（.fc-clue 或手機版 .fc-bar.s-clue）', m0['fcClue'], {'extra': m0['fcExtra'], 'clue': m0['fcClue']})
+    if route == 'nyc': check(f'{tag} 卡片內有協尋線索（.fc-clue 或手機精簡卡片的放大鏡鈕 .fc-cluebtn）', m0['fcClue'], {'extra': m0['fcExtra'], 'clue': m0['fcClue']})
     if route in ('sap', 'bkk', 'nyc'):
         fi = await pg.evaluate(FC_INFO)
-        # 原本寬度約占畫面 48–56%（568×320 458／960、667×375 510／960、844×390 620／1168 畫布 px）；縮窄後須 ≤ 45%（紐約 calm 也適用）
-        check(f'{tag} 最後登機卡片已縮窄（≤ 畫面寬 45%）', fi and fi['ratio'] <= 0.45, fi)
-        # 第六輪（Iris）：568×320 也要直接顯示「場內」——收合的卡片本身顯示最後登機／未抵達／場內／再次廣播
-        need = ['最後登機', '未抵達', '場內']
-        check(f'{tag} 最後登機卡片資訊完整（最後登機、未抵達、場內、再次廣播）、文字不裁切', fi and all(k in fi['allText'] for k in need) and '再次廣播' in fi['btn'] and not fi['clipped'], fi)
-        check(f'{tag}「再次廣播」按鈕可點（沒被蓋住、高度 ≥ 觸控高度）、不與卡片其他內容重疊', fi and fi['btnHit'] and fi['btnH'] >= fi['tap'] - 0.5 and not fi['btnOverlap'], fi)
+        # 12/30 Iris：精簡卡片。收合時一列：標籤「最後登機・N／M」＋▾＋（紐約有線索時）放大鏡＋喇叭；這一列 ≤ 畫面寬 30%、高度 ≤ 觸控高度＋8
+        import re as _re
+        check(f'{tag} 精簡卡片：收合、標籤「最後登機・未抵達／場內」、整張卡片 ≤ 畫面寬 45%、標籤列 ≤ 30%', fi and not fi['open'] and fi['expanded'] == 'false'
+              and _re.fullmatch(r'最後登機・\d+／\d+▾', fi['tagText']) and fi['ratio'] <= 0.45 and fi['rowRatio'] <= 0.30 and fi['rowH'] <= fi['tap'] + 8.5 and fi['inFrame'] and not fi['hitUi'], fi)
+        check(f'{tag} 精簡卡片：標籤的無障礙標籤含未抵達、場內人數與展開說明', fi and '未抵達' in fi['tagAria'] and '場內' in fi['tagAria'] and '展開' in fi['tagAria'], fi and fi['tagAria'])
+        check(f'{tag} 精簡卡片：文字不裁切、不超出卡片', fi and not fi['clipped'], fi and fi['clipped'])
+        check(f'{tag} 喇叭按鈕（再次廣播）可用：沒被蓋住、點擊範圍 ≥ 32×32 CSS px、不與卡片其他內容重疊、aria-label 含剩餘次數', fi and fi['spk'] and not fi['disabled'] and fi['btnHit']
+              and fi['hitW'] >= 32 and fi['hitH'] >= 32 and not fi['btnOverlap'] and _re.search(r'再次廣播（剩 \d+ 次）', fi['aria']), fi)
         if fi and fi['wc']:
             check(f'{tag} 輪椅列在卡片內、不超出卡片，「交接輪椅」可點', fi['wc']['inCard'] and fi['wc']['btnHit'] and fi['wc']['btnH'] >= fi['tap'] - 0.5 and not fi['clipped'], fi)
+            check(f'{tag} 精簡卡片：標籤的無障礙標籤提示有輪椅待交接', '輪椅' in fi['tagAria'], fi['tagAria'])
+        if route == 'nyc':
+            check(f'{tag} 紐約 calm：協尋線索放大鏡鈕可點、≥ 32×32 CSS px、aria-label「協尋線索」、標籤提示有線索', fi and fi['clue'] and fi['clue']['hit'] and fi['clue']['w'] >= 32 and fi['clue']['h'] >= 32
+                  and '協尋線索' in fi['clue']['aria'] and '協尋線索' in fi['tagAria'], fi and fi['clue'])
         if route != 'nyc':
-            for k in ('limit', 'none', 'cooldown', 'busy'):
+            for k in ('limit', 'none', 'cooldown'):
                 await pg.evaluate(FC_DISABLE, k); await pg.wait_for_timeout(1100)
                 fd = await pg.evaluate(FC_INFO)
-                if shots and k == 'none' and route == 'sap' and m0['tiny']: await pg.screenshot(path=f'{OUT}fc_disabled_{fn}.png')
+                if shots and k == 'cooldown' and route == 'sap' and m0['tiny']: await pg.screenshot(path=f'{OUT}fc_disabled_{fn}.png')
                 await pg.evaluate(FC_RESTORE); await pg.wait_for_timeout(1100)
-                check(f'{tag}「再次廣播」停用（{k}：{fd and fd["why"]}）：原因文字在按鈕內、不蓋人數／▾、資訊完整不裁切',
-                      fd and fd['disabled'] and fd['why'] and not fd['btnOverlap'] and not fd['clipped'] and all(x in fd['allText'] for x in need) and fd['ratio'] <= 0.45, fd)
+                check(f'{tag} 喇叭按鈕停用（{k}）：變灰、aria-label 含原因與剩餘次數「{fd and fd["aria"]}」、精簡標籤不變、不重疊不裁切',
+                      fd and fd['disabled'] and 'grayscale' in fd['filter'] and _re.search(r'無法使用：.+；剩 \d+ 次', fd['aria']) and not fd['btnOverlap'] and not fd['clipped']
+                      and _re.fullmatch(r'最後登機・\d+／\d+▾', fd['tagText']) and fd['ratio'] <= 0.45 and fd['hitW'] >= 32 and fd['hitH'] >= 32, fd)
+        # 展開 ▾ 詳情：完整資訊（航班、未抵達 N 位・場內 N 位、廣播狀態、名單），卡片在畫面內；收合後恢復精簡
+        await pg.click('.fc-card .fc-head'); await pg.wait_for_timeout(350)
+        fo = await pg.evaluate(FC_INFO)
+        if shots: await pg.screenshot(path=f'{OUT}fc_open_{fn}.png')
+        check(f'{tag} 展開詳情：顯示航班、未抵達／場內人數、廣播狀態與名單，卡片在畫面內、不壓頂部資訊／下方操作區、喇叭仍可點', fo and fo['open'] and fo['expanded'] == 'true' and _re.search(r'未抵達 \d+ 位・場內 \d+ 位', fo['body'])
+              and '再次廣播' in fo['body'] and '登機門' in fo['body'] and fo['inFrame'] and not fo['hitUi'] and fo['btnHit'] and not fo['btnOverlap'], fo)
+        await pg.click('.fc-card .fc-head'); await pg.wait_for_timeout(350)
+        fc2 = await pg.evaluate(FC_INFO)
+        check(f'{tag} 再按標籤收合回精簡卡片', fc2 and not fc2['open'] and not fc2['body'], fc2 and fc2['tagText'])
     if route == 'sap': check(f'{tag} 櫃檯旅客泡泡與 ★ 出現', talk and len(m0['bub']) >= 1 and len(m0['star']) >= 1, {'bub': m0['bub'], 'star': m0['star']})
     # 1. 廣播泡泡（#88 的位置）
     can = await pg.evaluate("() => { const b = document.querySelector('.fc-call'); return !!b && !b.disabled; }")
@@ -287,7 +313,8 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
             check(f'{tag} 紐約 calm：再次廣播不出泡泡、結果在卡片狀態列', not mb['dlg'] and mb['fc'], mb['cls'])
             # 第七輪（Antigravity BLOCK 2）：狀態列顯示廣播結果（通知）時，卡片仍顯示未抵達／場內，狀態文字不截斷
             fn2 = await pg.evaluate(FC_INFO); st = await pg.evaluate("() => document.querySelector('.fc-card .fc-status')?.innerText || ''")
-            check(f'{tag} 紐約 calm：顯示通知「{st[:12]}」時仍顯示最後登機、未抵達、場內，文字不截斷', fn2 and all(k in fn2['allText'] for k in ('最後登機', '未抵達', '場內')) and not fn2['clipped'] and not fn2['btnOverlap'], fn2)
+            check(f'{tag} 紐約 calm：顯示通知「{st[:12]}」時：通知是標籤下一小行、精簡標籤仍在（最後登機・N／M）、文字不截斷、喇叭不重疊', fn2 and st and fn2['line'] == st
+                  and __import__('re').fullmatch(r'最後登機・\d+／\d+▾', fn2['tagText']) and not fn2['clipped'] and not fn2['btnOverlap'] and fn2['ratio'] <= 0.45, fn2)
             pr = None
         if pr is not None: check(f'{tag} 再次廣播：廣播泡泡（dlg-fc）不蓋地勤、卡片、旅客泡泡、★、掃描槍、頂部資訊、操作區', not pr and '最後登機通知' in mb['text'],
               {'probs': pr, 'dlg': mb['dlg'], 'fc': mb['fc'], 'cls': mb['cls']})
@@ -298,13 +325,13 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
     await staff_round(pg, tag + ('（收合）' if route == 'sap' else ''), f'{OUT}staff_{fn}.png' if shots else None, need_bub=(route == 'sap'), calm=(route == 'nyc'))
     if route == 'sap':  # 展開卡片（名單）再試一次
         await pg.wait_for_timeout(2500)
-        await pg.click('.fc-card .fc-head, .fc-card .fc-more'); await pg.wait_for_timeout(350)
+        await pg.click('.fc-card .fc-head'); await pg.wait_for_timeout(350)
         mo = await pg.evaluate(GEOM)
         check(f'{tag} 卡片已展開', mo['fcOpen'], mo['fcExtra'])
         await pg.evaluate(PAX_TALK, PAX_LINE)
         await staff_round(pg, tag + '（展開）', f'{OUT}staff_{fn}_open.png' if shots else None, need_bub=True)
         # 兩行、上移的旅客泡泡（香港轉機／札幌冬季同款上移）
-        await pg.click('.fc-card .fc-head, .fc-card .fc-more'); await pg.wait_for_timeout(350)
+        await pg.click('.fc-card .fc-head'); await pg.wait_for_timeout(350)
         await pg.evaluate(PAX_TALK, PAX_LINE2); await pg.wait_for_timeout(250)
         lifted = await pg.evaluate(PAX_LIFT); await pg.wait_for_timeout(100)
         check(f'{tag} 已模擬兩行上移的旅客泡泡', lifted)
