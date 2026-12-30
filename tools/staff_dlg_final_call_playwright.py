@@ -24,6 +24,15 @@ os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
 # 只跑部分情境（除錯用，預設全部）：STAFF_DLG_ROUTES=nyc,bkk
 ROUTES = os.environ.get('STAFF_DLG_ROUTES', 'sap,bkk,nyc,desktop').split(',')
+# 第九輪（Muse QA 在別台機器 672/766，tag-covers-text 等）：字型條件。遊戲用 Google Fonts 的 Huninn（display=swap），
+# 載入成功與否、快慢會換掉實際字型與字框高度。STAFF_DLG_FONT（預設 web＝照常載入）：
+#   fallback：擋掉 fonts.googleapis.com／fonts.gstatic.com（離線、被擋），改用本機中文字型（本機為 Noto Sans CJK）
+#   late：字型檔延遲 4 秒才回應（先用備用字型排版、測試途中才換成 Huninn）
+#   serif／mono／droid：擋掉網路字型並強制使用本機 Noto Serif CJK TC／Noto Sans Mono CJK TC／Droid Sans（字高、字寬不同）
+FONT_MODE = os.environ.get('STAFF_DLG_FONT', 'web')
+FORCE_FONT = {'serif': '"Noto Serif CJK TC"', 'mono': '"Noto Sans Mono CJK TC"', 'droid': '"Droid Sans", "Noto Sans CJK JP"'}
+# 字型矩陣（控制時間）：STAFF_DLG_FONT_MATRIX=1 只跑札幌 568×320、844×390（安全區）、932×430 × 上述各字型條件（支援 anchor）
+FONT_MATRIX = os.environ.get('STAFF_DLG_FONT_MATRIX') == '1'
 P = F = 0
 def check(n, c, info=''):
     global P, F
@@ -204,9 +213,20 @@ def bc_problems(m):
     if m['fc'] and m['dlg'] and not m['fcExtra'] and m['dlg']['y1'] < m['fc']['y2'] - 0.5: probs.append('broadcast-not-below-card')
     return probs
 
-async def open_game(b, src, w, h, safe, dest, query=''):
+import re as _re_mod
+_re_font = _re_mod.compile(r'https://fonts\.(googleapis|gstatic)\.com/')
+async def open_game(b, src, w, h, safe, dest, query='', font_mode=None):
     mob = h <= 500
     ctx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob, device_scale_factor=2)
+    fm = font_mode or FONT_MODE
+    if fm in ('fallback',) or fm in FORCE_FONT:
+        await ctx.route(_re_font, lambda r: r.abort())
+    elif fm == 'late':
+        async def _late(r):
+            await asyncio.sleep(4); await r.continue_()
+        await ctx.route(_re_font, _late)
+    if fm in FORCE_FONT:
+        await ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.frame, .frame * { font-family: %s !important; }'; document.head.appendChild(s); });" % FORCE_FONT[fm])
     pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto('file://' + src + '?speed=1.001' + ('&' + query if query else ''))
@@ -250,14 +270,15 @@ async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
         if shot and t == IRIS: await pg.screenshot(path=shot)
     return m
 
-async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
-    tag = f'[{route}] {w}x{h}' + ('（安全區）' if safe else '') + ('' if anchor else '（不支援 anchor）') + ('（字寬+2%）' if wide else '')
-    fn = f'{route}_{w}x{h}' + ('_safe' if safe else '') + ('' if anchor else '_noanchor') + ('_wide' if wide else '')
+async def session(b, route, w, h, safe, anchor, wide=False, shots=False, font_mode=None):
+    fm = font_mode or FONT_MODE
+    tag = f'[{route}] {w}x{h}' + ('（安全區）' if safe else '') + ('' if anchor else '（不支援 anchor）') + ('（字寬+2%）' if wide else '') + ('' if fm == 'web' else f'（字型 {fm}）')
+    fn = f'{route}_{w}x{h}' + ('_safe' if safe else '') + ('' if anchor else '_noanchor') + ('_wide' if wide else '') + ('' if fm == 'web' else f'_font-{fm}')
     if route == 'nyc':
-        ctx, pg, errs = await open_game(b, QA, w, h, safe, '紐約', 'qa=noshow&staff=idle&bags=2&find=1')
+        ctx, pg, errs = await open_game(b, QA, w, h, safe, '紐約', 'qa=noshow&staff=idle&bags=2&find=1', font_mode=fm)
         await pg.wait_for_function('() => !!__fmb.clue', timeout=10000); await pg.wait_for_timeout(300)
     else:
-        ctx, pg, errs = await open_game(b, FILE, w, h, safe, '曼谷' if route == 'bkk' else '札幌')
+        ctx, pg, errs = await open_game(b, FILE, w, h, safe, '曼谷' if route == 'bkk' else '札幌', font_mode=fm)
         await pg.evaluate(FC_SETUP); await pg.wait_for_timeout(500)
         if route == 'bkk': await pg.evaluate(WC_PENDING); await pg.wait_for_timeout(300)
     if not anchor:
@@ -367,6 +388,12 @@ async def desktop(b):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        print(f'ENV chrome={b.version} font={FONT_MODE} matrix={FONT_MATRIX} routes={",".join(ROUTES)} dpr=2')
+        if FONT_MATRIX:
+            for fm in ('fallback', 'late', 'serif', 'mono', 'droid'):
+                for (w, h, safe) in [(568, 320, None), (844, 390, (47, 47, 21)), (932, 430, None)]:
+                    await session(b, 'sap', w, h, safe, True, shots=True, font_mode=fm)
+            await b.close(); print(f'{P}/{P + F} passed'); sys.exit(0 if F == 0 else 1)
         if 'sap' in ROUTES:
             for (w, h, safe) in SIZES:
                 for anchor in (True, False):
