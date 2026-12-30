@@ -40,7 +40,8 @@ type Modal =
   | null;
 
 interface Popup { id: number; text: string; good: boolean; }
-interface Feedback { id: string; text: string; tone: 'good' | 'bad' | 'info'; who: 'staff' | 'pax'; }
+// fc：最後登機廣播本身的泡泡（自動廣播、再次廣播結果，class dlg-fc）。手機橫向最後登機期間，地勤平常的對話放在地勤旁邊，廣播泡泡維持在卡片旁（見 styles.css）
+interface Feedback { id: string; text: string; tone: 'good' | 'bad' | 'info'; who: 'staff' | 'pax'; fc?: boolean; }
 
 interface G {
   t: number; total: number; baseTotal: number; rpg: number; flightSec: number;
@@ -196,9 +197,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   const RPG = g.rpg; // 每 1 秒遊戲時間 = RPG 秒真實時間（固定 0.6，見 timing.ts）
 
   const redraw = useCallback(() => setFrame((f) => (f + 1) % 1e9), []);
-  const showFb = (text: string, tone: Feedback['tone'], who: Feedback['who'] = 'staff', ms = 2400) => {
+  const showFb = (text: string, tone: Feedback['tone'], who: Feedback['who'] = 'staff', ms = 2400, fc = false) => {
     window.clearTimeout(fbTimer.current);
-    setFeedback({ id: uiId('fb'), text, tone, who });
+    setFeedback({ id: uiId('fb'), text, tone, who, fc });
     fbTimer.current = window.setTimeout(() => setFeedback(null), ms);
   };
   // 櫃檯正面 LED：換組／最後登機時跑一次跑馬燈（約 2.5 秒），之後停回常駐靜態文字（取代舊的 1 秒浮動橫幅）
@@ -281,7 +282,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     fcNote.current = { text: `第 ${r.callNo} 次廣播：${onTheWay.length ? onTheWay.map((p) => `${p.name} 約 ${etaSeconds(p, g.t, RPG)} 秒後到`).join('、') : tooLate.length ? '有回應，但恐怕趕不上' : '沒有回應'}`, until: performance.now() + 6000 };
     setClueOpen(false);
     // 廣播推進時間時若觸發了航班事件視窗（對話泡泡在視窗開啟時不顯示），等視窗關閉後再顯示結果
-    if (!g.ended) { if (g.modal) g.pendingFb = msg; else showFb(msg.text, msg.tone, 'staff', 3600); }
+    if (!g.ended) { if (g.modal) g.pendingFb = msg; else showFb(msg.text, msg.tone, 'staff', 3600, true); }
     redraw();
   };
   const currentGroup = () => { let c = 1; for (let i = 1; i <= dest.groups; i++) if (g.t >= groupOpenAt(i)) c = i; return c; };
@@ -705,7 +706,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
     g.finalCalled = true; g.fcReason = reason; g.fcAt = g.t; audio.play('pa'); playLed(counterLedMarquee({ kind: 'final' }));
     g.pax.forEach((p) => { if (p.state === 'waiting' && p.returnAt !== undefined && p.returnAt > g.t) p.returnAt = g.t + rnd(0.5, 3) * RPG; });
     // 設計檢查第 4 項：「最後登機」的細節（未抵達、場內人數、再次廣播）只放在廣播卡；地勤泡泡縮成一句話，2 秒後收起
-    showFb(finalCallLine(reason), 'info', 'staff', FINAL_CALL_BUBBLE_MS);
+    showFb(finalCallLine(reason), 'info', 'staff', FINAL_CALL_BUBBLE_MS, true);
     g.log.push(reason === 'early' ? '最後登機廣播（場內已清空）' : '最後登機廣播');
     // V6.5（紐約）：第一次廣播後仍有旅客沒到 → 同事提供線索，玩家可以派機邊同事去找（每班最多一位）
     if (g.noShow && !g.clue) {
@@ -718,7 +719,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   }
 
   function step(dt: number) {
-    if (g.pendingFb && !g.modal) { const f = g.pendingFb; g.pendingFb = undefined; showFb(f.text, f.tone, 'staff', 3600); }
+    if (g.pendingFb && !g.modal) { const f = g.pendingFb; g.pendingFb = undefined; showFb(f.text, f.tone, 'staff', 3600, true); }
     // V6.5：派去找人的機邊同事回報（找到的旅客改在現在抵達登機門，仍要照常掃證）
     if (g.crew.kind === 'search' && g.clue) {
       const res = resolveSearch(g.crew, g.clue, g.late, g.t + dt);
@@ -1509,7 +1510,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
         </div>
       )}
       {feedback && !modal && !T && !g.stroller && !g.wc && !g.gateClose && !(calm && feedback.who === 'staff' && feedback.tone !== 'bad') && (
-        <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}`}>
+        <div key={feedback.id} className={`dlg dlg-${feedback.tone} who-${feedback.who === 'pax' && cp ? 'pax' : 'staff'}${feedback.fc ? ' dlg-fc' : ''}${feedback.text.length > 28 ? ' dlg-long' : ''}`}>
           <div className="dlg-ava">{feedback.who === 'staff' ? <Img k={staffKey(save.staff, 'welcome', save.uniform)} className="ava-staff" /> : cp ? <Img k={paxArt(cp)} className="ava-pax" /> : <Img k={staffKey(save.staff, 'welcome', save.uniform)} className="ava-staff" />}</div>
           <div className="dlg-body">
             <div className="dlg-tag">{feedback.who === 'pax' && cp ? cp.name : save.staff === 'm' ? '地勤（你）' : '地勤（你）'}</div>
