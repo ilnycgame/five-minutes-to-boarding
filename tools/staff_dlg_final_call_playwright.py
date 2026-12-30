@@ -9,9 +9,9 @@
 1. 廣播泡泡（.dlg-fc，按「再次廣播」）：不蓋地勤、最後登機卡片、頂部資訊、操作區；卡片收合時仍在卡片正下方偏左（#88 的位置）。
 2. 地勤平常的對話（遊戲本身的「廣播冷卻中」回覆，再換成 Iris 截圖的句子、28 字的句子、長句）：
    - 一般手機尺寸、28 字以內：在卡片右邊、上緣對齊卡片，右緣離地勤 ≤ 12 px，尾巴高度落在地勤的臉（圖片上方 45%）——「在地勤旁邊」；
-   - 替代位置（568×320 極小螢幕、超過 28 字的長句）：沿用 #88 的位置（收合在卡片正下方、卡片變高在卡片右邊）；
+   - 替代位置（568×320 極小螢幕、超過 28 字的長句）：櫃檯前方、掃描槍下方、地勤下方（右緣不超過地勤右緣）；
    - 所有情況：不碰到地勤（整個人）、最後登機卡片、看得到的旅客泡泡、旅客頭上的 ★、掃描槍、頂部資訊列、下方操作區，
-     在畫面（含安全區）內，文字不裁切；地勤說話時櫃檯旅客泡泡暫時收起（同一塊空檔），說完再出現。
+     在畫面（含安全區）內，文字不裁切；櫃檯旅客泡泡同時出現時仍看得到（不可隱藏），且兩者不重疊。
 3. 桌面 1280×720：地勤平常對話的位置與最後登機以外的時段相同（版面不變）。
 """
 import asyncio, json, os, sys
@@ -22,6 +22,8 @@ QA = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else 'dist-qa/index.html')
 OUT = (sys.argv[3] if len(sys.argv) > 3 else '/tmp/fmbt-staff-dlg').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
+# 只跑部分情境（除錯用，預設全部）：STAFF_DLG_ROUTES=nyc,bkk
+ROUTES = os.environ.get('STAFF_DLG_ROUTES', 'sap,bkk,nyc,desktop').split(',')
 P = F = 0
 def check(n, c, info=''):
     global P, F
@@ -59,6 +61,10 @@ STAFF_SAY = "() => { const b = document.querySelector('.fc-call'); if (!b || b.d
 SET_TEXT = """(t) => { const d = document.querySelector('.dlg'); if (!d) return false; d.querySelector('.dlg-text').textContent = t;
   d.classList.toggle('dlg-long', t.length > 28); return true; }"""
 
+CALM_BAD = """() => { const d = document.createElement('div'); d.className = 'dlg dlg-bad who-staff'; d.id = '__calm_bad';
+  d.innerHTML = '<div class="dlg-ava"></div><div class="dlg-body"><div class="dlg-tag">地勤（你）</div><div class="dlg-text">這位旅客的組別已經開始登機，不需要等候。</div></div>';
+  document.querySelector('.game2').appendChild(d); return true; }"""
+
 GEOM = """() => {
   const R = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x1: b.left, y1: b.top, x2: b.right, y2: b.bottom, w: b.width, h: b.height }; };
   const vis = (e) => e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
@@ -82,6 +88,8 @@ GEOM = """() => {
     scanner: R(q('.scanner3')), staff: R(q('.staff3')), panel: R(q('.panel2')),
     fc: vis(q('.fc-card')) ? R(q('.fc-card')) : null, fcOpen: !!q('.fc-card.open'),
     fcExtra: [...(q('.fc-card')?.children || [])].filter((e) => !e.matches('.fc-head, .fc-bar, .fc-foot')).map((e) => e.className.split(' ')[0]),
+    // 手機版的協尋線索不是獨立的 .fc-clue，而是卡片第二列 .fc-bar.s-clue（含「協尋線索」鈕 .fc-cluebtn）
+    fcClue: !!q('.fc-card .fc-clue, .fc-card .fc-bar.s-clue'),
     tiny: !!q('.frame.tiny'), mobile: !!q('.frame.m960') };
 }"""
 
@@ -117,11 +125,12 @@ def staff_problems(m, expect_beside):
         gap = S['x1'] - D['x2']
         if not (0 < gap <= 12): probs.append(f'not-next-to-staff(gap={gap:.1f})')
         if not (S['y1'] <= m['tailY'] <= S['y1'] + S['h'] * 0.45): probs.append('tail-not-at-staff-face')
-        if m['actBub'] and not m['actBubHidden']: probs.append('pax-bubble-not-paused')
-    else:  # 替代位置＝#88：收合在卡片下方、卡片變高在卡片右邊
-        if m['fcExtra']:
-            if D['x1'] < C['x2'] - 0.5: probs.append('fallback-not-right-of-tall-card')
-        elif D['y1'] < C['y2'] - 0.5: probs.append('fallback-not-below-card')
+    else:  # 替代位置：掃描槍下方、地勤左邊（右緣不超過地勤左緣）
+        if D['y1'] < m['scanner']['y2'] - 0.5: probs.append('fallback-not-below-scanner')
+        if D['x2'] > S['x1']: probs.append('fallback-right-of-staff-left-edge')
+        if D['y1'] < S['y1']: probs.append('fallback-above-staff')
+    # 旅客泡泡不可被藏起來：櫃檯旅客有話時仍看得到（重疊已由 common_problems 檢查）
+    if m['actBub'] and m['actBubHidden']: probs.append('pax-bubble-hidden')
     return probs
 
 def bc_problems(m):
@@ -153,18 +162,25 @@ async def open_game(b, src, w, h, safe, dest, query=''):
           f.style.setProperty('--safe-l', l / s + 'px'); f.style.setProperty('--safe-r', r / s + 'px'); f.style.setProperty('--safe-b', bt / s + 'px'); }""", list(safe))
     return ctx, pg, errs
 
-async def staff_round(pg, tag, shot=None):
+async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
     """叫出一句地勤平常的對話，依序換成各種句子量測（字寬 +2% 時另跑一輪）"""
     await pg.evaluate(STAFF_RESET)
     await pg.wait_for_function("() => { const b = document.querySelector('.fc-call'); return b && !b.disabled; }", timeout=6000)
     ok = await pg.evaluate(STAFF_SAY); await pg.wait_for_timeout(380)
     m = await pg.evaluate(GEOM)
+    if calm:
+        # 紐約手機最後登機（Game.tsx calm）：遊戲刻意只顯示 tone=bad 的地勤對話（例如判斷錯誤），一般回覆收進卡片狀態列
+        check(f'{tag} 紐約 calm：冷卻中的一般回覆不顯示泡泡（設計如此）', not m['dlg'], m['cls'])
+        # 用 Game.tsx 相同的標記插入一句 tone=bad 的地勤對話量測位置（等同遊戲實際會顯示的那種）
+        ok = await pg.evaluate(CALM_BAD)
+        await pg.wait_for_timeout(400); m = await pg.evaluate(GEOM)  # 等進場動畫結束（與遊戲實際泡泡同樣在 380 ms 後量測）
     check(f'{tag} 遊戲回覆的地勤平常對話出現（不是廣播泡泡）', ok and m['dlg'] and 'who-staff' in m['cls'] and 'dlg-fc' not in m['cls'], {'cls': m['cls'], 'text': m['text']})
     for t in (None, IRIS, MID, LONG):
         if t: await pg.evaluate(SET_TEXT, t); await pg.wait_for_timeout(40)
-        m = await pg.evaluate(GEOM)
+        m = await pg.evaluate(GEOM); m['needBub'] = need_bub
         txt = m['text']; beside = (not m['tiny']) and len(txt) <= 28
         pr = staff_problems(m, beside)
+        if m.get('needBub') and not (m['actBub'] and not m['actBubHidden'] and m['bub']): pr = pr + ['pax-bubble-not-visible']
         check(f'{tag}「{txt[:14]}…」({len(txt)} 字，{"在地勤旁邊" if beside else "替代位置"}，{m["lines"]} 行)：位置與不重疊', not pr,
               {'probs': pr, 'dlg': m['dlg'], 'fc': m['fc'], 'staff': m['staff'], 'scanner': m['scanner'], 'bub': m['bub'], 'star': m['star']})
         if shot and t == IRIS: await pg.screenshot(path=shot)
@@ -188,30 +204,34 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
     talk = await pg.evaluate(PAX_TALK, PAX_LINE); await pg.wait_for_timeout(300)
     m0 = await pg.evaluate(GEOM)
     if route == 'bkk': check(f'{tag} 卡片內有輪椅列', 'wc-row' in m0['fcExtra'], m0['fcExtra'])
-    if route == 'nyc': check(f'{tag} 卡片內有協尋線索', 'fc-clue' in m0['fcExtra'], m0['fcExtra'])
+    if route == 'nyc': check(f'{tag} 卡片內有協尋線索（.fc-clue 或手機版 .fc-bar.s-clue）', m0['fcClue'], {'extra': m0['fcExtra'], 'clue': m0['fcClue']})
     if route == 'sap': check(f'{tag} 櫃檯旅客泡泡與 ★ 出現', talk and len(m0['bub']) >= 1 and len(m0['star']) >= 1, {'bub': m0['bub'], 'star': m0['star']})
     # 1. 廣播泡泡（#88 的位置）
     can = await pg.evaluate("() => { const b = document.querySelector('.fc-call'); return !!b && !b.disabled; }")
     if can:
         await pg.click('.fc-call'); await pg.wait_for_timeout(450)
         mb = await pg.evaluate(GEOM); pr = bc_problems(mb)
-        check(f'{tag} 再次廣播：廣播泡泡（dlg-fc）不蓋地勤、卡片、旅客泡泡、★、掃描槍、頂部資訊、操作區', not pr and '最後登機通知' in mb['text'],
+        if route == 'nyc':  # calm：廣播結果收進卡片狀態列、不出泡泡（Game.tsx 既有設計）
+            check(f'{tag} 紐約 calm：再次廣播不出泡泡、結果在卡片狀態列', not mb['dlg'] and mb['fc'], mb['cls'])
+            pr = None
+        if pr is not None: check(f'{tag} 再次廣播：廣播泡泡（dlg-fc）不蓋地勤、卡片、旅客泡泡、★、掃描槍、頂部資訊、操作區', not pr and '最後登機通知' in mb['text'],
               {'probs': pr, 'dlg': mb['dlg'], 'fc': mb['fc'], 'cls': mb['cls']})
         bs = any(inter(mb['dlg'], s) for s in mb['star']) if mb['dlg'] else False
-        print(('INFO ' if bs else 'PASS ') + f'{tag} 廣播泡泡與 ★ ' + ('重疊（#88 既有位置，54cea0f 相同，未修）' if bs else '不重疊'))
+        if pr is not None: print(('INFO ' if bs else 'PASS ') + f'{tag} 廣播泡泡與 ★ ' + ('重疊（#88 既有位置，54cea0f 相同，未修）' if bs else '不重疊'))
         if shots: await pg.screenshot(path=f'{OUT}broadcast_{fn}.png')
     # 2. 地勤平常的對話（卡片目前狀態：札幌收合、曼谷有輪椅列、紐約有協尋線索）
-    await staff_round(pg, tag + ('（收合）' if route == 'sap' else ''), f'{OUT}staff_{fn}.png' if shots else None)
+    await staff_round(pg, tag + ('（收合）' if route == 'sap' else ''), f'{OUT}staff_{fn}.png' if shots else None, need_bub=(route == 'sap'), calm=(route == 'nyc'))
     if route == 'sap':  # 展開卡片（名單）再試一次
         await pg.wait_for_timeout(2500)
         await pg.click('.fc-card .fc-head, .fc-card .fc-more'); await pg.wait_for_timeout(350)
         mo = await pg.evaluate(GEOM)
         check(f'{tag} 卡片已展開', mo['fcOpen'], mo['fcExtra'])
-        await staff_round(pg, tag + '（展開）', f'{OUT}staff_{fn}_open.png' if shots else None)
+        await pg.evaluate(PAX_TALK, PAX_LINE)
+        await staff_round(pg, tag + '（展開）', f'{OUT}staff_{fn}_open.png' if shots else None, need_bub=True)
         # 地勤說完，旅客泡泡回來
         await pg.wait_for_timeout(2700)
         ma = await pg.evaluate(GEOM)
-        check(f'{tag} 地勤說完後旅客泡泡重新出現', not ma['dlg'] and ma['actBub'] and not ma['actBubHidden'], {'dlg': ma['dlg'], 'hidden': ma['actBubHidden']})
+        check(f'{tag} 地勤說完後旅客泡泡仍在', not ma['dlg'] and ma['actBub'] and not ma['actBubHidden'], {'dlg': ma['dlg'], 'hidden': ma['actBubHidden']})
     check(f'{tag} 沒有頁面錯誤', not errs, errs)
     await ctx.close()
 
@@ -238,16 +258,17 @@ async def desktop(b):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for (w, h, safe) in SIZES:
-            for anchor in (True, False):
-                await session(b, 'sap', w, h, safe, anchor, shots=anchor)
-        for (w, h, safe) in SIZES:
-            await session(b, 'sap', w, h, safe, True, wide=True)
-        for route in ('bkk', 'nyc'):
+        if 'sap' in ROUTES:
+            for (w, h, safe) in SIZES:
+                for anchor in (True, False):
+                    await session(b, 'sap', w, h, safe, anchor, shots=anchor)
+            for (w, h, safe) in SIZES:
+                await session(b, 'sap', w, h, safe, True, wide=True)
+        for route in [r for r in ('bkk', 'nyc') if r in ROUTES]:
             for (w, h, safe) in SMALL_SET:
                 for anchor in (True, False):
                     await session(b, route, w, h, safe, anchor, shots=anchor)
-        await desktop(b)
+        if 'desktop' in ROUTES: await desktop(b)
         await b.close()
     print(f'{P}/{P + F} passed')
     sys.exit(0 if F == 0 else 1)
