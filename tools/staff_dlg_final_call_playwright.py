@@ -38,6 +38,9 @@ IRIS = '問題已解決。請再確認登機組別，完成登機流程。'     
 MID = '機邊同事協助其他旅客中，約 12 秒後回來。請稍候。'          # 26 字
 LONG = '已採「請機邊同事沿路尋找」協尋 測試旅客，約 12 秒後回報。你可以繼續處理其他旅客。'
 PAX_LINE = '等等我！還來得及嗎！'
+PAX_LINE2 = '我要轉機！下一班只剩 40 分鐘，可以先幫我辦嗎？拜託！'  # 兩行旅客泡泡
+# 模擬香港轉機旅客（.pax-hkg-transfer：兩行泡泡上移，與 .pax-cts-open 同一套上移規則）
+PAX_LIFT = "() => { const c = __fmb.pax.find((x) => x.state === 'counter'); if (c) c.featured = 'transfer_rush'; const e = document.querySelector('.pax2.active'); if (!e) return false; e.classList.add('pax-hkg-transfer'); return true; }"
 
 FC_SETUP = """() => { const g = __fmb; g.late = g.late.filter((l) => !l.unreachable);
   if (!g.late.length) { const src = g.pax[g.pax.length - 1]; const p = JSON.parse(JSON.stringify(src));
@@ -82,7 +85,11 @@ GEOM = """() => {
   const bub = [...document.querySelectorAll('.pax2 .bubble2')].filter(vis).map(R);
   const star = [...document.querySelectorAll('.pax2 .story-star')].filter(vis).map(R);
   const actBub = q('.pax2.active .bubble2');
-  return { view, hud, dlg: d ? R(d) : null, body: body ? R(body) : null, cls: d ? d.className : '', text: tx ? tx.textContent : '', clip, lines,
+  const tg = d && d.querySelector('.dlg-tag'); const U = (a, b) => (!a ? b : !b ? a : { x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1), x2: Math.max(a.x2, b.x2), y2: Math.max(a.y2, b.y2) });
+  // .dlg 的外框包含凸出的標籤「地勤（你）」
+  const dU = d ? U(R(d), vis(tg) ? R(tg) : null) : null;
+  if (dU) { dU.w = dU.x2 - dU.x1; dU.h = dU.y2 - dU.y1; }
+  return { view, hud, dlg: dU, dlgBox: d ? R(d) : null, tag: vis(tg) ? R(tg) : null, paxImg: R(q('.pax2.active .pax2-img')), led: R(q('.counter-led')), body: body ? R(body) : null, cls: d ? d.className : '', text: tx ? tx.textContent : '', clip, lines,
     tailY: body ? body.getBoundingClientRect().top + 42 * sc : null,
     bub, star, actBubHidden: !!actBub && getComputedStyle(actBub).visibility === 'hidden', actBub: !!actBub,
     scanner: R(q('.scanner3')), staff: R(q('.staff3')), panel: R(q('.panel2')),
@@ -110,6 +117,9 @@ def common_problems(m):
     if inter(D, m['scanner']): probs.append('scanner')
     if any(inter(D, b) for b in m['bub']): probs.append('pax-bubble')
     if any(inter(D, s) for s in m['star']): probs.append('star')
+    if m.get('tag') and any(inter(m['tag'], c) for c in m['hud']): probs.append('tag-hud')
+    if inter(D, m.get('paxImg')): probs.append('counter-passenger')
+    if inter(D, m.get('led')): probs.append('counter-led')
     if not inside(D, m['view']): probs.append('off-screen')
     if m['clip']: probs.append('text-clipped')
     return probs
@@ -121,13 +131,14 @@ def staff_problems(m, expect_beside):
     if 'dlg-fc' in m['cls']: probs.append('marked-as-broadcast')
     if expect_beside:
         if D['x1'] < C['x2'] - 0.5: probs.append('not-right-of-card')
-        if abs(D['y1'] - C['y1']) > 1: probs.append('not-top-aligned-with-card')
+        if abs(m['dlgBox']['y1'] - C['y1']) > 1: probs.append('not-top-aligned-with-card')
         gap = S['x1'] - D['x2']
         if not (0 < gap <= 12): probs.append(f'not-next-to-staff(gap={gap:.1f})')
         if not (S['y1'] <= m['tailY'] <= S['y1'] + S['h'] * 0.45): probs.append('tail-not-at-staff-face')
-    else:  # 替代位置：掃描槍下方、地勤左邊（右緣不超過地勤左緣）
-        if D['y1'] < m['scanner']['y2'] - 0.5: probs.append('fallback-not-below-scanner')
-        if D['x2'] > S['x1']: probs.append('fallback-right-of-staff-left-edge')
+    else:  # 替代位置（568×320、長句）：仍緊貼地勤左側，尾巴必須指向地勤（落在地勤圖片高度內，且在臉附近：上方 45%）
+        gap = S['x1'] - D['x2']
+        if not (0 < gap <= 12): probs.append(f'fallback-not-next-to-staff(gap={gap:.1f})')
+        if not (S['y1'] <= m['tailY'] <= S['y1'] + S['h'] * 0.45): probs.append('fallback-tail-not-at-staff-face')
         if D['y1'] < S['y1']: probs.append('fallback-above-staff')
     # 旅客泡泡不可被藏起來：櫃檯旅客有話時仍看得到（重疊已由 common_problems 檢查）
     if m['actBub'] and m['actBubHidden']: probs.append('pax-bubble-hidden')
@@ -178,7 +189,7 @@ async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
     for t in (None, IRIS, MID, LONG):
         if t: await pg.evaluate(SET_TEXT, t); await pg.wait_for_timeout(40)
         m = await pg.evaluate(GEOM); m['needBub'] = need_bub
-        txt = m['text']; beside = (not m['tiny']) and len(txt) <= 28
+        txt = m['text']; beside = not m['tiny']  # 第三輪：長句也在地勤旁邊；只有 568×320 走替代位置
         pr = staff_problems(m, beside)
         if m.get('needBub') and not (m['actBub'] and not m['actBubHidden'] and m['bub']): pr = pr + ['pax-bubble-not-visible']
         check(f'{tag}「{txt[:14]}…」({len(txt)} 字，{"在地勤旁邊" if beside else "替代位置"}，{m["lines"]} 行)：位置與不重疊', not pr,
@@ -228,6 +239,12 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
         check(f'{tag} 卡片已展開', mo['fcOpen'], mo['fcExtra'])
         await pg.evaluate(PAX_TALK, PAX_LINE)
         await staff_round(pg, tag + '（展開）', f'{OUT}staff_{fn}_open.png' if shots else None, need_bub=True)
+        # 兩行、上移的旅客泡泡（香港轉機／札幌冬季同款上移）
+        await pg.click('.fc-card .fc-head, .fc-card .fc-more'); await pg.wait_for_timeout(350)
+        await pg.evaluate(PAX_TALK, PAX_LINE2); await pg.wait_for_timeout(250)
+        lifted = await pg.evaluate(PAX_LIFT); await pg.wait_for_timeout(100)
+        check(f'{tag} 已模擬兩行上移的旅客泡泡', lifted)
+        await staff_round(pg, tag + '（兩行上移旅客泡泡）', f'{OUT}staff_{fn}_lift.png' if shots else None, need_bub=True)
         # 地勤說完，旅客泡泡回來
         await pg.wait_for_timeout(2700)
         ma = await pg.evaluate(GEOM)

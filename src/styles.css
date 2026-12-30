@@ -1937,9 +1937,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
      右緣停在地勤左側 8px（地勤在畫布 x = 762 + 0.75 × --wxl；短句靠右 margin-left: auto），尾巴在右側、對著地勤的臉——緊貼說話的人；
    - 頭像收起（標籤已寫「地勤（你）」）、行距與上下內距略收，讓 3 行內放得進「卡片右邊、掃描槍上方」的空檔；
    - 旅客泡泡照常顯示（在這個位置下方、掃描槍左邊，不重疊）。
-   替代位置（沒有空間時沿用 #88 的位置：卡片收合在卡片正下方偏左、卡片變高在卡片右邊）：
-   - 長句（.dlg-long，超過 28 字，3 行放不下，會蓋到掃描槍）；
-   - 568×320 等極小螢幕（.tiny）：卡片右緣到掃描槍上緣只剩約 1 行高，放不下。
+   長句與 568×320 的處理見下方「第三輪」說明（不沿用 #88 的位置）。
    最後登機廣播本身的泡泡（.dlg-fc：自動廣播、再次廣播結果）與旅客回饋泡泡位置不變。 */
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) { top: 84px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
   left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px);
@@ -1947,22 +1945,29 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) .dlg-ava { display: none; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) .dlg-body { min-width: 0; padding-top: 16px; padding-bottom: 8px; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) .dlg-text { line-height: 1.3; }
-/* 替代位置（12/30 第二輪）：長句（.dlg-long）與 568×320（.tiny）在卡片右邊放不下，也不再沿用 #88 的位置（會碰到 ★、掃描槍）→
-   放在掃描槍與旅客 ★ 的下方、下方操作區上方的空檔，右緣停在地勤左側 8px（與上面同一公式）；568×320 另以卡片右緣為左界（不碰卡片）。 */
-.m960 .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc), .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) {
-  top: 260px; bottom: auto; left: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: 500px;
+/* 第三輪（Antigravity 審查）：
+   - 長句（.dlg-long）也放在地勤旁邊的同一個空檔（卡片右邊、上緣對齊卡片、尾巴指向地勤的臉），字級縮小到 14px 以容納 4 行；
+     不再放到櫃檯前方（會蓋到櫃檯旅客、LED、下方操作區）。
+   - 標籤「地勤（你）」改為只凸出 4px（原本 -12px 會碰到頂部計時器），內距與行距收緊，3 行短句不碰兩行／上移的旅客泡泡。 */
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -4px; font-size: 12px; padding: 1px 10px; line-height: 1.2; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { padding-top: 14px; padding-bottom: 5px; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 15px; line-height: 1.2; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) { top: 84px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
+  left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px);
   right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) { top: 226px; max-width: none; left: calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px); }
-/* 卡片變高（展開名單、輪椅列、協尋線索）時卡片會往下長到這塊空檔 → 左界改成卡片右緣 + 8px（與 #88 卡片寬度同一公式） */
-.m960:not(.tiny) .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg.who-staff.dlg-long:not(.dlg-fc) {
-  left: calc(8px + var(--safe-l, 0px) + min(620px, var(--fw) - 450px - var(--safe-l, 0px) - var(--safe-r, 0px)) + 8px); max-width: none; }
-.m960 .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-body, .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { padding-top: 14px; padding-bottom: 6px; }
-.m960 .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-text, .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { line-height: 1.25; }
-/* 568×320 長句 4 行：再收一點行距與內距，才不碰下方操作區 */
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { padding-top: 12px; padding-bottom: 4px; }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { line-height: 1.15; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-ava { display: none; }
+/* 568×320（.tiny）：卡片右邊到掃描槍只剩約 1 行高 → 替代位置：卡片右邊、與卡片上緣對齊、往下延伸到掃描槍左側（不跨過櫃檯旅客、LED），
+   右緣停在地勤左側 8px，尾巴仍在右側上方、指向地勤的臉；字級 13px。 */
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) { top: 84px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
+  left: calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px);
+  right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-ava { display: none; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -4px; font-size: 12px; padding: 1px 10px; line-height: 1.2; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding-top: 14px; padding-bottom: 4px; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 13px; line-height: 1.15; }
 @supports (anchor-name: --a) {
-  .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc, .dlg-long) { position-anchor: --fmb-fc-card; left: calc(anchor(right) + 8px); top: anchor(top); }
+  .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) { position-anchor: --fmb-fc-card; left: calc(anchor(right) + 8px); top: anchor(top); }
 }
 /* ===== Issue #60：制服換裝與 5 階升職配件疊加 ===== */
 .staff-acc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
