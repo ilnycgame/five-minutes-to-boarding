@@ -246,18 +246,26 @@ async def open_game(b, src, w, h, safe, dest, query='', font_mode=None):
           f.style.setProperty('--safe-l', l / s + 'px'); f.style.setProperty('--safe-r', r / s + 'px'); f.style.setProperty('--safe-b', bt / s + 'px'); }""", list(safe))
     return ctx, pg, errs
 
+# 第九輪：.dlg 進場動畫（dlgfade：translateY(8px)→0，.35s）。固定等 380ms 在較慢或負載高的機器上可能還在動畫中，
+# 量到的泡泡比卡片上緣低 2–5px（本機在點擊後 50／150ms 量測可重現 not-top-aligned-with-card），量的不是最終版面。
+# 固定等待後再等 .dlg 的動畫結束（最多 3 秒）才量測；斷言本身不變。
+WAIT_DLG_ANIM = "() => { const d = document.querySelector('.dlg'); return !d || d.getAnimations().every((a) => a.playState !== 'running'); }"
+async def settle(pg):
+    try: await pg.wait_for_function(WAIT_DLG_ANIM, timeout=3000)
+    except Exception: pass
+
 async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
     """叫出一句地勤平常的對話，依序換成各種句子量測（字寬 +2% 時另跑一輪）"""
     await pg.evaluate(STAFF_RESET)
     await pg.wait_for_function("() => { const b = document.querySelector('.fc-call'); return b && !b.disabled; }", timeout=6000)
-    ok = await pg.evaluate(STAFF_SAY); await pg.wait_for_timeout(380)
+    ok = await pg.evaluate(STAFF_SAY); await pg.wait_for_timeout(380); await settle(pg)
     m = await pg.evaluate(GEOM)
     if calm:
         # 紐約手機最後登機（Game.tsx calm）：遊戲刻意只顯示 tone=bad 的地勤對話（例如判斷錯誤），一般回覆收進卡片狀態列
         check(f'{tag} 紐約 calm：冷卻中的一般回覆不顯示泡泡（設計如此）', not m['dlg'], m['cls'])
         # 用 Game.tsx 相同的標記插入一句 tone=bad 的地勤對話量測位置（等同遊戲實際會顯示的那種）
         ok = await pg.evaluate(CALM_BAD)
-        await pg.wait_for_timeout(400); m = await pg.evaluate(GEOM)  # 等進場動畫結束（與遊戲實際泡泡同樣在 380 ms 後量測）
+        await pg.wait_for_timeout(400); await settle(pg); m = await pg.evaluate(GEOM)  # 等進場動畫結束（與遊戲實際泡泡同樣在 380 ms 後量測）
     check(f'{tag} 遊戲回覆的地勤平常對話出現（不是廣播泡泡）', ok and m['dlg'] and 'who-staff' in m['cls'] and 'dlg-fc' not in m['cls'], {'cls': m['cls'], 'text': m['text']})
     for t in (None, IRIS, MID, LONG):
         if t: await pg.evaluate(SET_TEXT, t); await pg.wait_for_timeout(40)
@@ -328,7 +336,7 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False, font_mo
     # 1. 廣播泡泡（#88 的位置）
     can = await pg.evaluate("() => { const b = document.querySelector('.fc-call'); return !!b && !b.disabled; }")
     if can:
-        await pg.click('.fc-call'); await pg.wait_for_timeout(450)
+        await pg.click('.fc-call'); await pg.wait_for_timeout(450); await settle(pg)
         mb = await pg.evaluate(GEOM); pr = bc_problems(mb)
         if route == 'nyc':  # calm：廣播結果收進卡片狀態列、不出泡泡（Game.tsx 既有設計）
             check(f'{tag} 紐約 calm：再次廣播不出泡泡、結果在卡片狀態列', not mb['dlg'] and mb['fc'], mb['cls'])
