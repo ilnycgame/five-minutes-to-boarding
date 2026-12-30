@@ -1,7 +1,7 @@
 // 札幌 CTS 航線資料（第二批新航線 PR 1）與航線數 7 條里程碑（PR 4）單元測試：
 // npx esbuild tools/cts_route.test.ts --bundle --platform=node --loader:.png=empty --loader:.webp=empty | node
 // 只測航線資料、共用系統開關、RANK_REWARDS、選航班圖示、7 條里程碑成就。
-// 冬旅新手、事件卡、空橋口退回已在 PR 2 加入（細節見 tools/cts_winter.test.ts）；【冬旅收運達人】屬於 PR 3，本檔另外確認它「還沒」進來。
+// 冬旅新手、事件卡、空橋口退回已在 PR 2 加入（細節見 tools/cts_winter.test.ts）；【冬旅收運達人】已在 PR 3 加入（細節見 tools/cts_carry_achievement.test.ts），本檔只確認範圍。
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DESTS, EVENTS, ISSUE_LINE, RANKS, rankOf } from '../src/data';
@@ -155,12 +155,13 @@ ok('wave1.ts／progress.ts 不依 DESTS 動態判定航線數成就', !/DESTS|AL
 // ---- 5. 範圍：冬旅新手等後續 PR 內容還沒進來 ----
 ok('PR 2：冬旅新手事件卡 winterCarry 已加入（EVENTS／ISSUE_LINE／RANK_EVENTS Lv.1）', ('winterCarry' in EVENTS) && ('winterCarry' in ISSUE_LINE) && RANK_EVENTS[1].includes('winterCarry' as never));
 ok('PR 2：札幌專屬故事旅客只有冬旅新手 winter_newbie', JSON.stringify(FEATURED.filter((f) => (f.onlyRoutes || []).includes('cts')).map((f) => f.id)) === '["winter_newbie"]');
-ok('沒有【冬旅收運達人】成就', !ACHIEVEMENTS.some((a) => /冬旅|winter|cts_/i.test(a.id + a.title)));
+ok('PR 3：札幌相關成就只有【冬旅收運達人】cts_carry 一個（沿用星星、不指定 icon）', JSON.stringify(ACHIEVEMENTS.filter((a) => /冬旅|winter|cts_/i.test(a.id + a.title)).map((a) => [a.id, a.title, a.icon ?? null])) === '[["cts_carry","冬旅收運達人",null]]');
 ok('PR 2：有 src/winterCarry.ts；沒有模擬工具 tools/cts_sim/', existsSync(resolve(process.cwd(), 'src/winterCarry.ts')) && !existsSync(resolve(process.cwd(), 'tools/cts_sim')));
 {
   const all = ['src/types.ts', 'src/engine.ts', 'src/data.ts', 'src/progress.ts', 'src/personas.ts', 'src/screens/Game.tsx', 'src/art.ts', 'src/winterCarry.ts'].map(src).join('\n');
-  ok('src 沒有【冬旅收運達人】統計與判定（PR 3：ctsCarry、ctsBounced、winterAchDone、WINTER_ACH）',
-    !/ctsCarry|ctsBounced|winterAchDone|WINTER_ACH/.test(all));
+  ok('PR 3：src 有【冬旅收運達人】統計與判定（ctsCarryHandled、winterAchDone、WINTER_ACH）',
+    /ctsCarryHandled/.test(all) && /winterAchDone/.test(all) && /WINTER_ACH/.test(all));
+  ok('src 沒有規格外的退回統計 ctsBounced（規格只要求 ctsCarryHandled）', !/ctsBounced/.test(all));
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');
