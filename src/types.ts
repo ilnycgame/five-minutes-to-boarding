@@ -238,6 +238,8 @@ export interface FlightResult {
   transferRushHandled?: number;
   /** 香港商務哥：本班選了「安撫，請他照常排隊」的次數 */
   transferRushQueued?: number;
+  /** 札幌【冬旅收運達人】：本班成功處理行李超規／免稅品／冬旅新手事件的次數（直接放行、問題仍未解決、不當／違規不計入；舊結果沒有這個欄位） */
+  ctsCarryHandled?: number;
   /** V6.5 未到旅客處理（Issue #45 起關門核對適用所有航線；找人只在紐約）：派人找人的結果、關門後的延誤（實際秒）與扣分、卸下的行李件數、拉掉的旅客數 */
   search?: 'found' | 'notFound' | null;
   closeDelay?: number;

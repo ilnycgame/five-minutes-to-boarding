@@ -5,6 +5,7 @@ import { TALK_MISSION_N } from './talk';
 import { STROLLER_ACH } from './stroller';
 import { WHEELCHAIR_ACH } from './wheelchair';
 import { TRANSFER_ACH, transferAchDone } from './transferRush';
+import { WINTER_ACH, winterAchDone } from './winterCarry';
 import { distinctRoutesFlown, threeStarRouteCount, ROUTE_MILESTONES, JFK_SEC_CHECK } from './wave1';
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
@@ -73,6 +74,8 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'transcontinental_master', icon: 'badge_global_master', title: '跨洲全制霸', desc: '在 5 條不同航線拿過 3 星', check: (_r, s) => threeStarRouteCount(s.best) >= ROUTE_MILESTONES.THREE_STAR_5 },
   // 【跨洲全制霸】7 條階（徽章待美術，先沿用星星）
   { id: 'transcontinental_master_7', title: '跨洲全制霸・7 條', desc: '在 7 條不同航線拿過 3 星', check: (_r, s) => threeStarRouteCount(s.best) >= ROUTE_MILESTONES.THREE_STAR_7 },
+  // 札幌【冬旅收運達人】（Iris 2026-12-29 核准；徽章待美術，先沿用星星，不指定 icon）。排在最後：不插在【轉機不掉棒】與【跨洲全制霸】之間
+  { id: WINTER_ACH.id, title: WINTER_ACH.title, desc: WINTER_ACH.desc, check: (r) => winterAchDone(r) },
 ];
 
 /** 成就顯示用徽章：第一波 4 個、航線數 2 個、香港轉機 1 個成就有專屬徽章，其餘沿用星星 */

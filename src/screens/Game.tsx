@@ -9,7 +9,7 @@ import { prepareFlight, takePrepared } from '../flightPrep';
 import { liveMissions, missionBadgeText, newlyDone } from '../missionView';
 import { FEATURED, PERSONAS } from '../personas';
 import { TRANSFER_RUSH, rollTransferUrge, transferRushChoice, isTransferRushHandled, isTransferRushSnubbed } from '../transferRush';
-import { WINTER_CARRY, planWinterBounce, applyWinterBounce, isWinterPassed } from '../winterCarry';
+import { WINTER_CARRY, planWinterBounce, applyWinterBounce, isWinterPassed, isCtsCarryHandled } from '../winterCarry';
 import { computeStars, clamp, rnd, pick, summarizePax, classifyPax } from '../engine';
 import { Img, Emote, StaffImg, staffKey, Glyph, type StaffMood } from '../art/Sprites';
 import { paxArt, paxScale } from '../art/expressions';
@@ -74,7 +74,7 @@ interface G {
   /** 第一波輕量版：紐約二次抽檢、最後 1 分鐘加速提醒進度、免稅品／行李處理數 */
   secCheck: JfkSecCheckState | null; jfkUrgentStep: number; bagDutyHandled: number;
   /** 香港商務哥：妥善處理（督導優先通道／現場核對）次數、選「安撫，請他照常排隊」次數 */
-  transferRushHandled: number; transferRushQueued: number;
+  transferRushHandled: number; transferRushQueued: number; ctsCarryHandled: number;
 }
 
 /** Issue #65：按下「通報…並關艙」後，無線電確認訊息停留多久才進結算（實際毫秒；處理完不再自動結算） */
@@ -142,7 +142,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       stroller: null, strollerTeach: false, strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: false, wcDone: 0, wcAch: false,
       noShow: false, gateCheck: false, crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null,
-      secCheck: null, jfkUrgentStep: 0, bagDutyHandled: 0, transferRushHandled: 0, transferRushQueued: 0,
+      secCheck: null, jfkUrgentStep: 0, bagDutyHandled: 0, transferRushHandled: 0, transferRushQueued: 0, ctsCarryHandled: 0,
     };
   }
   if (!gRef.current) {
@@ -174,7 +174,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       stroller: null, strollerTeach: isStrollerRoute(dest.id) && strollerTeachPending(save), strollerDone: 0, strollerAch: false,
       wc: null, wcTeach: WC && wheelchairTeachPending(save), wcDone: 0, wcAch: false,
       noShow: isNoShowRoute(dest.id), gateCheck: isGateCheckRoute(dest.id), crew: { kind: 'idle' }, clue: null, gateClose: null, ot: null, fx: FX,
-      secCheck: planJfkSecCheck(dest.id, total), jfkUrgentStep: 0, bagDutyHandled: 0, transferRushHandled: 0, transferRushQueued: 0,
+      secCheck: planJfkSecCheck(dest.id, total), jfkUrgentStep: 0, bagDutyHandled: 0, transferRushHandled: 0, transferRushQueued: 0, ctsCarryHandled: 0,
     };
     if (FX && gRef.current.late.length) applyNoShowFixture(gRef.current, FX);
   }
@@ -658,7 +658,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       overtimeSec: g.otSec ? Math.round(g.otSec * 10) / 10 : undefined, overtimeEntered: !!g.ot, rebooked: g.pax.filter((p) => p.rebooked).length,
       gateCloseReported: g.gateClose ? g.gateClose.reportedAt !== undefined : undefined,
       bagDutyHandled: g.bagDutyHandled,
-      transferRushHandled: g.transferRushHandled, transferRushQueued: g.transferRushQueued,
+      transferRushHandled: g.transferRushHandled, transferRushQueued: g.transferRushQueued, ctsCarryHandled: g.ctsCarryHandled,
       lostPassHelped: appeared.filter((p) => p.origIssue === 'lostPass' && p.boarded).length,
       jfkSecCheckBoarded: g.secCheck?.boarded || 0,
       jfkSecCheckMistakes: g.secCheck?.mistakes || 0 };
@@ -1012,6 +1012,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
       else if (choice === 'queue') g.transferRushQueued++;
     }
     if (m.kind === 'pax' && isBagDutyEvent(m.ev) && outcome !== 'stay' && opt.good !== 'bad' && opt.good !== 'violation') g.bagDutyHandled++;
+    // 札幌【冬旅收運達人】：行李超規／免稅品／冬旅新手，同一套判定；直接放行（pass，bad）不計入，被退回後再選最佳解或合併那一次計入（規格第 89、127 行）
+    if (m.kind === 'pax' && dest.id === WINTER_CARRY.ROUTE && isCtsCarryHandled(m.ev, outcome, opt.good)) g.ctsCarryHandled++;
     if (opt.good === 'violation') { g.violations++; if (mp) mp.violated = true; staffAct('nervous', 1800); }
     else if (opt.good === 'best') staffAct('happy', 1200);
     if (mp && outcome !== 'stay') mp.bestEv = opt.good === 'best';

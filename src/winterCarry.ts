@@ -4,8 +4,9 @@
 // - 直接放行：不是督導當場攔下（stay），而是延後的風險——旅客先算登機，65% 在 10～16 遊戲秒後
 //   被空服員從空橋口退回（置物櫃塞不下），回到隊伍最前面、事件卡重開。
 // - 前 2 班必出、之後 50%（比照香港商務哥）。
-// 【冬旅收運達人】成就與其統計在後續 PR，不在這裡。
-import type { Pax } from './types';
+// 【冬旅收運達人】成就（PR 3）：判定在本檔末段 WINTER_ACH／winterAchDone，統計 ctsCarryHandled 在 Game.tsx。
+import type { EventOption, FlightResult, Pax } from './types';
+import { isBagDutyEvent } from './wave1';
 
 export const WINTER_CARRY = {
   /** 今日故事旅客 id（FEATURED） */
@@ -113,3 +114,39 @@ export function applyWinterBounce(p: Pax, c: BounceCtx): boolean {
 
 /** 今日故事：曾被直接放行（不論有沒有被退回、之後有沒有再妥善處理）就記為處理不當（規格第 89 行，Iris 2026-12-29） */
 export const isWinterPassed = (p: Pick<Pax, 'featured' | 'winterPassed'>) => p.featured === WINTER_CARRY.ID && !!p.winterPassed;
+
+// ===== 成就【冬旅收運達人】（第二批新航線 札幌 PR 3，Iris 2026-12-29 核准 cts-spec.md 待決事項 3 採 A） =====
+// 規格第 126～129 行：札幌單場成功處理至少 3 次相關事件並順利關艙；徽章先沿用星星（不指定 icon）。
+export const WINTER_ACH = {
+  id: 'cts_carry',
+  title: '冬旅收運達人',
+  desc: '在札幌（CTS）單場成功處理至少 3 次手提超件／機邊托運／免稅品相關事件，並順利關艙（延誤沒有扣分、零違規）',
+  /** 至少成功處理幾次 */
+  MIN_HANDLED: 3,
+} as const;
+
+/** 相關事件：行李超規（bigBag）、免稅品（dutyFree）、冬旅新手（winterCarry）三種（規格第 127 行） */
+export const isCtsCarryEvent = (ev: string): boolean => isBagDutyEvent(ev) || ev === WINTER_CARRY.ISSUE;
+
+/**
+ * 這一次事件卡選擇算不算「成功處理」（規格第 127 行，與【首爾血拚見證者】bagDutyHandled 同一套判定）：
+ * 相關事件，且結果不是「問題仍未解決」（stay），也不是不當／違規選項（bad／violation）。
+ * outcome 為實際結果（重新整理行李失敗時是 stay）。直接放行（pass，bad）不計入；
+ * 冬旅新手被退回後事件卡重開，那一次再選最佳解或合併就會計入（各次選擇各自判定）。
+ */
+export const isCtsCarryHandled = (ev: string, outcome: string, good: EventOption['good']): boolean =>
+  isCtsCarryEvent(ev) && outcome !== 'stay' && good !== 'bad' && good !== 'violation';
+
+/**
+ * 【冬旅收運達人】解鎖條件（全部成立才算）：
+ * 1. 札幌（CTS）航線；
+ * 2. 本班成功處理相關事件至少 3 次（ctsCarryHandled ≥ 3）；
+ * 3. 順利關艙＝延誤沒有扣分（delayPenalty 為 0 或沒有，即延誤在 10 秒／5 秒寬限內）且零違規（規格第 128 行）。
+ * 不要求「沒進延長登機」（避免與【轉機不掉棒】重複同一條件）。
+ */
+export function winterAchDone(r: Pick<FlightResult, 'dest' | 'ctsCarryHandled' | 'delayPenalty' | 'violations'>): boolean {
+  return r.dest.id === WINTER_CARRY.ROUTE
+    && (r.ctsCarryHandled || 0) >= WINTER_ACH.MIN_HANDLED
+    && (r.delayPenalty || 0) === 0
+    && (r.violations || 0) === 0;
+}
