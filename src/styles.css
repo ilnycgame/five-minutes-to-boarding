@@ -1996,8 +1996,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    卡片縮窄後：標籤改為浮在第一行右側（靠地勤那一側、不凸出，不碰置中的計時器；文字自動繞開，不壓文字），長句也只要 2 行；
    整個泡泡（含標籤）高度收到約 48px，讓同時出現的櫃檯旅客泡泡（行距收緊）能完整放在下方、掃描槍上方，兩者不重疊；尾巴上移到泡泡高度內。 */
 /* 第六輪（Iris）：標籤不再浮在文字中間，改為騎在泡泡上緣右側（靠地勤、遠離置中的計時器），文字從標籤下方開始，不蓋文字、不碰頂部資訊 */
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { position: absolute; left: auto; right: 14px; top: -7px; float: none; margin: 0; font-size: 12px !important; padding: 0 8px; height: 14px; line-height: 14px; box-sizing: border-box; }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding: 8px 10px 3px; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { position: absolute; left: auto; right: 14px; top: -2px; float: none; margin: 0; font-size: 12px !important; padding: 0 8px; height: 14px; line-height: 14px; box-sizing: border-box; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding: 13px 10px 3px; }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body::before { top: 10px; }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
 .m960.tiny .game2:has(.fc-card):has(.dlg.who-staff:not(.dlg-fc)) .pax2.active .bubble2 { line-height: 1.02; padding-top: 2px; padding-bottom: 2px; }

@@ -233,7 +233,7 @@ async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
         pr = staff_problems(m, beside)
         if m.get('needBub') and not (m['actBub'] and not m['actBubHidden'] and m['bub']): pr = pr + ['pax-bubble-not-visible']
         check(f'{tag}「{txt[:14]}…」({len(txt)} 字，{"在地勤旁邊" if beside else "替代位置"}，{m["lines"]} 行)：位置與不重疊', not pr,
-              {'probs': pr, 'dlg': m['dlg'], 'fc': m['fc'], 'staff': m['staff'], 'scanner': m['scanner'], 'bub': m['bub'], 'star': m['star']})
+              {'probs': pr, 'dlg': m['dlg'], 'hud': [c for c in m['hud'] if inter(m['dlg'], c)], 'fc': m['fc'], 'staff': m['staff'], 'scanner': m['scanner'], 'bub': m['bub'], 'star': m['star']})
         if shot and t == IRIS: await pg.screenshot(path=shot)
     return m
 
