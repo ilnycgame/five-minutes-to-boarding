@@ -269,6 +269,7 @@ async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
     check(f'{tag} 遊戲回覆的地勤平常對話出現（不是廣播泡泡）', ok and m['dlg'] and 'who-staff' in m['cls'] and 'dlg-fc' not in m['cls'], {'cls': m['cls'], 'text': m['text']})
     for t in (None, IRIS, MID, LONG):
         if t: await pg.evaluate(SET_TEXT, t); await pg.wait_for_timeout(40)
+        await settle(pg)  # 遊戲本身的訊息（例如「最後一分鐘！…」）可能在這期間換上新的 .dlg、重新播進場動畫
         m = await pg.evaluate(GEOM); m['needBub'] = need_bub
         txt = m['text']; beside = not m['tiny']  # 第三輪：長句也在地勤旁邊；只有 568×320 走替代位置
         pr = staff_problems(m, beside)
