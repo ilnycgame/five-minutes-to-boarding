@@ -1949,8 +1949,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    - 長句（.dlg-long）也放在地勤旁邊的同一個空檔（卡片右邊、上緣對齊卡片、尾巴指向地勤的臉），字級縮小到 14px 以容納 4 行；
      不再放到櫃檯前方（會蓋到櫃檯旅客、LED、下方操作區）。
    - 標籤「地勤（你）」改為只凸出 4px（原本 -12px 會碰到頂部計時器），內距與行距收緊，3 行短句不碰兩行／上移的旅客泡泡。 */
-.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -4px; font-size: 12px; padding: 1px 10px; line-height: 1.2; }
-.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { padding-top: 14px; padding-bottom: 5px; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -6px; font-size: 12px; padding: 0 10px; line-height: 1.25; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { padding-top: 18px; padding-bottom: 5px; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 15px; line-height: 1.2; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) { top: 84px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
@@ -1963,8 +1963,8 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   left: calc(8px + var(--fw) - 500px - var(--safe-r, 0px) + 8px);
   right: calc(var(--fw) - 762px - 0.75 * var(--wxl, 0px) + 8px); }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-ava { display: none; }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -4px; font-size: 12px; padding: 1px 10px; line-height: 1.2; }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding-top: 14px; padding-bottom: 4px; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -6px; font-size: 12px; padding: 0 10px; line-height: 1.25; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding-top: 16px; padding-bottom: 4px; }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 13px; line-height: 1.15; }
 @supports (anchor-name: --a) {
   .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) { position-anchor: --fmb-fc-card; left: calc(anchor(right) + 8px); top: anchor(top); }
