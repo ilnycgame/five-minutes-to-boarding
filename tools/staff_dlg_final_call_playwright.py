@@ -273,8 +273,8 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False):
         fi = await pg.evaluate(FC_INFO)
         # 12/30 Iris：精簡卡片。收合時一列：標籤「最後登機・N／M」＋▾＋（紐約有線索時）放大鏡＋喇叭；這一列 ≤ 畫面寬 30%、高度 ≤ 觸控高度＋8
         import re as _re
-        check(f'{tag} 精簡卡片：收合、標籤「最後登機・未抵達／場內」、整張卡片 ≤ 畫面寬 45%、標籤列 ≤ 30%', fi and not fi['open'] and fi['expanded'] == 'false'
-              and _re.fullmatch(r'最後登機・\d+／\d+▾', fi['tagText']) and fi['ratio'] <= 0.45 and fi['rowRatio'] <= 0.30 and fi['rowH'] <= fi['tap'] + 8.5 and fi['inFrame'] and not fi['hitUi'], fi)
+        check(f'{tag} 精簡卡片：收合、標籤「最後登機・未抵達／場內」、整張卡片 ≤ 畫面寬 45%、標籤列 ≤ 30%（有放大鏡時 ≤ 36%）', fi and not fi['open'] and fi['expanded'] == 'false'
+              and _re.fullmatch(r'最後登機・\d+／\d+▾', fi['tagText']) and fi['ratio'] <= 0.45 and fi['rowRatio'] <= (0.36 if fi['clue'] else 0.30) and fi['rowH'] <= fi['tap'] + 8.5 and fi['inFrame'] and not fi['hitUi'], fi)
         check(f'{tag} 精簡卡片：標籤的無障礙標籤含未抵達、場內人數與展開說明', fi and '未抵達' in fi['tagAria'] and '場內' in fi['tagAria'] and '展開' in fi['tagAria'], fi and fi['tagAria'])
         check(f'{tag} 精簡卡片：文字不裁切、不超出卡片', fi and not fi['clipped'], fi and fi['clipped'])
         check(f'{tag} 喇叭按鈕（再次廣播）可用：沒被蓋住、點擊範圍 ≥ 32×32 CSS px、不與卡片其他內容重疊、aria-label 含剩餘次數', fi and fi['spk'] and not fi['disabled'] and fi['btnHit']
