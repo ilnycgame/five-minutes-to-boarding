@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # 第一波輕量版瀏覽器驗證與多解析度截圖（桌面 1280x720、手機橫向 844x390、小手機橫向 568x320）
 # 用法：python3 tools/wave1_playwright.py dist/index.html /workspace/fmbt-ui-shots-wave1
-import asyncio, sys, os
+import asyncio, sys, os, re
 from playwright.async_api import async_playwright
 
 REL = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
@@ -42,6 +42,7 @@ TRAITS = {
     '東京': '極速準點・新手熱身',
     '首爾': '搶購熱線・行李爆量',
     '曼谷': '渡假家庭・動線調度',
+    '札幌': '冬旅爆買・手提超件',  # 第二批新航線札幌 CTS
     '巴黎': '優雅長程・特殊關照',
     '紐約': '魔王紅眼・突發連鎖',
 }
@@ -82,7 +83,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
 
-        # 1. 選航班畫面：5 條航線特色標籤＋3 種解析度無裁切
+        # 1. 選航班畫面：各航線特色標籤（含札幌）＋3 種解析度無裁切
         for vp, mob, tag in [
             ({'width': 1280, 'height': 720}, False, '1280x720'),
             ({'width': 844, 'height': 390}, True, '844x390'),
@@ -218,7 +219,8 @@ async def main():
             for title in ['首爾血拚見證者', '翻遍全世界', 'JFK 終局守門員', '跨洲全制霸']:
                 check(f'{tag} 成就清單顯示「{title}」', title in body_txt)
             # 捲到底部以截圖看到新成就
-            await pg.locator('text=跨洲全制霸').scroll_into_view_if_needed()
+            # 札幌上線後另有「跨洲全制霸・7 條」，用完全相同的名稱找 5 條階那張卡
+            await pg.locator('.uc-name', has_text=re.compile(r'^跨洲全制霸$')).scroll_into_view_if_needed()
             await pg.wait_for_timeout(150)
             await pg.screenshot(path=os.path.join(OUT, f'achievements_{tag}.png'))
             check(f'{tag} 成就畫面無程式錯誤', len(errs) == 0, str(errs))

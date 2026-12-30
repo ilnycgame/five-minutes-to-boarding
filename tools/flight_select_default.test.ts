@@ -14,7 +14,7 @@ const lastUnlocked = (rank: number) => DESTS.filter((d) => d.minRank <= rank).sl
 const TOP = RANKS.length - 1;
 
 // 前提：航線順序與解鎖職級
-ok('DESTS 順序：東京、首爾、香港、曼谷、巴黎、紐約', DESTS.map((d) => d.id).join() === 'tyo,sel,hkg,bkk,par,nyc', DESTS.map((d) => d.id));
+ok('DESTS 順序：東京、首爾、香港、曼谷、札幌、巴黎、紐約', DESTS.map((d) => d.id).join() === 'tyo,sel,hkg,bkk,cts,par,nyc', DESTS.map((d) => d.id));
 ok('Lv.2 資深地勤服務員 xp 700', rankOf(700) === 2 && RANKS[2].name === '資深地勤服務員');
 
 // (a) 第一次正式值勤
@@ -32,13 +32,17 @@ for (let r = 0; r <= TOP; r++) {
   const got = defaultFlightSelection(mk(10, flownAll(r)), r);
   ok(`(c) 職級 ${r} 已解鎖全部飛過 → 最後一條已解鎖 ${lastUnlocked(r)}`, got === lastUnlocked(r), got);
 }
-ok('(c) 職級 1 全飛過 → bkk', defaultFlightSelection(mk(4, flownAll(1)), 1) === 'bkk');
+ok('(c) 職級 1 全飛過 → cts（札幌是 Lv.1 最後一條）', defaultFlightSelection(mk(5, flownAll(1)), 1) === 'cts', defaultFlightSelection(mk(5, flownAll(1)), 1));
+ok('(c) 職級 2 全飛過 → par', defaultFlightSelection(mk(6, flownAll(2)), 2) === 'par');
 ok('(c) 最高職級全飛過 → nyc', defaultFlightSelection(mk(20, flownAll(TOP)), TOP) === 'nyc');
 ok('(c) 職級 0 全飛過 → sel', defaultFlightSelection(mk(2, flownAll(0)), 0) === 'sel');
 
 // (d) 職級 1
 ok('(d) 職級 1、東京首爾飛過、香港未飛 → hkg', defaultFlightSelection(mk(2, { tyo: 1, sel: 2 }), 1) === 'hkg');
 ok('(d) 職級 1、香港飛過、曼谷未飛 → bkk', defaultFlightSelection(mk(3, { tyo: 1, sel: 2, hkg: 1 }), 1) === 'bkk');
+ok('(d) 職級 1、曼谷飛過、札幌未飛 → cts', defaultFlightSelection(mk(4, { tyo: 1, sel: 2, hkg: 1, bkk: 3 }), 1) === 'cts', defaultFlightSelection(mk(4, { tyo: 1, sel: 2, hkg: 1, bkk: 3 }), 1));
+ok('(d) 職級 0、札幌未解鎖：東京首爾飛過 → sel（不會選到 cts）', defaultFlightSelection(mk(2, { tyo: 1, sel: 2 }), 0) === 'sel');
+ok('(b) 東京／首爾／香港／曼谷飛過、Lv.2 → cts（不是 par）', defaultFlightSelection(mk(4, { tyo: 2, sel: 1, hkg: 3, bkk: 2 }), 2) === 'cts');
 
 // 跳過中間
 ok('跳過中間：東京飛過、首爾未飛 → sel', defaultFlightSelection(mk(1, { tyo: 1 }), 0) === 'sel');

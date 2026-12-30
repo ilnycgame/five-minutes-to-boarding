@@ -125,7 +125,7 @@ export function Home({ save, go }: { save: Save; go: (s: string) => void }) {
   );
 }
 
-const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_lost', hkg: 'pax_hkg_transfer', bkk: 'pax_vacation', par: 'pax_foreign', nyc: 'pax_rush' };
+const DEST_SPRITE: Record<string, ArtKey> = { tyo: 'pax_business', sel: 'pax_lost', hkg: 'pax_hkg_transfer', bkk: 'pax_vacation', cts: 'v5_pax_tourist', par: 'pax_foreign', nyc: 'pax_rush' };
 
 // ================= 航班選擇 =================
 export function FlightSelect({ save, setSave, onBack, onStart, holdCheckin = false }: { save: Save; setSave: (s: Save) => void; onBack: () => void; onStart: (d: Destination) => void; holdCheckin?: boolean }) {

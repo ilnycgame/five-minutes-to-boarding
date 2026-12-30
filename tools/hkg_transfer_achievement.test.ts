@@ -135,7 +135,7 @@ const unlock = (save: Save, r: FlightResult): Save => {
   ok('其他成就不因 overtimeEntered／stories.id 改變判斷', ACHIEVEMENTS.filter((a) => a.id !== 'hkg_transfer').every((a) =>
     a.check(handled({ overtimeEntered: true }), s0) === a.check(handled({ overtimeEntered: undefined, stories: [{ ...goodStory, id: undefined }, { ...otherStory, id: undefined }] }), s0)));
   ok('沒有「延長登機不超過 25%」目標', !ACHIEVEMENTS.some((a) => /25%|25％/.test(a.title + a.desc)));
-  ok('沒有 7 條航線里程碑階', !ACHIEVEMENTS.some((a) => /7 條|七條/.test(a.title + a.desc)));
+  ok('7 條航線里程碑階只有札幌上線補的 world_7 與 transcontinental_master_7', JSON.stringify(ACHIEVEMENTS.filter((a) => /7 條|七條/.test(a.title + a.desc)).map((a) => a.id)) === '["world_7","transcontinental_master_7"]');
 }
 
 console.log(fail ? `\n${fail} 項失敗` : '\n全部通過');

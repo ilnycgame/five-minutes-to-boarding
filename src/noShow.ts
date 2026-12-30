@@ -21,10 +21,10 @@ export const isNoShowRoute = (destId: string) => NO_SHOW_ROUTES.includes(destId)
  * 這些航線的旅客都有托運資料；停止登機（含延長登機）後還有未登機旅客，就進關艙面板：查托運 → 卸載或拉掉 → 全部處理完才結算。
  * 沒有未登機旅客的班次不出現面板，直接結算。
  */
-export const GATE_CHECK_ROUTES: readonly string[] = ['tyo', 'sel', 'hkg', 'bkk', 'par', 'nyc'];
+export const GATE_CHECK_ROUTES: readonly string[] = ['tyo', 'sel', 'hkg', 'bkk', 'cts', 'par', 'nyc'];
 export const isGateCheckRoute = (destId: string) => GATE_CHECK_ROUTES.includes(destId);
 /**
- * Issue #45 方案 B：非協尋航線（東京／首爾／香港／曼谷），每班有機率多 1 位「叫不來的未到旅客」：
+ * Issue #45 方案 B：非協尋航線（東京／首爾／香港／曼谷／札幌），每班有機率多 1 位「叫不來的未到旅客」：
  * 一直沒到登機門、廣播也不會回應，停止登機後一定要在關艙面板查托運處理。
  * 巴黎與紐約已開放 Phase 2 協尋，不額外塞叫不來的幽靈旅客，避免與協尋對象衝突。
  */

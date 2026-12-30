@@ -10,7 +10,7 @@ export const JFK_SEC_CHECK = {
 
 /**
  * 航線數相關成就改為「固定數字里程碑」（Iris 2026-12-24 定案）：門檻鎖死為數字，不隨航線清單增加而後移。
- * 本批（香港上線）做 3／5 條兩階；7 條階之後隨札幌上線再加。
+ * 香港上線時做 3／5 條兩階；札幌上線（第 7 條航線）補上 7 條階。
  */
 export const ROUTE_MILESTONES = {
   /** 【飛遍三條航線】world_3：3 條不同航線各至少完成一班 */
@@ -19,6 +19,10 @@ export const ROUTE_MILESTONES = {
   WORLD_5: 5,
   /** 【跨洲全制霸】transcontinental_master：5 條不同航線拿過 3 星 */
   THREE_STAR_5: 5,
+  /** 【飛遍七條航線】world_7：7 條不同航線各至少完成一班 */
+  WORLD_7: 7,
+  /** 【跨洲全制霸・7 條】transcontinental_master_7：7 條不同航線拿過 3 星 */
+  THREE_STAR_7: 7,
 } as const;
 
 export interface JfkSecCheckState {

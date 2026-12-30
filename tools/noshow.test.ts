@@ -173,7 +173,7 @@ ok('延誤扣分有上限 250（Issue #40 由 150 提高）', delayPenalty(500).
 ok('延誤秒數保留一位小數', delayPenalty(12.345).delaySec === 12.3);
 
 // ---- Issue #45 方案 B：叫不來的未到旅客 ----
-ok('叫不來的未到旅客：非協尋四條航線（東京／首爾／香港／曼谷）、機率 50%', JSON.stringify([...UNREACHABLE_ROUTES]) === '["tyo","sel","hkg","bkk"]' && UNREACHABLE_CHANCE === 0.5);
+ok('叫不來的未到旅客：非協尋五條航線（東京／首爾／香港／曼谷／札幌）、機率 50%', JSON.stringify([...UNREACHABLE_ROUTES]) === '["tyo","sel","hkg","bkk","cts"]' && UNREACHABLE_CHANCE === 0.5);
 ok('抽籤：< 0.5 出現、≥ 0.5 不出現；紐約、遲到旅客未解鎖時不出現',
   rollUnreachable('tyo', true, () => 0.49) && !rollUnreachable('tyo', true, () => 0.5) && !rollUnreachable('nyc', true, () => 0) && !rollUnreachable('par', false, () => 0));
 {
