@@ -2,7 +2,7 @@
 用法：python3 tools/final_call_playwright.py <dist/index.html> <截圖資料夾>
 使用 ?speed= 測試模式開放的 window.__fmb 操作遊戲狀態；按鈕一律透過畫面上的 .fc-call 觸發。
 """
-import asyncio, json, sys
+import asyncio, json, re, sys
 AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(() => { if (window.__fmb_result) { clearInterval(window.__acIv); return; } if (!window.__fmb || !__fmb.gateClose) return; const rep = document.querySelector('.gc-report:not([disabled])'); if (rep) { rep.click(); return; } const go = document.querySelector('.gc-row:not(.done) .gc-go'); if (go) { go.click(); return; } const who = [...document.querySelectorAll('.gc-row.open:not(.done) .gc-who')].find((b) => b.getAttribute('aria-expanded') !== 'true'); if (who) who.click(); }, 300); })()"  # Issue #45：所有航線停止登機後若有未登機旅客會先進關艙面板；這裡照玩家操作自動處理完名單再結算
 from playwright.async_api import async_playwright
 
@@ -322,15 +322,24 @@ async def main():
               const fs = [...document.querySelectorAll('.fc-card b, .fc-card span, .fc-card small, .fc-card i')].filter(e => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) > 0).map(e => parseFloat(getComputedStyle(e).fontSize) * (r(e).height / (e.offsetHeight || 1)));
               const arrow = document.querySelector('.fc-head i'); if (arrow) { const af = parseFloat(getComputedStyle(arrow, '::after').fontSize); if (af > 0) fs.push(af * (r(document.querySelector('.fc-card')).height / (document.querySelector('.fc-card').offsetHeight || 1))); }
               return { inView: card.left >= 0 && card.top >= 0 && card.right <= innerWidth && card.bottom <= innerHeight,
-                       hitsCtrl: ctrls.some((c) => hit(card, c)), btnH: btn.height, headH: head.height, minFont: Math.min(...fs) };
+                       hitsCtrl: ctrls.some((c) => hit(card, c)), btnH: btn.height, btnW: btn.width, headH: head.height, minFont: Math.min(...fs),
+                       // 12/30 Iris 精簡卡片：標籤「最後登機・未抵達／場內」＋喇叭圖示按鈕（aria-label 含剩餘次數）
+                       tag: document.querySelector('.fc-head').innerText.replace(/\\s+/g, ''), tagAria: document.querySelector('.fc-head').getAttribute('aria-label') || '',
+                       spk: document.querySelector('.fc-call').classList.contains('fc-spk'), aria: document.querySelector('.fc-call').getAttribute('aria-label') || '' };
             }""")
             check(f'{w}×{h}：卡片在畫面內', m['inView'])
             check(f'{w}×{h}：卡片不遮擋 HUD、操作按鈕與旅客資訊面板', not m['hitsCtrl'])
-            check(f'{w}×{h}：廣播鈕與展開列觸控高度 ≥ 44 CSS px', m['btnH'] >= 44 and m['headH'] >= 44, (round(m['btnH'], 1), round(m['headH'], 1)))
+            # 12/30 Iris：大的「再次廣播」按鈕換成小喇叭圖示按鈕，點擊範圍 ≥ 32×32 CSS px；展開列（標籤）仍 ≥ 44
+            check(f'{w}×{h}：喇叭按鈕點擊範圍 ≥ 32×32 CSS px、展開列觸控高度 ≥ 44 CSS px', m['spk'] and m['btnH'] >= 32 and m['btnW'] >= 32 and m['headH'] >= 44, (round(m['btnH'], 1), round(m['btnW'], 1), round(m['headH'], 1)))
+            check(f'{w}×{h}：精簡卡片「最後登機・未抵達／場內」，標籤與喇叭有無障礙標籤', re.fullmatch(r'最後登機・\d+／\d+▾', m['tag']) and '未抵達' in m['tagAria'] and '場內' in m['tagAria'] and re.search(r'再次廣播（剩 \d+ 次）', m['aria']), (m['tag'], m['tagAria'], m['aria']))
             check(f'{w}×{h}：卡片文字 ≥ 12 CSS px', m['minFont'] >= 12, round(m['minFont'], 1))
             await pg.screenshot(path=OUT + f'mobile_{w}x{h}_card.png')
             await pg.click('.fc-head'); await pg.wait_for_timeout(200)
             await pg.screenshot(path=OUT + f'mobile_{w}x{h}_open.png')
+            mo = await pg.evaluate("""() => { const c = document.querySelector('.fc-card'); const r = c.getBoundingClientRect(); const hit = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+              return { open: c.classList.contains('open'), body: c.querySelector('.fc-body')?.innerText || '', inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+                hitsCtrl: [...document.querySelectorAll('.act2 .ubtn, .act-grid .ubtn, .panel2, .hpause, .hcard')].some((e) => hit(r, e.getBoundingClientRect())) }; }""")
+            check(f'{w}×{h}：展開詳情顯示未抵達／場內人數與廣播狀態，卡片在畫面內、不遮擋操作區', mo['open'] and re.search(r'未抵達 \d+ 位・場內 \d+ 位', mo['body']) and '再次廣播' in mo['body'] and mo['inView'] and not mo['hitsCtrl'], mo)
             await pg.click('.fc-head'); await pg.wait_for_timeout(100)
             await click_call(pg); await pg.wait_for_timeout(300)
             await pg.screenshot(path=OUT + f'mobile_{w}x{h}_called.png')
