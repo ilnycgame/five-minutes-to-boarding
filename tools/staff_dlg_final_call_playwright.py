@@ -145,21 +145,24 @@ def inside(a, v, tol=0.5):
     return a['x1'] >= v['x1'] - tol and a['y1'] >= v['y1'] - tol and a['x2'] <= v['x2'] + tol and a['y2'] <= v['y2'] + tol
 
 def common_problems(m):
-    """所有地勤泡泡（平常對話與廣播）都要符合的不重疊條件"""
-    D = m['dlg']; probs = []
+    """所有地勤泡泡（平常對話與廣播）都要符合的不重疊條件。
+    泡泡本體（.dlg 外框）與標籤「地勤（你）」分開量：兩者各自對每個元素檢查，標籤本身的重疊會以 tag-<項目> 列出。
+    （以前用兩者的外接矩形，標籤在右上凸出時，外接矩形左上角是不存在的區域，會誤判碰到置中的計時器。）"""
+    D = m['dlgBox']; T = m.get('tag'); probs = []
     if not D: return ['no dlg']
     if not m['fc']: return ['no final-call card']
-    if inter(D, m['staff']): probs.append('staff')
-    if inter(D, m['fc']): probs.append('final-call-card')
-    if any(inter(D, c) for c in m['hud']): probs.append('hud')
-    if inter(D, m['panel']): probs.append('panel')
-    if inter(D, m['scanner']): probs.append('scanner')
-    if any(inter(D, b) for b in m['bub']): probs.append('pax-bubble')
-    if any(inter(D, s) for s in m['star']): probs.append('star')
-    if m.get('tag') and any(inter(m['tag'], c) for c in m['hud']): probs.append('tag-hud')
-    if inter(D, m.get('paxImg')): probs.append('counter-passenger')
-    if inter(D, m.get('led')): probs.append('counter-led')
-    if not inside(D, m['view']): probs.append('off-screen')
+    for name, box in (('', D), ('tag-', T)):
+        if not box: continue
+        if inter(box, m['staff']): probs.append(name + 'staff')
+        if inter(box, m['fc']): probs.append(name + 'final-call-card')
+        if any(inter(box, c) for c in m['hud']): probs.append(name + 'hud')
+        if inter(box, m['panel']): probs.append(name + 'panel')
+        if inter(box, m['scanner']): probs.append(name + 'scanner')
+        if any(inter(box, b) for b in m['bub']): probs.append(name + 'pax-bubble')
+        if any(inter(box, s) for s in m['star']): probs.append(name + 'star')
+        if inter(box, m.get('paxImg')): probs.append(name + 'counter-passenger')
+        if inter(box, m.get('led')): probs.append(name + 'counter-led')
+        if not inside(box, m['view']): probs.append(name + 'off-screen')
     if m['clip']: probs.append('text-clipped')
     if m.get('tagText'): probs.append('tag-covers-text')
     return probs
@@ -185,7 +188,7 @@ def staff_problems(m, expect_beside):
     return probs
 
 def bc_problems(m):
-    probs = [x for x in common_problems(m) if x != 'star']  # ★ 另外列出（見 bc_star）
+    probs = [x for x in common_problems(m) if x not in ('star', 'tag-star')]  # ★ 另外列出（見 bc_star，量的是含標籤的外框）
     # 廣播泡泡：旅客泡泡不必暫停，但也不能重疊（common 已檢查看得到的旅客泡泡）
     if 'dlg-fc' not in m['cls']: probs.append('not-broadcast')
     if m['fc'] and m['dlg'] and not m['fcExtra'] and m['dlg']['y1'] < m['fc']['y2'] - 0.5: probs.append('broadcast-not-below-card')
@@ -233,7 +236,7 @@ async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
         pr = staff_problems(m, beside)
         if m.get('needBub') and not (m['actBub'] and not m['actBubHidden'] and m['bub']): pr = pr + ['pax-bubble-not-visible']
         check(f'{tag}「{txt[:14]}…」({len(txt)} 字，{"在地勤旁邊" if beside else "替代位置"}，{m["lines"]} 行)：位置與不重疊', not pr,
-              {'probs': pr, 'dlg': m['dlg'], 'hud': [c for c in m['hud'] if inter(m['dlg'], c)], 'fc': m['fc'], 'staff': m['staff'], 'scanner': m['scanner'], 'bub': m['bub'], 'star': m['star']})
+              {'probs': pr, 'dlg': m['dlg'], 'hud': [c for c in m['hud'] if inter(m['dlgBox'], c) or inter(m.get('tag'), c)], 'fc': m['fc'], 'staff': m['staff'], 'scanner': m['scanner'], 'bub': m['bub'], 'star': m['star']})
         if shot and t == IRIS: await pg.screenshot(path=shot)
     return m
 
