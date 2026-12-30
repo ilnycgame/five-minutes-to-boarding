@@ -1985,8 +1985,13 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    - 長句（.dlg-long）也放在地勤旁邊的同一個空檔（卡片右邊、上緣對齊卡片、尾巴指向地勤的臉），字級縮小到 14px 以容納 4 行；
      不再放到櫃檯前方（會蓋到櫃檯旅客、LED、下方操作區）。
    - 標籤「地勤（你）」改為只凸出 4px（原本 -12px 會碰到頂部計時器），內距與行距收緊，3 行短句不碰兩行／上移的旅客泡泡。 */
-.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -6px; font-size: 12px !important; padding: 0 10px; line-height: 1.25; }
-.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { padding: 11px 12px 5px; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { top: -6px; font-size: 12px !important; padding: 0 10px; line-height: 13px; }
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { padding: 9px 12px 0; }
+/* 第九輪（Muse QA：不同字型下 tag-covers-text／text-clipped）：行距 1.15–1.2 小於中文字型的字框（Noto Sans CJK 約 1.45em、宋體更高），
+   字框會凸出行框上下各約 2–3px；原本標籤下緣到第一行行框只有 0–2px，Huninn 沒載入（離線、載入慢）或換成其他中文字型時就蓋到字。
+   上下留白移到 .dlg-text 本身（字框凸出仍在文字元素的框內，不會產生捲動溢位），標籤行高 13px：標籤下緣到第一行行框留 4px，
+   可容納字框高達約 1.7em 的字型；泡泡總高度不變（上 9+2、下 0+5，與原本 11／5 相同）。 */
+.m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { padding: 2px 0 5px; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 15px; line-height: 1.2; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
 .m960:not(.tiny) .game2:has(.fc-card) .dlg.who-staff.dlg-long:not(.dlg-fc) { top: 84px; bottom: auto; margin: 0 0 0 auto; transform: none; width: fit-content; max-width: none;
@@ -2004,8 +2009,13 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
    整個泡泡（含標籤）高度收到約 48px，讓同時出現的櫃檯旅客泡泡（行距收緊）能完整放在下方、掃描槍上方，兩者不重疊；尾巴上移到泡泡高度內。 */
 /* 第六輪（Iris）：標籤不再浮在文字中間，改為騎在泡泡上緣右側（靠地勤、遠離置中的計時器），文字從標籤下方開始，不蓋文字、不碰頂部資訊。
    第七輪：標籤凸出 7px（一半在泡泡外），泡泡本體上內距回到 8px，比上一輪矮 5px，不碰下方單行旅客泡泡 */
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { position: absolute; left: auto; right: 14px; top: -7px; float: none; margin: 0; font-size: 12px !important; padding: 0 8px; height: 14px; line-height: 14px; box-sizing: border-box; }
-.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding: 8px 10px 3px; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-tag { position: absolute; left: auto; right: 14px; top: -7px; float: none; margin: 0; font-size: 12px !important; padding: 0 8px; height: 12px; line-height: 12px; box-sizing: border-box; }
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body { min-width: 0; padding: 5px 10px 0; }
+/* 第九輪（Muse QA：不同字型下 tag-covers-text）：
+   標籤高度 14→12px（位置不變，上緣仍凸出 7px、不高過地勤頭頂），上下留白移到 .dlg-text 本身：
+   標籤下緣（+5px）到第一行行框（5+3=8px）留 3px，字框高達約 1.58em 的中文字型也不會被標籤蓋到；下方 3px 容納字框凸出（不產生捲動溢位）。
+   泡泡總高度不變（上 5+3、下 0+3，與原本 8／3 相同），不影響下方旅客泡泡。 */
+.m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { padding: 3px 0; }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body::before { top: 10px; }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
 .m960.tiny .game2:has(.fc-card):has(.dlg.who-staff:not(.dlg-fc)) .pax2.active .bubble2 { line-height: 1.02; padding-top: 2px; padding-bottom: 2px; }
@@ -2319,3 +2329,10 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .game2 .fc-card.mini.mini:has(> .wc-row) > .fc-body, .m960 .game2 .fc-card.mini.mini:has(> .fc-line) > .fc-body { max-height: 84px; }
 .m960.tiny .game2 .fc-card.mini.mini > .fc-body { max-height: 120px; }
 .m960.tiny .game2 .fc-card.mini.mini:has(> .wc-row) > .fc-body, .m960.tiny .game2 .fc-card.mini.mini:has(> .fc-line) > .fc-body { max-height: 64px; }
+/* 第九輪（Muse QA：568×320 精簡卡片／展開詳情「碰到頂部資訊」）：頂部的航班卡、任務鈕、已登機卡行高是 normal（隨字型而變），
+   Huninn 沒載入（離線、載入慢、被擋）改用 Noto Sans CJK 等字型時，航班卡從 30 長到 34px，下面一列（任務、已登機）跟著下移到 86px，
+   壓到固定在 84px 的最後登機卡片。最後登機期間（手機橫向）把這三者的行高固定為 1.12＝Huninn 的 normal 行高（實測 100px 字高 112px）；
+   航班卡的 ✈ 與任務鈕的小圖示本來就是備用字型，維持 normal。Huninn 正常載入時位置差 ≤ 0.4px（畫布座標），換成其他字型時
+   568×320 已登機卡下緣固定在 79.3px（原本會到 86px）。桌面與最後登機以外的時段不受影響。 */
+.m960 .game2:has(.fc-card) .hud2 :is(.hcard.flight, .hcard.small, .ms-chip) { line-height: 1.12; }
+.m960 .game2:has(.fc-card) .hud2 :is(.hcard.flight .harrow, .ms-chip i) { line-height: normal; }
