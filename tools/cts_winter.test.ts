@@ -216,7 +216,8 @@ ok('其他故事旅客不受影響', !isWinterPassed({ featured: 'grandma', wint
   ok('Game.tsx：沒有任何地方把 winterPassed 改回 false 或依結果重設', (g.match(/winterPassed\s*=/g) || []).length === 1 && !/winterPassed\s*=\s*(false|outcome)/.test(g));
   ok('Game.tsx：故事文字由同一個 good 決定 goodEnd／badEnd', /text: good \? st\.goodEnd : st\.badEnd, good/.test(g));
   ok('Game.tsx：被退回到櫃檯時保留退回泡泡', /q\[0\]\.line === WINTER_CARRY\.BOUNCE_LINE/.test(g));
-  ok('Game.tsx：沒有加入【冬旅收運達人】統計（PR 3）', !/ctsCarry|ctsBounced|winterAchDone/.test(g));
+  ok('Game.tsx：PR 3【冬旅收運達人】統計只用 isCtsCarryHandled 累加 ctsCarryHandled（不在 Game.tsx 判定成就、沒有 ctsBounced）',
+    (g.match(/g\.ctsCarryHandled\+\+/g) || []).length === 1 && /isCtsCarryHandled\(m\.ev, outcome, opt\.good\)\) g\.ctsCarryHandled\+\+/.test(g) && !/ctsBounced|winterAchDone/.test(g));
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASSED');
