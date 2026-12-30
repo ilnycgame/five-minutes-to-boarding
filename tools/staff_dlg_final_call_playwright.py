@@ -155,7 +155,9 @@ GEOM = """() => {
     fcExtra: [...(q('.fc-card')?.children || [])].filter((e) => !e.matches('.fc-head, .fc-bar, .fc-foot')).map((e) => e.className.split(' ')[0]),
     // 手機版的協尋線索不是獨立的 .fc-clue，而是卡片第二列 .fc-bar.s-clue（含「協尋線索」鈕 .fc-cluebtn）
     fcClue: !!q('.fc-card .fc-clue, .fc-card .fc-cluebtn'),
-    tiny: !!q('.frame.tiny'), mobile: !!q('.frame.m960') };
+    tiny: !!q('.frame.tiny'), mobile: !!q('.frame.m960'),
+    // 量測與「是否在進場動畫中」在同一次執行內判斷（避免等完動畫後、量測前遊戲剛好換上新泡泡）
+    animating: !!d && d.getAnimations().some((a) => a.playState === 'running') };
 }"""
 
 def inter(a, b, pad=0):
@@ -254,23 +256,29 @@ async def settle(pg):
     try: await pg.wait_for_function(WAIT_DLG_ANIM, timeout=3000)
     except Exception: pass
 
+async def geom(pg):
+    """等 .dlg 進場動畫結束後量測；若量測當下有新泡泡正在進場（遊戲自己的訊息，例如「最後一分鐘！…」），再等一次重量"""
+    for _ in range(6):
+        await settle(pg); m = await pg.evaluate(GEOM)
+        if not m['animating']: return m
+    return m
+
 async def staff_round(pg, tag, shot=None, need_bub=False, calm=False):
     """叫出一句地勤平常的對話，依序換成各種句子量測（字寬 +2% 時另跑一輪）"""
     await pg.evaluate(STAFF_RESET)
     await pg.wait_for_function("() => { const b = document.querySelector('.fc-call'); return b && !b.disabled; }", timeout=6000)
-    ok = await pg.evaluate(STAFF_SAY); await pg.wait_for_timeout(380); await settle(pg)
-    m = await pg.evaluate(GEOM)
+    ok = await pg.evaluate(STAFF_SAY); await pg.wait_for_timeout(380)
+    m = await geom(pg)
     if calm:
         # 紐約手機最後登機（Game.tsx calm）：遊戲刻意只顯示 tone=bad 的地勤對話（例如判斷錯誤），一般回覆收進卡片狀態列
         check(f'{tag} 紐約 calm：冷卻中的一般回覆不顯示泡泡（設計如此）', not m['dlg'], m['cls'])
         # 用 Game.tsx 相同的標記插入一句 tone=bad 的地勤對話量測位置（等同遊戲實際會顯示的那種）
         ok = await pg.evaluate(CALM_BAD)
-        await pg.wait_for_timeout(400); await settle(pg); m = await pg.evaluate(GEOM)  # 等進場動畫結束（與遊戲實際泡泡同樣在 380 ms 後量測）
+        await pg.wait_for_timeout(400); m = await geom(pg)  # 等進場動畫結束（與遊戲實際泡泡同樣在 380 ms 後量測）
     check(f'{tag} 遊戲回覆的地勤平常對話出現（不是廣播泡泡）', ok and m['dlg'] and 'who-staff' in m['cls'] and 'dlg-fc' not in m['cls'], {'cls': m['cls'], 'text': m['text']})
     for t in (None, IRIS, MID, LONG):
         if t: await pg.evaluate(SET_TEXT, t); await pg.wait_for_timeout(40)
-        await settle(pg)  # 遊戲本身的訊息（例如「最後一分鐘！…」）可能在這期間換上新的 .dlg、重新播進場動畫
-        m = await pg.evaluate(GEOM); m['needBub'] = need_bub
+        m = await geom(pg); m['needBub'] = need_bub  # 遊戲本身的訊息（例如「最後一分鐘！…」）可能在這期間換上新的 .dlg、重新播進場動畫
         txt = m['text']; beside = not m['tiny']  # 第三輪：長句也在地勤旁邊；只有 568×320 走替代位置
         pr = staff_problems(m, beside)
         if m.get('needBub') and not (m['actBub'] and not m['actBubHidden'] and m['bub']): pr = pr + ['pax-bubble-not-visible']
@@ -337,8 +345,8 @@ async def session(b, route, w, h, safe, anchor, wide=False, shots=False, font_mo
     # 1. 廣播泡泡（#88 的位置）
     can = await pg.evaluate("() => { const b = document.querySelector('.fc-call'); return !!b && !b.disabled; }")
     if can:
-        await pg.click('.fc-call'); await pg.wait_for_timeout(450); await settle(pg)
-        mb = await pg.evaluate(GEOM); pr = bc_problems(mb)
+        await pg.click('.fc-call'); await pg.wait_for_timeout(450)
+        mb = await geom(pg); pr = bc_problems(mb)
         if route == 'nyc':  # calm：廣播結果收進卡片狀態列、不出泡泡（Game.tsx 既有設計）
             check(f'{tag} 紐約 calm：再次廣播不出泡泡、結果在卡片狀態列', not mb['dlg'] and mb['fc'], mb['cls'])
             # 第七輪（Antigravity BLOCK 2）：狀態列顯示廣播結果（通知）時，卡片仍顯示未抵達／場內，狀態文字不截斷
