@@ -4,7 +4,7 @@
 #   npm run build:qa && npx vite build
 #   python3 tools/wheelchair_playwright.py dist-qa/index.html dist/index.html <截圖資料夾>
 # 第 1 個參數是 QA 建置（晚段交會固定情境 ?qa=noshow&wc=1）；第 2 個是正式建置（?wc=1 測試參數、其他航線與舊存檔）。
-import asyncio, sys, os
+import asyncio, json, sys, os
 from playwright.async_api import async_playwright
 
 QA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist-qa/index.html')
@@ -61,9 +61,20 @@ async def talk_and_scan(pg):
     for _ in range(80):
         if await handle_modal(pg): continue
         if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
-        if await pg.locator('.act2 .u-scan:not([disabled])').count() and await ev(pg, "!__fmb.modal && !__fmb.scanning"): break
+        # 12/31：輪椅旅客一定要先對話（Issue #9），對話完成（talked）才掃描，避免按到畫面重畫前殘留的掃描鈕（同第 6 節）
+        # （需要對話＝今日故事、語言／行動協助、輪椅，同 src/talk.ts 預設規則 need）
+        if await pg.locator('.act2 .u-scan:not([disabled])').count() and await ev(pg, "(() => { const c = __fmb.pax.find((p) => p.state === 'counter'); return !__fmb.modal && !__fmb.scanning && !!c && (!!c.talked || !(c.featured || c.need || c.origIssue === 'wheelchair')); })()"): break
         await pg.wait_for_timeout(150)
-    await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.wc", 10000); await pg.wait_for_timeout(250)
+    await pg.click('.act2 .u-scan')
+    try: await wait(pg, "() => !!__fmb.wc", 10000)
+    except Exception:
+        # 12/31：最終版本重跑時偶發一次「交接畫面 10 秒沒開」就中斷，沒有現場資料。照舊中斷，但先印出狀態以便追查
+        print('DIAG talk_and_scan 交接畫面沒開：' + json.dumps(await ev(pg, """() => { const c = __fmb.pax.find((p) => p.state === 'counter');
+          return { t: __fmb.t, modal: __fmb.modal && { kind: __fmb.modal.kind, ev: __fmb.modal.ev, phase: __fmb.modal.phase }, scanning: !!__fmb.scanning, wc: !!__fmb.wc,
+            crew: __fmb.crew && __fmb.crew.kind, counter: c && { name: c.name, issue: c.issue, need: c.need, talked: c.talked, scanned: c.scanned, wcFlow: !!c.wcFlow, wcBoarded: !!c.wcBoarded },
+            act2: (document.querySelector('.act2') || {}).innerText, fb: (document.querySelector('.dlg') || {}).innerText }; }"""), ensure_ascii=False), flush=True)
+        raise
+    await pg.wait_for_timeout(250)
 
 async def board_counter(pg):
     """照一般流程處理櫃檯上的一般旅客：對話（若需要）→ 掃描 → 確認登機"""
