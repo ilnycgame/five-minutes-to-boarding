@@ -6,6 +6,8 @@
 # Iris 2026-12-28：另外檢查預設選取（.fb-row.on）——flights 0 → 東京；否則第一條已解鎖但還沒飛過；已解鎖全都飛過 → 最後一條已解鎖。
 # 札幌 CTS（第 7 條航線）：尺寸加入 568×320；手機橫向另外逐條捲到並點選 7 條航線，確認選得到、右側詳情同步、「開始登機作業」不被擠出，
 # 最後從 568×320 選札幌開始一班（.game2.route-cts）。
+# Iris 2026-12-31 機長事件提前到 Lv.2：「航線細節」的特殊挑戰提示（.sd-challenge）——巴黎 Lv.2 起顯示「停止登機時間提前 30 秒」，
+# 巴黎 Lv.3、紐約 Lv.3 維持顯示；Lv.2 其他航線沒有。展開後提示在詳情區內看得到，「開始登機作業」不被擠出（含 568×320、844×390）。
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
 SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
@@ -95,6 +97,56 @@ async def main():
                 check(f'{w}x{h} 預設選取：{name}（右側詳情同步顯示{city}）', city in ttl, ttl[:60])
                 check(f'{w}x{h} 預設選取：{name}（沒有程式錯誤）', not errs, errs)
                 await ctx.close()
+        # Iris 2026-12-31 機長事件提前到 Lv.2：「航線細節」特殊挑戰提示（.sd-challenge）跟著機長事件解鎖職級
+        LV2 = {**base, 'xp': 700, 'flights': 6, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1, 'cts': 1, 'par': 1}}
+        LV3 = {**base, 'xp': 1500, 'flights': 7, 'best': {'tyo': 1, 'sel': 1, 'hkg': 1, 'bkk': 1, 'cts': 1, 'par': 1}}
+        CH = """() => { const c = document.querySelectorAll('.sd-challenge'); const el = c[0]; const sc = document.querySelector('.sd-scroll');
+          const ev = (document.querySelector('.sd-events') || {}).textContent || '';
+          const docOX = document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1;
+          if (!el) return { n: c.length, ev, docOX };
+          el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect();
+          const e = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 10));
+          return { n: c.length, text: el.textContent, ev, vis: r.height > 0 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && r.left >= s.left - 1 && r.right <= s.right + 1, hit: !!e && el.contains(e),
+            rect: [r.left, r.top, r.width, r.height].map((x) => Math.round(x)), ox: el.scrollWidth > el.clientWidth + 1 || sc.scrollWidth > sc.clientWidth + 1, docOX }; }"""
+        CH_CASES = [
+            ('Lv.2 巴黎', LV2, '巴黎', '停止登機時間提前 30 秒'),
+            ('Lv.3 巴黎', LV3, '巴黎', '停止登機時間提前 30 秒'),
+            ('Lv.3 紐約', LV3, '紐約', '二次抽檢'),
+        ]
+        for w, h in [(1280, 720), (844, 390), (568, 320)]:
+            for name, save, city, want in CH_CASES:
+                ctx, pg, errs = await open_select(b, SRC, save, w, h)
+                await pg.locator(f'.fb-row:has-text("{city}")').scroll_into_view_if_needed()
+                await pg.click(f'.fb-row:has-text("{city}")'); await pg.wait_for_timeout(200)
+                on = await pg.evaluate("() => (document.querySelector('.fb-row.on') || {}).textContent || ''")
+                check(f'{w}x{h} 特殊挑戰：{name} 可以選取', city in on, on)
+                # 新版 Chrome 收合的 <details> 內容仍保留版面尺寸（content-visibility），所以用 checkVisibility 判斷「看不到」
+                closed = await pg.evaluate("() => { const c = document.querySelector('.sd-challenge'), d = document.querySelector('.sd-more'); return { exists: !!c, open: !!d && d.open, visible: !!c && (c.checkVisibility ? c.checkVisibility() : c.getBoundingClientRect().height > 0) }; }")
+                check(f'{w}x{h} 特殊挑戰：{name} 提示收在「航線細節」裡，預設收合時看不到', closed['exists'] and not closed['open'] and not closed['visible'], closed)
+                await pg.click('.sd-more summary'); await pg.wait_for_timeout(200)
+                c = await pg.evaluate(CH)
+                check(f'{w}x{h} 特殊挑戰：{name} 展開「航線細節」顯示 .sd-challenge（含「{want}」）', c['n'] == 1 and want in c.get('text', ''), c)
+                check(f'{w}x{h} 特殊挑戰：{name} 提示完整在詳情區內、沒有被蓋住、沒有橫向溢出', c['n'] == 1 and c['vis'] and c['hit'] and not c['ox'], c)
+                if city == '巴黎':
+                    check(f'{w}x{h} 特殊挑戰：{name}「目前職級會遇到的事件」含「停止登機時間調整」', '停止登機時間調整' in c['ev'], c['ev'])
+                if name == 'Lv.2 巴黎':
+                    check(f'{w}x{h} 特殊挑戰：Lv.2 巴黎「目前職級會遇到的事件」不含「航班臨時更換登機門」（仍是 Lv.3）', '航班臨時更換登機門' not in c['ev'], c['ev'])
+                await pg.screenshot(path=OUT + f'{w}x{h}_challenge_{name.replace(" ", "_")}.png')
+                await pg.evaluate("() => { const s = document.querySelector('.sd-scroll'); s.scrollTop = 0; }"); await pg.wait_for_timeout(100)
+                r = await pg.evaluate(BTN, '.u-start')
+                check(f'{w}x{h} 特殊挑戰：{name} 展開後「開始登機作業」完整在畫面內、點得到；頁面沒有溢出', r and r['inside'] and r['hit'] and not c['docOX'], {'btn': r, 'docOX': c['docOX']})
+                check(f'{w}x{h} 特殊挑戰：{name}（沒有程式錯誤）', not errs, errs)
+                await ctx.close()
+            # Lv.2 其他已解鎖航線沒有特殊挑戰提示
+            ctx, pg, errs = await open_select(b, SRC, LV2, w, h)
+            none = []
+            for city in ['東京', '首爾', '香港', '曼谷', '札幌']:
+                await pg.locator(f'.fb-row:has-text("{city}")').scroll_into_view_if_needed()
+                await pg.click(f'.fb-row:has-text("{city}")'); await pg.wait_for_timeout(150)
+                none.append([city, await pg.locator('.sd-challenge').count()])
+            check(f'{w}x{h} 特殊挑戰：Lv.2 東京、首爾、香港、曼谷、札幌都沒有 .sd-challenge', all(n == 0 for _, n in none), none)
+            check(f'{w}x{h} 特殊挑戰：Lv.2 其他航線（沒有程式錯誤）', not errs, errs)
+            await ctx.close()
         # 札幌 CTS（第 7 條航線）：手機橫向逐條捲到並點選每一條航線
         ROUTES = ['東京', '首爾', '香港', '曼谷', '札幌', '巴黎', '紐約']
         ROWINFO = """(city) => { const fb = document.querySelector('.fids-board'), f = document.querySelector('.frame').getBoundingClientRect();

@@ -58,10 +58,11 @@ ok('RANK_REWARDS[2]（巴黎）事件含「停止登機時間調整」', RANK_RE
 ok('RANK_REWARDS[3]（紐約）事件不再含「停止登機時間調整」，仍含「航班臨時更換登機門」', !RANK_REWARDS[3].events.includes(capTitle) && RANK_REWARDS[3].events.includes(EVENTS.gateChange.title), RANK_REWARDS[3].events);
 ok('「停止登機時間調整」在 RANK_REWARDS 只出現一次', RANK_REWARDS.flatMap((r) => r.events).filter((e) => e === capTitle).length === 1);
 ok('RANK_REWARDS[2] 事件順序：護照、特殊登機協助、停止登機時間調整', JSON.stringify(RANK_REWARDS[2].events) === JSON.stringify([EVENTS.passport.title, '需要特殊登機協助', capTitle]), RANK_REWARDS[2].events);
-// 我的地勤「目前職級會遇到的事件」= RANK_REWARDS.slice(0, r + 1).flatMap(events)
+// 選航班（FlightSelect →「航線細節」.sd-events）「目前職級會遇到的事件」= RANK_REWARDS.slice(0, r + 1).flatMap(events)
+// （我的地勤 → 升職獎勵是逐級列出 RANK_REWARDS[i]，已由上面的 RANK_REWARDS[2]／[3] 檢查涵蓋）
 const seen = (r: number) => RANK_REWARDS.slice(0, r + 1).flatMap((x) => x.events);
-ok('我的地勤：Lv.1 不列出停止登機時間調整', !seen(1).includes(capTitle));
-ok('我的地勤：Lv.2 起列出停止登機時間調整', seen(2).includes(capTitle) && seen(3).includes(capTitle));
+ok('選航班「目前職級會遇到的事件」：Lv.1 不列出停止登機時間調整', !seen(1).includes(capTitle));
+ok('選航班「目前職級會遇到的事件」：Lv.2 起列出停止登機時間調整', seen(2).includes(capTitle) && seen(3).includes(capTitle));
 // 其他獎勵內容不變
 ok('RANK_REWARDS 航線、場景、功能不變', JSON.stringify(RANK_REWARDS.map((r) => [r.routes, r.scenes, r.features.length])) === JSON.stringify([[['東京', '首爾'], ['晴空白天航廈'], 1], [['香港', '曼谷', '札幌'], ['黃昏航廈（免費解鎖）'], 2], [['巴黎'], ['夜間航廈（免費解鎖）'], 2], [['紐約'], [], 2], [[], [], 2]]));
 
