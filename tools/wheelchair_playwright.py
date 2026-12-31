@@ -293,7 +293,11 @@ async def main():
                     for _ in range(60):
                         if await handle_modal(pg): continue
                         if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
-                        if await pg.locator('.act2 .u-scan:not([disabled])').count(): break
+                        # 12/31：輪椅旅客一定要先對話（Issue #9）才掃描。上面直接把前面的旅客改成已登機後，畫面還沒重畫時，
+                        # 看到的掃描鈕是前一位（不需對話）旅客的；按下時畫面已換成輪椅旅客的「與旅客對話」，結果跳對話視窗（斷言失敗）
+                        # 或掃描鈕消失、點擊逾時（腳本中斷）。基準版本與最終版本各遇到一次；重現紀錄：班次時間 t=0.15 秒時就看到可按的掃描鈕。
+                        # 改成遊戲狀態顯示對話完成（talked）且掃描鈕可按才掃描；斷言不變
+                        if await pg.locator('.act2 .u-scan:not([disabled])').count() and await ev(pg, "!!(__fmb.pax.find((p) => p.state === 'counter') || {}).talked"): break
                         await pg.wait_for_timeout(150)
                     if not await pg.locator('.act2 .u-scan:not([disabled])').count():
                         # 偶發：掃描鈕一直沒出現。留下現場（截圖＋狀態）再記失敗，不讓整支測試中斷
