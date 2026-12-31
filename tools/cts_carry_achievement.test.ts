@@ -4,7 +4,7 @@
 // - 第 126～128 行：札幌單場成功處理 ≥ 3 次（bigBag／dutyFree／winterCarry）＋延誤無扣分＋零違規才給；不要求沒進延長登機。
 // - 第 127 行：「成功處理」與 bagDutyHandled 同一套判定（不是 stay、不是 bad／violation）；被退回後再妥善處理那一次算數。
 // - 第 89 行：直接放行不計入；今日故事判定維持「曾被直接放行即處理不當」。
-// - 第 129 行：徽章先沿用星星（不指定 icon → p_star）。
+// - 第 129 行：徽章先沿用星星；12/31 札幌美術到位後改用專屬徽章 badge_cts_carry。
 // - 第 250 行：2 次、延誤扣分、違規、其他航線都不給；直接放行不計入。
 import { readFileSync } from 'node:fs';
 import { DESTS, EVENTS } from '../src/data';
@@ -37,7 +37,7 @@ const s0 = defaultSave();
 ok('ACHIEVEMENTS 有 cts_carry', !!ach);
 ok('標題【冬旅收運達人】', ach?.title === '冬旅收運達人' && WINTER_ACH.title === '冬旅收運達人');
 ok('說明提到札幌、3 次、順利關艙條件', /札幌/.test(ach.desc) && /3 次/.test(ach.desc) && /延誤沒有扣分/.test(ach.desc) && /零違規/.test(ach.desc), ach.desc);
-ok('第 129 行：徽章先沿用星星（不指定 icon → p_star）', ach.icon === undefined && achievementIcon(ach) === 'p_star');
+ok('徽章 badge_cts_carry（12/31 札幌美術，取代第 129 行暫用的星星）', ach.icon === 'badge_cts_carry' && achievementIcon(ach) === 'badge_cts_carry');
 ok('門檻 3 次', WINTER_ACH.MIN_HANDLED === 3);
 ok('成就 id 不重複', new Set(ACHIEVEMENTS.map((a) => a.id)).size === ACHIEVEMENTS.length);
 const idx = (id: string) => ACHIEVEMENTS.findIndex((a) => a.id === id);

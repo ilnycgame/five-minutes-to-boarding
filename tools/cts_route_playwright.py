@@ -16,8 +16,8 @@
    B. 只飛過其他 5 條 → 這班後共 6 條，不解鎖 world_7。
    C. 其他 6 條都 3 星：本班 3 星 ⇔ 解鎖【跨洲全制霸・7 條】transcontinental_master_7。
    D. 7 條都已 3 星（存檔已符合）→ 下一班結算補發 transcontinental_master_7。
-4. 成就畫面（568×320、844×390、1280×720）：舊存檔（已解鎖 world／transcontinental_master）兩個新成就顯示為未解鎖星星、
-   排在各自 5 條階之後、捲動後完整可見；已解鎖存檔顯示亮色星星；舊成就仍為已解鎖。
+4. 成就畫面（568×320、844×390、1280×720）：舊存檔（已解鎖 world／transcontinental_master）兩個新成就顯示為未解鎖（灰階）專屬徽章、
+   排在各自 5 條階之後、捲動後完整可見；已解鎖存檔顯示亮色專屬徽章（12/31 札幌美術 badge_world_7／badge_global_master_7）；舊成就仍為已解鎖。
 為了讓班次快點結束，測試會把場內其他旅客標記為已登機、把時間推到停止登機（只動測試用的 window.__fmb）。
 """
 import asyncio, sys, os, json
@@ -179,7 +179,7 @@ ACH_INFO = """(titles) => { const cards = [...document.querySelectorAll('.ucard2
     const nm = c.querySelector('.uc-name'), ds = c.querySelector('.uc-now');
     const clip = [nm, ds].some((e) => e && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1));
     const t2 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { t, desc: ds ? ds.textContent : '', off: !!img && img.classList.contains('star-off'), star: !!img && !c.querySelector('.uc-icon-badge'),
+    return { t, desc: ds ? ds.textContent : '', off: !!img && img.classList.contains('star-off'), star: !!img && !c.querySelector('.uc-icon-badge'), src: img ? img.getAttribute('src') : '', loaded: !!img && img.complete && img.naturalWidth === 128,
       inView: r.top >= v.top - 1 && r.bottom <= v.bottom + 1 && r.top >= f.top - 1 && r.bottom <= f.bottom + 1 && r.left >= f.left - 1 && r.right <= f.right + 1,
       clip, top: !!t2 && c.contains(t2), locked: c.classList.contains('locked-ach') }; }) }; }"""
 
@@ -267,15 +267,16 @@ async def main():
             n = info['names']
             check(f'{w}x{h} 成就畫面：飛遍七條航線排在飛遍五條航線之後、跨洲全制霸・7 條排在跨洲全制霸之後',
                   '飛遍七條航線' in n and n.index('飛遍七條航線') == n.index('飛遍五條航線') + 1 and '跨洲全制霸・7 條' in n and n.index('跨洲全制霸・7 條') == n.index('跨洲全制霸') + 1, n)
-            check(f'{w}x{h} 舊存檔：兩個新成就顯示未解鎖星星，說明為 7 條不同航線',
-                  all(t in it and it[t]['off'] and it[t]['star'] and it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條'])
+            check(f'{w}x{h} 舊存檔：兩個新成就顯示未解鎖（灰階）專屬徽章（128×128 已載入、與 5 條階徽章不同），說明為 7 條不同航線',
+                  all(t in it and it[t]['off'] and not it[t]['star'] and it[t]['loaded'] and it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條'])
+                  and it['飛遍七條航線']['src'] != it['飛遍五條航線']['src'] and it['跨洲全制霸・7 條']['src'] != it['跨洲全制霸']['src']
                   and it['飛遍七條航線']['desc'] == '在 7 條不同航線各至少完成一班' and it['跨洲全制霸・7 條']['desc'] == '在 7 條不同航線拿過 3 星', it)
             check(f'{w}x{h} 舊存檔：飛遍五條航線、跨洲全制霸仍為已解鎖', all(t in it and not it[t]['off'] and not it[t]['locked'] for t in ['飛遍五條航線', '跨洲全制霸']), it)
             check(f'{w}x{h} 捲到兩個新成就：卡片完整可見、文字沒有裁切、沒被擋住', all(t in it and it[t]['inView'] and not it[t]['clip'] and it[t]['top'] for t in ['飛遍七條航線', '跨洲全制霸・7 條']), it)
             check(f'{w}x{h} 舊存檔成就畫面沒有程式錯誤', not errs, errs)
             info, errs = await ach_screen(b, w, h, got, 'got')
             it = {x['t']: x for x in info['items'] if x}
-            check(f'{w}x{h} 已解鎖存檔：兩個新成就顯示亮色星星', all(t in it and not it[t]['off'] and not it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條']), it)
+            check(f'{w}x{h} 已解鎖存檔：兩個新成就顯示亮色專屬徽章', all(t in it and not it[t]['off'] and not it[t]['star'] and it[t]['loaded'] and not it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條']), it)
             check(f'{w}x{h} 已解鎖存檔沒有程式錯誤', not errs, errs)
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')

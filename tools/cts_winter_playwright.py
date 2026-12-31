@@ -4,7 +4,7 @@
 截圖只寫到指定資料夾（請放 repo 外），不要 commit。
 存檔為 Lv.1、札幌 0 班 → 冬旅新手必出；把他移到櫃檯，走「與旅客對話 → 掃描 → 事件卡」的實際流程。
 1. 事件卡（568×320、667×375、740×360、844×390、932×430、1280×720）：台詞＋耐心、登機證、三個選項不用捲動就看得到、
-   選項不重疊、點得到、文字不裁切；第一個選項（最長）不換成三行；圖示暫借 ev_bigBag。
+   選項不重疊、點得到、文字不裁切；第一個選項（最長）不換成三行；圖示為專屬 ev_winterCarry、頭像與櫃檯立繪為 pax_cts_winter（12/31 札幌美術）。
 2. 直接放行 → 先算登機（已登機人數＋1）；退回時間落在 10～16 遊戲秒（固定亂數驗證）；時間到時被空服員從空橋口退回：
    已登機人數減回、回到隊伍（櫃檯旅客之後）、其他旅客順序與櫃檯旅客不變、滿意度 −8、退回泡泡、紀錄；
    之後輪到他時保留退回泡泡、再掃描事件卡重開；選機邊托運 → 問題解決，winterPassed 仍為 true（不清除）；只退回一次；
@@ -28,6 +28,12 @@ FILE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
 OUT = (sys.argv[2] if len(sys.argv) > 2 else '/tmp/cts_winter_qa').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
+# 12/31 札幌美術：單檔建置把 PNG 內嵌成 data URL，直接和 repo 內的素材比對（確認不是借用的 ev_bigBag／觀光客立繪）
+import base64
+_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets')
+def _durl(name):
+    with open(os.path.join(_ASSETS, name), 'rb') as f: return 'data:image/png;base64,' + base64.b64encode(f.read()).decode()
+EV_WINTER_URL, PAX_WINTER_URL = _durl('ev_winterCarry.png'), _durl('pax_cts_winter.png')
 THROTTLE = float(os.environ.get('FMB_CPU_THROTTLE', '1') or 1)
 SHOT_DELAY = float(os.environ.get('FMB_SHOT_DELAY_MS', '0') or 0) / 1000  # 穩定性驗證：每張截圖後多等幾 ms（模擬截圖較慢的機器）
 P = F = 0
@@ -83,8 +89,11 @@ LAYOUT = """() => {
   }
   const needScroll = card.scrollHeight > card.clientHeight + 1 || [...card.querySelectorAll('*')].some((e) => { const s = getComputedStyle(e).overflowY; return (s === 'auto' || s === 'scroll') && e.scrollHeight > e.clientHeight + 1; });
   const icon = card.querySelector('.ev2-icon img');
+  const face = card.querySelector('.ev2-pax img'), stand = document.querySelector('.pax2.active .pax2-img');
   return { card: { ...cr, inside: inside(cr) }, items, extra, opts, overlap, needScroll, iconSrc: icon ? icon.getAttribute('src') : null,
-    iconOk: !!icon && icon.complete && icon.naturalWidth > 0, docOX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+    iconOk: !!icon && icon.complete && icon.naturalWidth > 0,
+    faceSrc: face ? face.getAttribute('src') : null, faceOk: !!face && face.complete && face.naturalWidth > 0,
+    standSrc: stand ? stand.getAttribute('src') : null, standOk: !!stand && stand.complete && stand.naturalWidth > 0, docOX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
 }"""
 
 async def open_cts(b, w, h, safe=None):
@@ -300,7 +309,7 @@ async def main():
             tag = f'{w}x{h}'
             ctx, pg, errs = await open_cts(b, w, h)
             info = await bring_newbie(pg)
-            check(f'{tag} 札幌 Lv.1 第 1 班：冬旅新手必出 1 位、事件 winterCarry、耐心約 90、觀光客立繪',
+            check(f'{tag} 札幌 Lv.1 第 1 班：冬旅新手必出 1 位、事件 winterCarry、耐心約 90、persona 觀光客（畫面立繪另測）',
                   info.get('n') == 1 and info['issue'] == 'winterCarry' and 80 <= info['patience'] <= 90 and info['sprite'] == 'v5_pax_tourist', info)
             talk = await open_event(pg)
             check(f'{tag} 先對話台詞是企劃原文', talk.strip('「」') == OPEN, talk)
@@ -314,7 +323,8 @@ async def main():
             bad = {k: v for k, v in L['items'].items() if v is None or not v['inside']}
             bad_extra = [e for e in L['extra'] if not e['inside']]
             check(f'{tag} 標題、描述、台詞、選項區、圖示、立繪，以及耐心／登機證區塊都完整可見', not bad and not bad_extra, {'items': bad, 'extra': bad_extra})
-            check(f'{tag} 事件圖示暫借 ev_bigBag（已載入）', L['iconOk'], L['iconSrc'])
+            check(f'{tag} 事件圖示為專屬 ev_winterCarry（已載入、不是 ev_bigBag）', L['iconOk'] and L['iconSrc'] == EV_WINTER_URL, (L['iconSrc'] or '')[:60])
+            check(f'{tag} 事件卡頭像與櫃檯立繪為 pax_cts_winter（已載入、不是觀光客）', L['faceOk'] and L['faceSrc'] == PAX_WINTER_URL and L['standOk'] and L['standSrc'] == PAX_WINTER_URL, {'face': (L['faceSrc'] or '')[:40], 'stand': (L['standSrc'] or '')[:40]})
             check(f'{tag} 三個選項完整、不重疊、點得到、文字不裁切', len(L['opts']) == 3 and not L['overlap'] and all(o['inside'] and o['hit'] and not o['textClip'] for o in L['opts']), L['opts'])
             first = next(o for o in L['opts'] if o['label'] == LABELS[0])
             check(f'{tag} 第一個選項（最長）不換成三行', first['lines'] <= 2, {'lines': first['lines'], 'h': first['h']})

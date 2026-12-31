@@ -116,7 +116,7 @@ export function applyWinterBounce(p: Pax, c: BounceCtx): boolean {
 export const isWinterPassed = (p: Pick<Pax, 'featured' | 'winterPassed'>) => p.featured === WINTER_CARRY.ID && !!p.winterPassed;
 
 // ===== 成就【冬旅收運達人】（第二批新航線 札幌 PR 3，Iris 2026-12-29 核准 cts-spec.md 待決事項 3 採 A） =====
-// 規格第 126～129 行：札幌單場成功處理至少 3 次相關事件並順利關艙；徽章先沿用星星（不指定 icon）。
+// 規格第 126～129 行：札幌單場成功處理至少 3 次相關事件並順利關艙；徽章 badge_cts_carry（2026-12-31 札幌美術，見 progress.ts）。
 export const WINTER_ACH = {
   id: 'cts_carry',
   title: '冬旅收運達人',

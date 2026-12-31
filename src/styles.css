@@ -2156,10 +2156,7 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
-/* 札幌 CTS（暫定，Iris 2026-12-29 核准 cts-spec.md）：台北冬季陰天的登機門，偏冷、微降飽和的灰藍天光（不飄雪）；
-   專屬背景與北海道燈箱海報等美術到位後再換（屆時比照香港移除本調色） */
-.game2.scene-s_day.route-cts .bg-img { filter: saturate(.82) brightness(1.02) contrast(1.02); }
-.game2.scene-s_day.route-cts .scene-grade { background: linear-gradient(180deg, rgba(186,206,226,.36), rgba(220,232,242,.18)); mix-blend-mode: soft-light; }
+/* 札幌 CTS：專屬背景 bg_gate_cts（台北冬季陰天、北海道燈箱；見 src/art/skyMask.ts gateBg），不再另外調色 */
 /* 巴黎 CDG：優雅柔光長程：柔和薰衣草與香檳色的長程線氛圍 */
 .game2.scene-s_day.route-par .bg-img { filter: saturate(.86) brightness(1.03); }
 .game2.scene-s_day.route-par .scene-grade { background: linear-gradient(180deg, rgba(206,170,240,.30), rgba(255,214,186,.24)); mix-blend-mode: multiply; }

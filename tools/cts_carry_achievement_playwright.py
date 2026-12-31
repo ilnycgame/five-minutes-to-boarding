@@ -11,7 +11,7 @@
   D. 3 次，但進入延長登機且延誤超過 5 秒寬限（delayPenalty > 0）→ 不解鎖；
   E. 3 次，進入延長登機但延誤在 5 秒寬限內（delayPenalty 0）→ 解鎖（不要求沒進延長登機，規格第 128 行）。
   延長登機秒數由遊戲時間 g.t 計算（overtimeSec），測試直接設定 g.t，不依賴機器速度或固定等待。
-成就畫面（568×320、844×390、1280×720）：舊存檔顯示灰階星星（未解鎖）；已解鎖顯示亮色星星（p_star，沿用星星，規格第 129 行）。
+成就畫面（568×320、844×390、1280×720）：舊存檔顯示灰階徽章（未解鎖）；已解鎖顯示亮色專屬徽章 badge_cts_carry（12/31 札幌美術，取代規格第 129 行暫用的星星）。
 為了讓班次快點結束，測試會把場內其他旅客標記為已處理、把時間推到停止登機（只動測試用的 window.__fmb）。
 """
 import asyncio, os, sys, json
@@ -173,8 +173,9 @@ async def ach_screen(b, w, h, save, tag):
       const img = row && row.querySelector('img'); const r = el.getBoundingClientRect();
       return { text: row ? row.textContent : '', off: !!img && img.classList.contains('star-off'), src: img ? img.getAttribute('src') : '',
         badge: !!row && !!row.querySelector('.uc-icon-badge'), visible: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight,
-        // 對照：同樣沒有指定 icon 的【飛遍七條航線】用的星星圖（p_star）
-        sameAsStar: (() => { const w = [...document.querySelectorAll('.screen *')].find(e => e.children.length === 0 && e.textContent.trim() === '飛遍七條航線');
+        loaded: !!img && img.complete && img.naturalWidth === 128 && img.naturalHeight === 128,
+        // 對照：【飛遍七條航線】的徽章（badge_world_7）；冬旅收運達人要是不同的專屬徽章
+        sameAsW7: (() => { const w = [...document.querySelectorAll('.screen *')].find(e => e.children.length === 0 && e.textContent.trim() === '飛遍七條航線');
           let rr = w; for (let i = 0; i < 5 && rr && !rr.querySelector('img'); i++) rr = rr.parentElement; const wi = rr && rr.querySelector('img');
           return !!img && !!wi && img.getAttribute('src') === wi.getAttribute('src'); })() }; }""", ACH_TITLE)
     await pg.screenshot(path=OUT + f'achievements_{tag}_{w}x{h}.png')
@@ -235,10 +236,10 @@ async def main():
         got = {**SAVE, 'achievements': ['first', 'cts_carry']}
         for w, h in [(568, 320), (844, 390), (1280, 720)]:
             info, errs = await ach_screen(b, w, h, old, 'old')
-            check(f'{w}x{h} 舊存檔成就畫面顯示「{ACH_TITLE}」未解鎖（灰階星星、說明含札幌）', bool(info) and info['off'] and not info['badge'] and info['sameAsStar'] and '札幌' in info['text'], {k: v for k, v in (info or {}).items() if k != 'src'})
+            check(f'{w}x{h} 舊存檔成就畫面顯示「{ACH_TITLE}」未解鎖（灰階專屬徽章 128×128 已載入、說明含札幌）', bool(info) and info['off'] and info['badge'] and info['loaded'] and not info['sameAsW7'] and '札幌' in info['text'], {k: v for k, v in (info or {}).items() if k != 'src'})
             check(f'{w}x{h} 舊存檔無程式錯誤', not errs, errs)
             info, errs = await ach_screen(b, w, h, got, 'got')
-            check(f'{w}x{h} 已解鎖：亮色星星（與 p_star 相同、沒有專屬徽章）、捲到可見', bool(info) and not info['off'] and not info['badge'] and info['sameAsStar'] and info['visible'], {k: v for k, v in (info or {}).items() if k != 'src'})
+            check(f'{w}x{h} 已解鎖：亮色專屬徽章 badge_cts_carry（已載入、與飛遍七條航線徽章不同）、捲到可見', bool(info) and not info['off'] and info['badge'] and info['loaded'] and not info['sameAsW7'] and info['visible'], {k: v for k, v in (info or {}).items() if k != 'src'})
             check(f'{w}x{h} 已解鎖存檔無程式錯誤', not errs, errs)
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')
