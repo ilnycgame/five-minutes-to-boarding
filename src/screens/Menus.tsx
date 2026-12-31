@@ -3,7 +3,7 @@ import { useFocusTrap } from '../focusTrap';
 import { FG_STYLE, gateBg } from '../art/skyMask';
 import type { Save, FlightResult, Destination } from '../types';
 import { DESTS, RANKS, rankOf, UPGRADES, COSMETICS } from '../data';
-import { ACHIEVEMENTS, RANK_REWARDS, achievementIcon, commentLines } from '../progress';
+import { ACHIEVEMENTS, RANK_REWARDS, achievementIcon, commentLines, eventsUnlocked } from '../progress';
 import { prepareFlight, holdPrepared, plannedCount, plannedPaxText } from '../flightPrep';
 import { missionRows, NO_MISSION_TEXT } from '../missionView';
 import { splitComment, boardableNote, delayText, resultDimensions, DIMENSION_TONE_TEXT, threeStarMissHint } from '../resultView';
@@ -217,7 +217,8 @@ export function FlightSelect({ save, setSave, onBack, onStart, holdCheckin = fal
           <details className="sd-more">
             <summary>航線細節<small>難度 {'★'.repeat(d.minRank + 1)}{'☆'.repeat(4 - d.minRank)}</small></summary>
             <div className="sd-time">距離停止登機：遊戲時間 {fmtGameTime(flightGameSeconds(d, save.upgrades))}（實際約 {fmtRealTime(flightGameSeconds(d, save.upgrades))}）。倒數結束即停止登機。</div>
-            {d.challenge && r >= 3 && <div className="sd-challenge">{d.challenge}</div>}
+            {/* 特殊挑戰提示：巴黎的提示只講機長事件（停止登機提前 30 秒），跟著機長事件實際解鎖職級顯示（Iris 2026-12-31 由 Lv.3 提前到 Lv.2）；紐約維持 Lv.3 */}
+            {d.challenge && (r >= 3 || (d.id === 'par' && eventsUnlocked(r).has('captain'))) && <div className="sd-challenge">{d.challenge}</div>}
             <div className="sd-events">目前職級會遇到的事件：{RANK_REWARDS.slice(0, r + 1).flatMap((x) => x.events).join('、')}</div>
             {r >= 4 && <label className="sd-toggle" onClick={() => { audio.play('click'); setSave({ ...save, challenge: !save.challenge }); }}><span className={`switch ${save.challenge ? 'on' : ''}`}><i /></span>主管挑戰模式（旅客 +3、異常增加、報酬 ×1.5）</label>}
           </details>
