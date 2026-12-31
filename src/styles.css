@@ -2153,6 +2153,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .frame:not(.m960) .pax2.pax-cts-open .bubble2 { max-width: 320px; }
 .m960:not(.tiny) .pax2.pax-cts-open .bubble2 { max-width: 376px; line-height: 1.15; padding: 4px 10px; margin-bottom: 21px; }
 .m960.tiny .pax2.pax-cts-open.active .bubble2::after { right: 214px; }
+/* 12/31 札幌美術：冬旅新手改用 pax_cts_winter（211×345，頭比觀光客立繪偏左），櫃檯上的開場／退回泡泡尾巴從右側 22px 移到 68px，指向新立繪的頭中央
+   （桌面與一般手機量到的偏移都是 46 CSS px；泡泡框位置與大小不變）。極小螢幕沿用上面 214px／左側 90px 的規則（量測仍指向頭）。 */
+.pax2.pax-cts-open.active .bubble2::after, .pax2.pax-cts-bounce.active .bubble2::after { right: 68px; }
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
