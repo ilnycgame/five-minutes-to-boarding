@@ -45,8 +45,9 @@ SMALL_SET = [(568, 320, None), (844, 390, (47, 47, 21)), (932, 430, None)]
 if os.environ.get('STAFF_DLG_SIZES'):
     _ws = [int(x) for x in os.environ['STAFF_DLG_SIZES'].split(',')]
     SIZES = [s for s in SIZES if s[0] in _ws]; SMALL_SET = [s for s in SMALL_SET if s[0] in _ws]
+# 12/31：回訪玩家，已看過精簡小卡片首次自動展開（fcChipHint），卡片照舊從收合開始量（首次展開另見 fc_chip_first_hint_playwright.py）
 SAVE = {'xp': 5000, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'wheelchairTutorial': 'done', 'flights': 20, 'staff': 'm', 'coins': 50,
-        'achievements': ['first', 'stroller']}
+        'achievements': ['first', 'stroller'], 'fcChipHint': 'done'}
 IRIS = '問題已解決。請再確認登機組別，完成登機流程。'          # 22 字（Iris 截圖）
 MID = '機邊同事協助其他旅客中，約 12 秒後回來。請稍候。'          # 26 字
 LONG = '已採「請機邊同事沿路尋找」協尋 測試旅客，約 12 秒後回報。你可以繼續處理其他旅客。'

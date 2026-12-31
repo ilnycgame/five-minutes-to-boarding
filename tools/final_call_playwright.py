@@ -7,7 +7,8 @@ AUTO_CLOSE = "(() => { if (window.__acIv) return; window.__acIv = setInterval(()
 from playwright.async_api import async_playwright
 
 FILE, OUT = sys.argv[1], sys.argv[2].rstrip('/') + '/'
-SAVE = {'xp': 5000, 'tutorialSeen': True, 'flights': 3, 'staff': 'm', 'coins': 50}
+# 12/31：回訪玩家，已看過手機精簡小卡片首次自動展開（fcChipHint；首次展開另見 fc_chip_first_hint_playwright.py）
+SAVE = {'xp': 5000, 'tutorialSeen': True, 'flights': 3, 'staff': 'm', 'coins': 50, 'fcChipHint': 'done'}
 results = []
 async def pass_checkin(pg):
     """「今日執勤報到」（PR #82）：每個工作階段第一次進入選航班會自動彈出，按「確認報到」關掉再繼續。
