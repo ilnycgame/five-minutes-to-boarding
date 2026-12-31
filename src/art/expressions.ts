@@ -5,6 +5,7 @@ import type { ArtKey } from '../art';
 import type { Expr, Pax } from '../types';
 import { PERSONAS } from '../personas';
 import { TRANSFER_RUSH } from '../transferRush';
+import { WINTER_CARRY } from '../winterCarry';
 
 export type Face = 'base' | 'worried' | 'angry';
 
@@ -25,9 +26,12 @@ export function faceOf(expr: Expr): Face {
  * 台詞、標籤、規則等以 persona 為依據的邏輯都不受影響。
  * 香港「趕轉機的急驚風商務哥」：persona 仍是 pax_business，畫面改用 pax_hkg_transfer；
  * 與 v5_pax_businesswoman 同為 345px 高的原圖，比例同樣用 1.12。
+ * 札幌「第一次去北海道的冬旅新手」：persona 仍是 v5_pax_tourist（台詞、標籤不變），畫面改用 pax_cts_winter；
+ * 與 v5_pax_tourist 同為 345px 高的原圖，比例同樣用 1.12。觀光客的表情圖（若日後登錄）不會套到冬旅新手身上。
  */
 export const FEATURED_ART: Partial<Record<string, { sprite: ArtKey; scale: number }>> = {
   [TRANSFER_RUSH.ID]: { sprite: 'pax_hkg_transfer', scale: 1.12 },
+  [WINTER_CARRY.ID]: { sprite: 'pax_cts_winter', scale: 1.12 },
 };
 
 /** 場景中旅客立繪的高度倍率（以 176px 為基準） */

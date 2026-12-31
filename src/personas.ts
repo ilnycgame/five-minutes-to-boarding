@@ -150,7 +150,8 @@ export const FEATURED: FeaturedStory[] = [
   { id: TRANSFER_RUSH.ID, title: '趕轉機的急驚風商務哥', persona: 'pax_business', issue: 'transferRush', minRank: 1, patience: TRANSFER_RUSH.PATIENCE, onlyRoutes: [TRANSFER_RUSH.ROUTE],
     story: '他到香港接下一班轉機只剩 50 分鐘，手上握著兩段登機證，一直看手錶。',
     goodEnd: '他在登機門前比了個讚，說到香港一定趕得上。', badEnd: '他一路碎念上機，說下次要選別家航空。' },
-  // 札幌專屬「第一次去北海道的冬旅新手」（Iris 2026-12-29 核准：札幌前 2 班必出、之後 50%，見 winterCarry.ts；立繪先沿用觀光客）
+  // 札幌專屬「第一次去北海道的冬旅新手」（Iris 2026-12-29 核准：札幌前 2 班必出、之後 50%，見 winterCarry.ts）。
+  // persona 仍是 v5_pax_tourist（台詞、標籤、比例不變）；畫面上的立繪改用正式美術 pax_cts_winter（見 src/art/expressions.ts FEATURED_ART）
   { id: WINTER_CARRY.ID, title: '第一次去北海道的冬旅新手', persona: 'v5_pax_tourist', issue: 'winterCarry', minRank: 1, patience: WINTER_CARRY.PATIENCE, onlyRoutes: [WINTER_CARRY.ROUTE],
     story: '大件雪具已經在櫃檯托運了，但羽絨衣、毛帽加上免稅店伴手禮一塞，手上變成三袋。',
     goodEnd: '他把行動電源收進外套口袋，笑著說：「第一次去北海道就學到一課！」', badEnd: '他抱著三袋行李在空橋口被攔下，只好再回登機門一趟。' },

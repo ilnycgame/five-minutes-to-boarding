@@ -1370,7 +1370,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
               <div className="fc-foot">
                 {pending && <button type="button" className="fc-cluebtn fc-icbtn" aria-label={`協尋線索：選擇協尋方式${tg ? `（${tg.name}）` : ''}`} title="協尋線索" onClick={() => { audio.play('click'); setFcOpen(false); setClueOpen(true); }}><Img k="fc_clue" className="fc-ic sm" /></button>}
                 <button type="button" className="fc-call fc-spk fc-icbtn" disabled={!can.ok} aria-label={callLabel} title={callLabel} onClick={reannounce}>
-                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 9.5v5h4l5 4.5v-14L7 9.5H3z" fill="currentColor" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                  <Img k="ic_reannounce" className="fc-ic spk" />
                 </button>
               </div>
               {status && <div className={`fc-line fc-status ${pending && !note && k === 'idle' && !g.clue?.result ? 's-clue' : ''}`} role="status">{status}</div>}

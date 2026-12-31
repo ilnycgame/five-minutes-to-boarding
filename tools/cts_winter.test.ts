@@ -31,7 +31,7 @@ ok('退回泡泡比香港商務哥催促台詞短，且提到空服員', WINTER_
 
 // ---- 2. FEATURED 與開場台詞 ----
 const st = FEATURED.find((f) => f.id === 'winter_newbie')!;
-ok('FEATURED winter_newbie：標題、立繪 v5_pax_tourist、耐心 90、事件 winterCarry、只在札幌、Lv.1',
+ok('FEATURED winter_newbie：標題、persona v5_pax_tourist（畫面立繪 pax_cts_winter 見 tools/cts_art.test.ts）、耐心 90、事件 winterCarry、只在札幌、Lv.1',
   !!st && st.title === '第一次去北海道的冬旅新手' && st.persona === 'v5_pax_tourist' && st.patience === 90 && st.issue === 'winterCarry' && JSON.stringify(st.onlyRoutes) === '["cts"]' && st.minRank === 1);
 ok('結局文案照規格', st.goodEnd === '他把行動電源收進外套口袋，笑著說：「第一次去北海道就學到一課！」' && st.badEnd === '他抱著三袋行李在空橋口被攔下，只好再回登機門一趟。');
 const OPEN = '大件雪具我已經在櫃檯托運了，但羽絨衣、毛帽加上免稅店伴手禮一塞變三袋⋯登機箱真的不能直接帶上去嗎？';
@@ -41,7 +41,8 @@ const SHORT = '大件托運了，手提還是有三袋⋯登機箱能直接帶�
 ok('櫃檯泡泡 ISSUE_LINE 為縮短版（含標點不超過 25 字、比香港縮短版台詞短；保留大件已托運／手提三袋／登機箱帶上機）', ISSUE_LINE.winterCarry === SHORT && [...SHORT].length <= 25
   && SHORT.length < ISSUE_LINE.transferRush.length && ['托運', '手提', '三袋', '登機箱', '帶上機'].every((k) => SHORT.includes(k)), [...SHORT].length);
 ok('退回 LED 靜態提示：不超過 9 字（568×320 LED 框內放得下）、提到退回與手提，停留 4 秒', [...WINTER_CARRY.BOUNCE_ALERT].length <= 9 && WINTER_CARRY.BOUNCE_ALERT.includes('退回') && WINTER_CARRY.BOUNCE_ALERT.includes('手提') && WINTER_CARRY.BOUNCE_ALERT_MS === 4000, WINTER_CARRY.BOUNCE_ALERT);
-ok('事件卡圖示暫借 ev_bigBag', (ART as Record<string, unknown>).ev_winterCarry === ART.ev_bigBag);
+// 12/31 札幌美術：事件卡圖示改用專屬 ev_winterCarry（本檔以 --loader:.png=empty 執行，素材內容比較見 tools/cts_art.test.ts）
+ok('事件卡圖示 ev_winterCarry 用專屬素材（不再借用 ev_bigBag）', 'ev_winterCarry' in ART && /import ev_winterCarry from '\.\/assets\/ev_winterCarry\.png'/.test(readFileSync('src/art.ts', 'utf8')) && !/ev_winterCarry: ev_bigBag/.test(readFileSync('src/art.ts', 'utf8')));
 ok('winterCarry 在 Lv.1 解鎖，但不在任何航線事件權重裡（只隨故事旅客出現）', eventsUnlocked(1).has('winterCarry') && !eventsUnlocked(0).has('winterCarry') && DESTS.every((d) => !('winterCarry' in d.weights)));
 
 // ---- 3. 事件卡三選一 ----
@@ -87,7 +88,7 @@ ok('最佳解不引入機邊同事共用人力（winterCarry.ts／事件卡文�
   for (let i = 0; i < 300; i++) if (generateFlight(cts, save(cts, 0), 1).pax.some((p) => p.featured === TRANSFER_RUSH.ID)) hkInCts++;
   ok('香港商務哥不變：前 2 班必出、之後 45%～55%、不在札幌', hk2 === 200 && hkLater >= 450 && hkLater <= 550 && hkInCts === 0, { hk2, hkLater, hkInCts });
   const w = winterIn(generateFlight(cts, save(cts, 0), 1).pax)[0];
-  ok('產生的冬旅新手：事件 winterCarry、耐心 90、觀光客立繪', w.issue === 'winterCarry' && w.patience === 90 && w.sprite === 'v5_pax_tourist', { issue: w.issue, patience: w.patience, sprite: w.sprite });
+  ok('產生的冬旅新手：事件 winterCarry、耐心 90、persona 觀光客 v5_pax_tourist（畫面立繪改用 pax_cts_winter，見 tools/cts_art.test.ts）', w.issue === 'winterCarry' && w.patience === 90 && w.sprite === 'v5_pax_tourist', { issue: w.issue, patience: w.patience, sprite: w.sprite });
   ok('事件卡台詞（paxSay）是開場原文', paxSay(w, 'winterCarry') === OPEN);
 }
 

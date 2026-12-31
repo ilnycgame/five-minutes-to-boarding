@@ -2153,13 +2153,13 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .frame:not(.m960) .pax2.pax-cts-open .bubble2 { max-width: 320px; }
 .m960:not(.tiny) .pax2.pax-cts-open .bubble2 { max-width: 376px; line-height: 1.15; padding: 4px 10px; margin-bottom: 21px; }
 .m960.tiny .pax2.pax-cts-open.active .bubble2::after { right: 214px; }
+/* 12/31 札幌美術：冬旅新手改用 pax_cts_winter（211×345，頭比觀光客立繪偏左），櫃檯上的開場／退回泡泡尾巴從右側 22px 移到 68px，指向新立繪的頭中央
+   （桌面與一般手機量到的偏移都是 46 CSS px；泡泡框位置與大小不變）。極小螢幕沿用上面 214px／左側 90px 的規則（量測仍指向頭）。 */
+.pax2.pax-cts-open.active .bubble2::after, .pax2.pax-cts-bounce.active .bubble2::after { right: 68px; }
 /* 曼谷 BKK：暖陽渡假感：金色熱帶陽光、琥珀蜜桃暖色 */
 .game2.scene-s_day.route-bkk .bg-img { filter: sepia(.16) saturate(1.10) brightness(1.02); }
 .game2.scene-s_day.route-bkk .scene-grade { background: linear-gradient(180deg, rgba(255,190,96,.30), rgba(255,158,104,.24)); mix-blend-mode: multiply; }
-/* 札幌 CTS（暫定，Iris 2026-12-29 核准 cts-spec.md）：台北冬季陰天的登機門，偏冷、微降飽和的灰藍天光（不飄雪）；
-   專屬背景與北海道燈箱海報等美術到位後再換（屆時比照香港移除本調色） */
-.game2.scene-s_day.route-cts .bg-img { filter: saturate(.82) brightness(1.02) contrast(1.02); }
-.game2.scene-s_day.route-cts .scene-grade { background: linear-gradient(180deg, rgba(186,206,226,.36), rgba(220,232,242,.18)); mix-blend-mode: soft-light; }
+/* 札幌 CTS：專屬背景 bg_gate_cts（台北冬季陰天、北海道燈箱；見 src/art/skyMask.ts gateBg），不再另外調色 */
 /* 巴黎 CDG：優雅柔光長程：柔和薰衣草與香檳色的長程線氛圍 */
 .game2.scene-s_day.route-par .bg-img { filter: saturate(.86) brightness(1.03); }
 .game2.scene-s_day.route-par .scene-grade { background: linear-gradient(180deg, rgba(206,170,240,.30), rgba(255,214,186,.24)); mix-blend-mode: multiply; }
@@ -2316,6 +2316,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   /* --tap 換算後 = 44 CSS px；0.75 倍 ≈ 33 CSS px（點擊範圍 ≥ 32 CSS px），視覺上比原本的大按鈕小很多 */
   width: calc(var(--tap) * .75); height: calc(var(--tap) * .75); min-width: calc(var(--tap) * .75); min-height: calc(var(--tap) * .75); padding: 0; border-radius: 999px; overflow: visible; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-icbtn svg { width: 62%; height: 62%; }
+/* 12/31 札幌美術：喇叭改用 ic_reannounce（64×64 原圖，顯示約 20 CSS px＝按鈕 33px 的 62%，與原本的 SVG 同大小；尺寸跟按鈕走、不受字型影響）。
+   冷卻／停用時按鈕的 grayscale(1) opacity(.5) 會一併套在圖上，圖示本身也變灰 */
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-spk .fc-ic.spk { width: 62%; height: 62%; pointer-events: none; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-spk:disabled { filter: grayscale(1) opacity(.5); box-shadow: 0 0 0 2px #D5D5DD; background: #EEEEF2; color: #8A8A96; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn { background: #F5F1FC; box-shadow: 0 0 0 2px #5B4385; border: 0; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn .fc-ic { width: 70%; height: 70%; }

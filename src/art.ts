@@ -6,6 +6,10 @@
 import bg_gate from './assets/bg_gate.png';
 import bg_gate_hkg from './assets/bg_gate_hkg.png';
 import pax_hkg_transfer from './assets/pax_hkg_transfer.png';
+import bg_gate_cts from './assets/bg_gate_cts.png';
+import pax_cts_winter from './assets/pax_cts_winter.png';
+import ev_winterCarry from './assets/ev_winterCarry.png';
+import ic_reannounce from './assets/ic_reannounce.png';
 import e_excl from './assets/e_excl.png';
 import e_heart from './assets/e_heart.png';
 import e_question from './assets/e_question.png';
@@ -24,6 +28,9 @@ import badge_global_master from './assets/badge_global_master.png';
 import badge_hkg_transfer from './assets/badge_hkg_transfer.png';
 import badge_world_3 from './assets/badge_world_3.png';
 import badge_world_5 from './assets/badge_world_5.png';
+import badge_world_7 from './assets/badge_world_7.png';
+import badge_global_master_7 from './assets/badge_global_master_7.png';
+import badge_cts_carry from './assets/badge_cts_carry.png';
 import ev_gateChange from './assets/ev_gateChange.png';
 import ev_late from './assets/ev_late.png';
 import ev_passport from './assets/ev_passport.png';
@@ -115,6 +122,5 @@ import uni_m_vintage_welcome from './assets/uniforms/staff_male_vintage_welcome.
 import uni_m_vintage_check from './assets/uniforms/staff_male_vintage_check.webp';
 import uni_m_vintage_computer from './assets/uniforms/staff_male_vintage_computer.webp';
 // 香港商務哥事件卡 ev_transferRush 暫沿用既有「趕時間」圖示 ev_late（美術等平衡確認後另案出圖）
-// 札幌冬旅新手事件卡 ev_winterCarry 暫借行李超規圖示 ev_bigBag（美術出圖後再換）
-export const ART = { badge_seoul_shopper, badge_lost_found, badge_jfk_gatekeeper, badge_global_master, badge_hkg_transfer, badge_world_3, badge_world_5, bg_gate, bg_gate_hkg, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_dutyFree, ev_gateChange, ev_late, ev_transferRush: ev_late, ev_winterCarry: ev_bigBag, ev_lostPass, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, pax_hkg_transfer, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome, v6_pax_businesswoman_angry, v6_pax_businesswoman_worried, v6_staff_male_computer, stroller_empty, stroller_bagged, stroller_bag_tag, stroller_ramp_staff, stroller_family, fc_clue, fc_staff_busy, fc_bag_tag, fc_offload_done, wc_personal_empty, wc_personal_tagged, wc_airline_empty, wc_to_bridge, wc_ramp_handoff, uni_f_summer_welcome, uni_f_summer_scan, uni_f_summer_computer, uni_f_summer_guide, uni_m_summer_welcome, uni_m_summer_check, uni_m_summer_computer, uni_f_longhaul_welcome, uni_f_longhaul_scan, uni_f_longhaul_computer, uni_f_longhaul_guide, uni_m_longhaul_welcome, uni_m_longhaul_check, uni_m_longhaul_computer, uni_f_vintage_welcome, uni_f_vintage_scan, uni_f_vintage_computer, uni_f_vintage_guide, uni_m_vintage_welcome, uni_m_vintage_check, uni_m_vintage_computer };
+export const ART = { badge_seoul_shopper, badge_lost_found, badge_jfk_gatekeeper, badge_global_master, badge_hkg_transfer, badge_world_3, badge_world_5, badge_world_7, badge_global_master_7, badge_cts_carry, bg_gate, bg_gate_hkg, bg_gate_cts, e_excl, e_heart, e_question, e_sweat2, ev_bigBag, ev_captain, ev_dupSeat, ev_dutyFree, ev_gateChange, ev_late, ev_transferRush: ev_late, ev_winterCarry, ev_lostPass, ev_passport, ev_scanFail, ev_seatChange, ev_wheelchair, ev_wrongGate, fg_counter, ic_allow, ic_assist, ic_hold, ic_reannounce, ic_score, ic_timer, logo, p_coffee, p_coin, p_headphones, p_heart, p_pass, p_passport, p_plane, p_scanner, p_seat, p_star, p_suit_blue, p_suit_pink, pax_business, pax_family, pax_foreign, pax_lost, pax_rush, pax_special, pax_vacation, pax_hkg_transfer, pax_cts_winter, staff_female, staff_male, v5_pax_accessibility, v5_pax_businesswoman, v5_pax_late, v5_pax_parent_child, v5_pax_senior, v5_pax_tourist, v5_staff_female_computer, v5_staff_female_guide, v5_staff_female_scan, v5_staff_female_welcome, v5_staff_male_check, v5_staff_male_welcome, v6_pax_businesswoman_angry, v6_pax_businesswoman_worried, v6_staff_male_computer, stroller_empty, stroller_bagged, stroller_bag_tag, stroller_ramp_staff, stroller_family, fc_clue, fc_staff_busy, fc_bag_tag, fc_offload_done, wc_personal_empty, wc_personal_tagged, wc_airline_empty, wc_to_bridge, wc_ramp_handoff, uni_f_summer_welcome, uni_f_summer_scan, uni_f_summer_computer, uni_f_summer_guide, uni_m_summer_welcome, uni_m_summer_check, uni_m_summer_computer, uni_f_longhaul_welcome, uni_f_longhaul_scan, uni_f_longhaul_computer, uni_f_longhaul_guide, uni_m_longhaul_welcome, uni_m_longhaul_check, uni_m_longhaul_computer, uni_f_vintage_welcome, uni_f_vintage_scan, uni_f_vintage_computer, uni_f_vintage_guide, uni_m_vintage_welcome, uni_m_vintage_check, uni_m_vintage_computer };
 export type ArtKey = keyof typeof ART;

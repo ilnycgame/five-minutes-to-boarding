@@ -99,14 +99,17 @@ ok('RANK_REWARDS 列出的城市與 DESTS 的 minRank 一致', DESTS.every((d) =
 const menusSrc = src('src/screens/Menus.tsx');
 const sprite = menusSrc.match(/const DEST_SPRITE[^{]*\{([^}]*)\}/);
 const spriteMap: Record<string, string> = sprite ? Object.fromEntries([...sprite[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]])) : {};
-ok('選航班圖示：每條航線都有，札幌沿用既有觀光客立繪 v5_pax_tourist', DESTS.every((d) => !!spriteMap[d.id] && spriteMap[d.id] in ART) && spriteMap.cts === 'v5_pax_tourist', spriteMap);
+ok('選航班圖示：每條航線都有，札幌用正式美術冬旅新手立繪 pax_cts_winter（12/31 札幌美術，細節見 tools/cts_art.test.ts）', DESTS.every((d) => !!spriteMap[d.id] && spriteMap[d.id] in ART) && spriteMap.cts === 'pax_cts_winter', spriteMap);
 const artSrc = src('src/art.ts');
-ok('沒有新增美術素材（art.ts 沒有札幌／冬旅相關 import；冬旅事件卡圖示只借用 ev_bigBag）', !artSrc.split('\n').some((l) => /^import/.test(l) && /cts|sapporo|winter/i.test(l)) && /ev_winterCarry: ev_bigBag/.test(artSrc));
+// 12/31 札幌美術到位：art.ts 只新增這 7 張札幌素材（細節見 tools/cts_art.test.ts）；冬旅事件卡不再借用 ev_bigBag
+const CTS_ART_IMPORTS = ['bg_gate_cts', 'pax_cts_winter', 'ev_winterCarry', 'ic_reannounce', 'badge_world_7', 'badge_global_master_7', 'badge_cts_carry'];
+const ctsImports = artSrc.split('\n').filter((l) => /^import/.test(l) && /cts|sapporo|winter|reannounce|_7\b/i.test(l)).map((l) => l.match(/^import (\w+)/)?.[1]);
+ok('札幌美術素材：art.ts 只新增札幌 7 張素材；冬旅事件卡圖示不再借用 ev_bigBag', JSON.stringify([...ctsImports].sort()) === JSON.stringify([...CTS_ART_IMPORTS].sort()) && !/ev_winterCarry: ev_bigBag/.test(artSrc) && /ev_winterCarry,/.test(artSrc), ctsImports);
 const css = src('src/styles.css');
-ok('札幌暫定調色只套在預設白天場景（.game2.scene-s_day.route-cts）', css.includes('.game2.scene-s_day.route-cts .bg-img') && css.includes('.game2.scene-s_day.route-cts .scene-grade')
-  && css.split('\n').filter((l) => /\.route-cts\b/.test(l)).every((l) => l.trim().startsWith('.game2.scene-s_day.route-cts')));
+ok('札幌暫定調色已移除（改用專屬背景 bg_gate_cts，不重複調色）', !css.includes('.game2.scene-s_day.route-cts .bg-img') && !css.includes('.game2.scene-s_day.route-cts .scene-grade')
+  && css.split('\n').filter((l) => /\.route-cts\b/.test(l)).length === 0);
 ok('札幌背景不飄雪（沒有雪花動畫或 snow 樣式）', !/snow/i.test(css));
-ok('札幌白天沿用通用背景 bg_gate（只有香港用專屬背景）', /destId === 'hkg' && scene === 's_day' \? 'bg_gate_hkg' : 'bg_gate'/.test(src('src/art/skyMask.ts')));
+ok('札幌白天用專屬背景 bg_gate_cts（與香港同一套 gateBg；只有白天）', /const DAY_BG[^=]*= \{ hkg: 'bg_gate_hkg', cts: 'bg_gate_cts' \}/.test(src('src/art/skyMask.ts')) && /scene === 's_day'/.test(src('src/art/skyMask.ts')));
 
 // ---- 4. 航線數 7 條固定里程碑 ----
 const ach = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
@@ -119,7 +122,7 @@ ok('固定門檻常數：3／5／7 條通關、5／7 條 3 星', ROUTE_MILESTONE
 
 const w7 = ach.world_7;
 ok('【飛遍七條航線】world_7：標題與說明', w7?.title === '飛遍七條航線' && w7.desc === '在 7 條不同航線各至少完成一班', w7 && { title: w7.title, desc: w7.desc });
-ok('world_7 徽章先沿用星星', !!w7 && !w7.icon && achievementIcon(w7) === 'p_star');
+ok('world_7 徽章 badge_world_7（12/31 札幌美術）', !!w7 && w7.icon === 'badge_world_7' && achievementIcon(w7) === 'badge_world_7');
 ok('world_7：6 條不解鎖、7 條解鎖', !w7.check(r0, sv(SEVEN.slice(0, 6))) && !w7.check(r0, sv(SEVEN.slice(1))) && w7.check(r0, sv(SEVEN)));
 ok('world_7：重複航線只算一次（6 條各飛兩次不解鎖）', !w7.check(r0, sv([...SEVEN.slice(0, 6), ...SEVEN.slice(0, 6)])));
 ok('world_7：沒有 stats／routes 不報錯也不解鎖', !w7.check(r0, { ...defaultSave(), stats: undefined } as unknown as Save) && !w7.check(r0, sv([])));
@@ -127,7 +130,7 @@ ok('world_7 排在 world 正後方（成就頁 3 → 5 → 7）', idx('world_3')
 
 const tm7 = ach.transcontinental_master_7;
 ok('【跨洲全制霸・7 條】transcontinental_master_7：標題與說明', tm7?.title === '跨洲全制霸・7 條' && tm7.desc === '在 7 條不同航線拿過 3 星', tm7 && { title: tm7.title, desc: tm7.desc });
-ok('transcontinental_master_7 徽章先沿用星星', !!tm7 && !tm7.icon && achievementIcon(tm7) === 'p_star');
+ok('transcontinental_master_7 徽章 badge_global_master_7（12/31 札幌美術）', !!tm7 && tm7.icon === 'badge_global_master_7' && achievementIcon(tm7) === 'badge_global_master_7');
 ok('跨洲全制霸・7 條：7 條全 3 星解鎖', tm7.check(r0, sv([], all3)));
 ok('跨洲全制霸・7 條：6 條 3 星（札幌 2 星）不解鎖', !tm7.check(r0, sv([], { ...all3, cts: 2 })));
 ok('跨洲全制霸・7 條：只看 3 星不看通關數（7 條都飛過但只有 6 條 3 星不解鎖）', !tm7.check(r0, sv(SEVEN, { ...all3, nyc: 1 })));
@@ -155,7 +158,7 @@ ok('wave1.ts／progress.ts 不依 DESTS 動態判定航線數成就', !/DESTS|AL
 // ---- 5. 範圍：冬旅新手等後續 PR 內容還沒進來 ----
 ok('PR 2：冬旅新手事件卡 winterCarry 已加入（EVENTS／ISSUE_LINE／RANK_EVENTS Lv.1）', ('winterCarry' in EVENTS) && ('winterCarry' in ISSUE_LINE) && RANK_EVENTS[1].includes('winterCarry' as never));
 ok('PR 2：札幌專屬故事旅客只有冬旅新手 winter_newbie', JSON.stringify(FEATURED.filter((f) => (f.onlyRoutes || []).includes('cts')).map((f) => f.id)) === '["winter_newbie"]');
-ok('PR 3：札幌相關成就只有【冬旅收運達人】cts_carry 一個（沿用星星、不指定 icon）', JSON.stringify(ACHIEVEMENTS.filter((a) => /冬旅|winter|cts_/i.test(a.id + a.title)).map((a) => [a.id, a.title, a.icon ?? null])) === '[["cts_carry","冬旅收運達人",null]]');
+ok('PR 3：札幌相關成就只有【冬旅收運達人】cts_carry 一個（12/31 札幌美術：徽章 badge_cts_carry）', JSON.stringify(ACHIEVEMENTS.filter((a) => /冬旅|winter|cts_/i.test(a.id + a.title)).map((a) => [a.id, a.title, a.icon ?? null])) === '[["cts_carry","冬旅收運達人","badge_cts_carry"]]');
 ok('PR 2：有 src/winterCarry.ts；沒有模擬工具 tools/cts_sim/', existsSync(resolve(process.cwd(), 'src/winterCarry.ts')) && !existsSync(resolve(process.cwd(), 'tools/cts_sim')));
 {
   const all = ['src/types.ts', 'src/engine.ts', 'src/data.ts', 'src/progress.ts', 'src/personas.ts', 'src/screens/Game.tsx', 'src/art.ts', 'src/winterCarry.ts'].map(src).join('\n');

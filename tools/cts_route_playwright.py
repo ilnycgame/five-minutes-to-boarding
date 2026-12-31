@@ -3,7 +3,7 @@
 用法：npm run build && python tools/cts_route_playwright.py dist/index.html <截圖資料夾>
 截圖只寫到指定資料夾（請放 repo 外），不要 commit。
 1. 札幌遊戲畫面（568×320、667×375、844×390、1280×720）：從選航班進入札幌（Lv.1），航班資訊 FM 126／札幌、倒數 4:00、14 位旅客、
-   白天場景套暫定冷色調色（沿用通用背景 bg_gate，不是香港專屬背景）、沒有娃娃車／輪椅旅客。
+   白天場景用專屬背景 bg_gate_cts、不另外調色（12/31 札幌美術；底圖與前景遮罩圖層同一張、圖已載入）、沒有娃娃車／輪椅旅客。
    版面：一般時段（櫃檯旅客說長台詞）與最後登機期間，量旅客泡泡、廣播泡泡、HUD 卡、最後登機卡片、「還有 N 位」、掃描槍、地勤：
    - 旅客泡泡、廣播泡泡不碰 HUD 卡、任務小標籤、最後登機卡片、掃描槍；HUD 卡彼此不重疊。
    - 已知例外（Iris 決定先不修）：568×320「已登機」卡壓到最後登機卡片上緣約 1.2 px，容許 ≤ 1.5 px 並列出。
@@ -16,8 +16,8 @@
    B. 只飛過其他 5 條 → 這班後共 6 條，不解鎖 world_7。
    C. 其他 6 條都 3 星：本班 3 星 ⇔ 解鎖【跨洲全制霸・7 條】transcontinental_master_7。
    D. 7 條都已 3 星（存檔已符合）→ 下一班結算補發 transcontinental_master_7。
-4. 成就畫面（568×320、844×390、1280×720）：舊存檔（已解鎖 world／transcontinental_master）兩個新成就顯示為未解鎖星星、
-   排在各自 5 條階之後、捲動後完整可見；已解鎖存檔顯示亮色星星；舊成就仍為已解鎖。
+4. 成就畫面（568×320、844×390、1280×720）：舊存檔（已解鎖 world／transcontinental_master）兩個新成就顯示為未解鎖（灰階）專屬徽章、
+   排在各自 5 條階之後、捲動後完整可見；已解鎖存檔顯示亮色專屬徽章（12/31 札幌美術 badge_world_7／badge_global_master_7）；舊成就仍為已解鎖。
 為了讓班次快點結束，測試會把場內其他旅客標記為已登機、把時間推到停止登機（只動測試用的 window.__fmb）。
 """
 import asyncio, sys, os, json
@@ -27,6 +27,10 @@ FILE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
 OUT = (sys.argv[2] if len(sys.argv) > 2 else '/tmp/cts_route_qa').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = '/usr/bin/google-chrome'
+# 12/31 札幌美術：單檔建置把 PNG 內嵌成 data URL，直接和 repo 內的 bg_gate_cts 比對
+import base64
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets', 'bg_gate_cts.png'), 'rb') as _f:
+    BG_CTS_TAIL = ('data:image/png;base64,' + base64.b64encode(_f.read()).decode())[-40:]
 P = F = 0
 def check(n, c, info=''):
     global P, F
@@ -100,7 +104,9 @@ async def layout_run(b, w, h, rid):
       const bg = document.querySelector('.game2 .bg-img'); const all = [...g.pax, ...g.late];
       return { dest: gm && (gm.className.match(/route-(\\w+)/) || [])[1], cls: gm ? gm.className : '', flight: fr ? fr.textContent : '', timer: (document.querySelector('.hcard.timer') || {}).textContent || '',
         nPax: g.pax.length, strollers: all.filter((p) => p.stroller).length, wheel: all.filter((p) => p.issue === 'wheelchair' || p.need === 'wheelchair').length,
-        filter: bg ? getComputedStyle(bg).filter : '', bgSrc: bg ? (bg.getAttribute('src') || '').slice(-40) : '' }; }""")
+        filter: bg ? getComputedStyle(bg).filter : '', bgSrc: bg ? (bg.getAttribute('src') || '').slice(-40) : '',
+        fgSrc: (() => { const f = document.querySelector('.game2 .bg-img.bg-fg'); return f ? (f.getAttribute('src') || '').slice(-40) : ''; })(),
+        bgOk: !!bg && bg.complete && bg.naturalWidth === 751 && bg.naturalHeight === 256 }; }""")
     # 一般時段：櫃檯旅客說札幌可能出現的最長中文台詞（觀光客的免稅品台詞，PAX_SAY.pax_vacation.dutyFree）
     await pg.evaluate("""() => { const g = window.__fmb; const cp = g.pax.find((p) => p.state === 'counter');
       cp.line = '剛在免稅店買了兩大袋零食和化妝品，可以直接帶上機嗎？'; }""")
@@ -179,7 +185,7 @@ ACH_INFO = """(titles) => { const cards = [...document.querySelectorAll('.ucard2
     const nm = c.querySelector('.uc-name'), ds = c.querySelector('.uc-now');
     const clip = [nm, ds].some((e) => e && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1));
     const t2 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { t, desc: ds ? ds.textContent : '', off: !!img && img.classList.contains('star-off'), star: !!img && !c.querySelector('.uc-icon-badge'),
+    return { t, desc: ds ? ds.textContent : '', off: !!img && img.classList.contains('star-off'), star: !!img && !c.querySelector('.uc-icon-badge'), src: img ? img.getAttribute('src') : '', loaded: !!img && img.complete && img.naturalWidth === 128,
       inView: r.top >= v.top - 1 && r.bottom <= v.bottom + 1 && r.top >= f.top - 1 && r.bottom <= f.bottom + 1 && r.left >= f.left - 1 && r.right <= f.right + 1,
       clip, top: !!t2 && c.contains(t2), locked: c.classList.contains('locked-ach') }; }) }; }"""
 
@@ -206,8 +212,8 @@ async def main():
             check(f'{w}x{h} 札幌：航班資訊顯示 FM 126、臺北 ✈ 札幌', 'FM 126' in info['flight'] and '札幌' in info['flight'], info['flight'])
             check(f'{w}x{h} 札幌：倒數從 4:00 開始（3:5x～4:00）', any(s in info['timer'] for s in ['4:00', '3:59', '3:58', '3:57', '3:56', '3:55']), info['timer'])
             check(f'{w}x{h} 札幌：隊伍 14 位旅客、沒有娃娃車與輪椅旅客', info['nPax'] == 14 and info['strollers'] == 0 and info['wheel'] == 0, info)
-            check(f'{w}x{h} 札幌：白天場景套暫定冷色調色（saturate 0.82）', 'saturate(0.82)' in info['filter'], info['filter'])
-            check(f'{w}x{h} 札幌：沿用通用背景（與曼谷同一張，不是香港專屬背景）', info['bgSrc'] and info['bgSrc'] == res['bkk'][2]['bgSrc'], [info['bgSrc'], res['bkk'][2]['bgSrc']])
+            check(f'{w}x{h} 札幌：白天場景不再套暫定冷色調色（專屬背景，不重複調色）', info['filter'] == 'none', info['filter'])
+            check(f'{w}x{h} 札幌：白天用專屬背景 bg_gate_cts（751×256 已載入，前景遮罩圖層同一張；與曼谷的通用背景不同）', info['bgOk'] and info['bgSrc'] == BG_CTS_TAIL and info['fgSrc'] == BG_CTS_TAIL and info['bgSrc'] != res['bkk'][2]['bgSrc'], [info['bgSrc'], info['fgSrc'], res['bkk'][2]['bgSrc']])
             for phase, gc, gb in [('一般時段', g1, res['bkk'][0]), ('最後登機', g2, res['bkk'][1])]:
                 bad = [o for o in gc['ov'] if not known_ok(o, gc['tiny']) and 'q-more' not in (o['a'] + o['b'])]
                 known = [o for o in gc['ov'] if known_ok(o, gc['tiny'])]
@@ -267,15 +273,16 @@ async def main():
             n = info['names']
             check(f'{w}x{h} 成就畫面：飛遍七條航線排在飛遍五條航線之後、跨洲全制霸・7 條排在跨洲全制霸之後',
                   '飛遍七條航線' in n and n.index('飛遍七條航線') == n.index('飛遍五條航線') + 1 and '跨洲全制霸・7 條' in n and n.index('跨洲全制霸・7 條') == n.index('跨洲全制霸') + 1, n)
-            check(f'{w}x{h} 舊存檔：兩個新成就顯示未解鎖星星，說明為 7 條不同航線',
-                  all(t in it and it[t]['off'] and it[t]['star'] and it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條'])
+            check(f'{w}x{h} 舊存檔：兩個新成就顯示未解鎖（灰階）專屬徽章（128×128 已載入、與 5 條階徽章不同），說明為 7 條不同航線',
+                  all(t in it and it[t]['off'] and not it[t]['star'] and it[t]['loaded'] and it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條'])
+                  and it['飛遍七條航線']['src'] != it['飛遍五條航線']['src'] and it['跨洲全制霸・7 條']['src'] != it['跨洲全制霸']['src']
                   and it['飛遍七條航線']['desc'] == '在 7 條不同航線各至少完成一班' and it['跨洲全制霸・7 條']['desc'] == '在 7 條不同航線拿過 3 星', it)
             check(f'{w}x{h} 舊存檔：飛遍五條航線、跨洲全制霸仍為已解鎖', all(t in it and not it[t]['off'] and not it[t]['locked'] for t in ['飛遍五條航線', '跨洲全制霸']), it)
             check(f'{w}x{h} 捲到兩個新成就：卡片完整可見、文字沒有裁切、沒被擋住', all(t in it and it[t]['inView'] and not it[t]['clip'] and it[t]['top'] for t in ['飛遍七條航線', '跨洲全制霸・7 條']), it)
             check(f'{w}x{h} 舊存檔成就畫面沒有程式錯誤', not errs, errs)
             info, errs = await ach_screen(b, w, h, got, 'got')
             it = {x['t']: x for x in info['items'] if x}
-            check(f'{w}x{h} 已解鎖存檔：兩個新成就顯示亮色星星', all(t in it and not it[t]['off'] and not it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條']), it)
+            check(f'{w}x{h} 已解鎖存檔：兩個新成就顯示亮色專屬徽章', all(t in it and not it[t]['off'] and not it[t]['star'] and it[t]['loaded'] and not it[t]['locked'] for t in ['飛遍七條航線', '跨洲全制霸・7 條']), it)
             check(f'{w}x{h} 已解鎖存檔沒有程式錯誤', not errs, errs)
         await b.close()
     print(f'\nSUMMARY {P}/{P + F} passed')
