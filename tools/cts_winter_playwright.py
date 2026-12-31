@@ -54,8 +54,10 @@ GEOM = _ns['GEOM_HKG'].replace("const a = q('.pax2.active');", "const a = q('.pa
 assert GEOM != _ns['GEOM_HKG']
 hkg_problems, inter = _ns['hkg_problems'], _ns['inter']
 
+# 12/31（PR #95 之後）：回訪玩家，已看過手機精簡最後登機小卡片的首次自動展開（fcChipHint）。沒有這個標記時，最後登機開始後約 3 秒卡片自動展開，
+# 量到的是展開中的卡片（蓋住泡泡），不是本檔要驗的收合版面；首次展開本身在 fc_chip_first_hint_playwright.py 測。
 SAVE = {'version': 2, 'xp': 300, 'flights': 3, 'coins': 100, 'tutorialSeen': True, 'tutorial': 'done',
-        'strollerTutorial': 'done', 'wheelchairTutorial': 'done', 'records': [], 'best': {}}
+        'strollerTutorial': 'done', 'wheelchairTutorial': 'done', 'records': [], 'best': {}, 'fcChipHint': 'done'}
 TITLE = '手提塞爆的冬旅新手'
 LABELS = ['辦理登機箱機邊托運（提醒取出行動電源）', '請他把羽絨衣先穿上、小袋合併成兩件', '直接放行上機']
 OPEN = '大件雪具我已經在櫃檯托運了，但羽絨衣、毛帽加上免稅店伴手禮一塞變三袋⋯登機箱真的不能直接帶上去嗎？'

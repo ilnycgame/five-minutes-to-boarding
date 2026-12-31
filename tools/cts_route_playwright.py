@@ -37,7 +37,9 @@ def check(n, c, info=''):
     print(('PASS ' if c else 'FAIL ') + n + ('' if c else '  ' + json.dumps(info, ensure_ascii=False)))
     P += bool(c); F += (not c)
 
-BASE = {'version': 2, 'coins': 100, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'wheelchairTutorial': 'done', 'records': []}
+# 12/31（PR #95 之後）：回訪玩家，已看過手機精簡最後登機小卡片的首次自動展開（fcChipHint）。沒有這個標記時，最後登機開始後約 3 秒卡片自動展開，
+# 量到的是展開中的卡片（蓋住櫃檯旅客泡泡），不是本檔要驗的收合版面；首次展開本身在 fc_chip_first_hint_playwright.py 測。
+BASE = {'version': 2, 'coins': 100, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'wheelchairTutorial': 'done', 'records': [], 'fcChipHint': 'done'}
 LV1 = {**BASE, 'xp': 300, 'flights': 4, 'best': {'tyo': 2, 'sel': 2, 'hkg': 2, 'bkk': 2}, 'achievements': ['first'],
        'stats': {'assisted': 0, 'stories': 0, 'routes': ['tyo', 'sel', 'hkg', 'bkk'], 'lostPassHelped': 0}}
 OTHERS6 = ['tyo', 'sel', 'hkg', 'bkk', 'par', 'nyc']
