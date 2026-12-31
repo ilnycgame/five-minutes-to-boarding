@@ -1975,6 +1975,12 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960 .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc {
   top: calc(84px + var(--tap) + 8px + 16px); max-width: min(520px, calc(400px + 0.75 * var(--wxl, 0px))); }
 .m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc { max-width: 460px; }
+/* 極小螢幕的標籤字級較大（var(--fmin)），下緣在泡泡本體內 17px，第一行從上內距 18px 開始，只差 1px；標籤行高是 normal，
+   Huninn 沒載入、改用其他中文字型（Noto Sans／Serif／Mono CJK、Droid Sans）時標籤高約 7px，下緣蓋到第一行的字（tag-covers-text）。
+   標籤行高固定為 1.12（＝Huninn 的 normal 行高，Huninn 下大小不變，同第九輪頂部資訊的做法），上內距加 4px（字框較高的字型也留約 3 CSS px），
+   泡泡變高約 2.4 CSS px，仍在操作區之上。 */
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc .dlg-tag { line-height: 1.12; }
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc .dlg-body { padding-top: 22px; }
 @supports (anchor-name: --a) {
   .m960 .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc { top: calc(anchor(bottom) + 16px); }
 }
