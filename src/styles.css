@@ -1966,6 +1966,18 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   .m960 .game2:has(.fc-card) .dlg { position-anchor: --fmb-fc-card; left: anchor(left); top: calc(anchor(bottom) + 8px); }
   .m960 .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg, .m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(anchor(right) + 8px); top: anchor(top); }
 }
+/* 12/31 上線前清理（staff_dlg_final_call 的 #88 廣播檢查）：卡片收合時，廣播泡泡本體在卡片下方 8px，
+   但標籤「地勤（你）」凸出泡泡上緣 12px，會蓋到最後登機卡片下緣約 4px（所有手機尺寸）。泡泡改放在卡片下方 16px，
+   標籤上緣離卡片 4px，標籤大小與位置（騎在泡泡上緣）不變。
+   667×375 等 16:9（沒有 --wxl）時，寬 520px 的泡泡右緣會伸到櫃檯旅客的泡泡與立繪上；一般手機寬度上限改為
+   400px＋0.75×--wxl（櫃檯隨 --wxl 往右移），右緣停在櫃檯旅客泡泡左邊，多換一行。極小螢幕維持 460px。
+   只改收合（卡片沒有輪椅列等附加內容）時的 .dlg-fc；附加內容時放在卡片右邊的規則與地勤平常的對話不變。 */
+.m960 .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc {
+  top: calc(84px + var(--tap) + 8px + 16px); max-width: min(520px, calc(400px + 0.75 * var(--wxl, 0px))); }
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc { max-width: 460px; }
+@supports (anchor-name: --a) {
+  .m960 .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc { top: calc(anchor(bottom) + 16px); }
+}
 /* ===== 手機橫向：最後登機期間「地勤平常的對話」（12/30 Iris 札幌 FM 126 實機截圖）=====
    上面 PR #88 的規則套到所有 .dlg，連地勤平常的對話（例如「問題已解決。請再確認登機組別，完成登機流程。」）也被移到畫面最左邊的卡片下方，
    離右邊的地勤很遠，看不出是她說的。地勤平常的對話（.who-staff，不是最後登機廣播本身的 .dlg-fc）改放在：
