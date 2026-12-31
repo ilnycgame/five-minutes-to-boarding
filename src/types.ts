@@ -165,6 +165,8 @@ export interface Save {
   strollerTutorial?: 'done';
   /** V6.6 輪椅機邊交接首次教學：完成輪椅交接才記為 done；舊存檔沒有這個欄位 */
   wheelchairTutorial?: 'done';
+  /** 12/31 手機橫向精簡最後登機小卡片首次自動展開提示：已展開過（或玩家自己點過）才記為 done；舊存檔沒有這個欄位 */
+  fcChipHint?: 'done';
   staff: 'f' | 'm';
   achievements: string[];
   stats: { assisted: number; stories: number; routes: string[]; lostPassHelped?: number };
