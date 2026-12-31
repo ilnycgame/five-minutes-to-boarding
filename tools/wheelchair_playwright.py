@@ -305,7 +305,15 @@ async def main():
                         check('舊輪椅事件（巴黎）：輪椅旅客到櫃檯後出現掃描鈕', False, diag)
                         continue
                     await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.modal || !!__fmb.wc", 5000)
-                    check('舊輪椅事件（巴黎、沒抽中交接的班次）：掃描後仍跳「需要特殊登機協助」選項', await ev(pg, "!!__fmb.modal && __fmb.modal.ev === 'wheelchair'") and await ev(pg, "__fmb.wc") is None)
+                    old_ok = await ev(pg, "!!__fmb.modal && __fmb.modal.ev === 'wheelchair'") and await ev(pg, "__fmb.wc") is None
+                    # 12/31：基準版本曾偶發失敗一次（重跑通過），原本失敗時沒有任何現場資料。斷言不變，失敗時另附狀態與截圖以便追查
+                    old_diag = None if old_ok else await ev(pg, """() => { const c = __fmb.pax.find((p) => p.state === 'counter'); const w = __fmb.pax.find((p) => p.issue === 'wheelchair');
+                      return { t: __fmb.t, total: __fmb.total, modal: __fmb.modal && { kind: __fmb.modal.kind, ev: __fmb.modal.ev, phase: __fmb.modal.phase },
+                        wc: !!__fmb.wc, scanning: !!__fmb.scanning, globals: __fmb.globals,
+                        counter: c && { name: c.name, issue: c.issue, need: c.need, scanned: c.scanned, talked: c.talked, wcFlow: !!c.wcFlow },
+                        w: w && { name: w.name, state: w.state, scanned: w.scanned, need: w.need, wcFlow: !!w.wcFlow }, act2: (document.querySelector('.act2') || {}).innerText }; }""")
+                    if not old_ok: await pg.screenshot(path=OUT + 'old_event_after_scan.png')
+                    check('舊輪椅事件（巴黎、沒抽中交接的班次）：掃描後仍跳「需要特殊登機協助」選項', old_ok, old_diag)
                 if seen[cid] >= 3 and (cid != 'par' or old_done): break
         check('沒有 ?wc=1：巴黎、紐約都會自然出現輪椅交接', seen['par'] >= 1 and seen['nyc'] >= 1, {'seen': seen, 'runs': runs})
         check('舊輪椅事件在巴黎照常出現', old_done)
