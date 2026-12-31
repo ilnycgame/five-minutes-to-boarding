@@ -5,7 +5,7 @@
 #   python3 tools/noshow_playwright.py dist-qa/index.html dist/index.html <截圖資料夾>
 # 第 1 個參數是 QA 建置（有 ?qa=noshow 固定情境）；第 2 個是正式建置（檢查固定情境不會出現在正式版、其他航線與舊存檔）。
 # 遊戲時間用 ?speed 開放 window.__fmb；卸載回報與延誤以實際時間計算。
-import asyncio, sys, os
+import asyncio, sys, os, re
 from playwright.async_api import async_playwright
 
 QA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist-qa/index.html')
@@ -30,7 +30,8 @@ def check(name, cond, info=''):
     else: FAIL += 1; print('FAIL', name, info)
 
 # 紐約需要「登機門督導」（1500 經驗）；娃娃車教學已完成，避免首次教學暫停倒數
-SV = {'xp': 2000, 'flights': 20, 'coins': 100, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'achievements': ['first', 'stroller']}
+# PR #95：fcChipHint＝已看過手機精簡最後登機卡片的首次自動展開（回訪玩家；首次展開本身在 fc_chip_first_hint_playwright.py 測）
+SV = {'xp': 2000, 'flights': 20, 'coins': 100, 'tutorialSeen': True, 'tutorial': 'done', 'strollerTutorial': 'done', 'achievements': ['first', 'stroller'], 'fcChipHint': 'done'}
 
 async def ctx_with(b, src, query='', save=SV, vp=None, mob=False, speed='1.001'):
     ctx = await b.new_context(viewport=vp or {'width': 1280, 'height': 720}, has_touch=mob, is_mobile=mob)
@@ -98,6 +99,11 @@ async def in_view(pg, sel):
 # 按鈕裡每一段文字都要留在按鈕框內（iPhone 實機曾出現「再次廣播 剩 2 次」溢出）；回傳溢出的按鈕文字
 TEXT_FIT = """(sel) => { const bad = []; document.querySelectorAll(sel).forEach((b) => { if (!b.offsetParent) return; const r = b.getBoundingClientRect(); const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) { if (q.left < r.left - 1 || q.right > r.right + 1 || q.top < r.top - 1 || q.bottom > r.bottom + 1) { bad.push(b.textContent.trim()); return; } } } if (b.scrollWidth > b.clientWidth + 1) bad.push(b.textContent.trim() + '(scroll)'); }); return bad; }"""
 MIN_FONT = """(sel) => { let m = 99; document.querySelectorAll(sel + ' *').forEach((e) => { if (e.children.length === 0 && e.textContent.trim() && getComputedStyle(e).display !== 'none' && e.offsetParent) m = Math.min(m, parseFloat(getComputedStyle(e).fontSize)); }); return m; }"""
+# PR #94 起手機橫向的最後登機卡片是精簡小卡片（.fc-card.mini：標籤 .fc-tag、喇叭 .fc-call、放大鏡 .fc-cluebtn、狀態小行 .fc-status），
+# 原本 calm 分支的狀態列 .fc-bar／詳情鈕 .fc-more 已不會渲染（calm 只在手機成立，而手機先走精簡卡片）。狀態取精簡卡片的 .fc-status；沒有這一行時回傳 None（檢查失敗，不中止整支測試）
+FC_STATUS = "(() => { const e = document.querySelector('.fc-card.mini .fc-status'); return e ? e.innerText : null; })()"
+# 櫃檯下方的提示（遊戲註明「和最後登機狀態列的建議一致」）：下一步建議「可以再次廣播」／「可以依線索選擇協尋方式」顯示在這裡
+COUNTER_HINT = "(() => { const e = document.querySelector('.panel-empty > span'); return e ? e.innerText : null; })()"
 LATE = "(() => { const id = __fmb.clue.paxId; const s = __fmb.pax.find((p) => p.id === id); const l = __fmb.late.find((p) => p.id === id); return { id, inScene: !!s, state: s ? s.state : (l ? l.state : null), boarded: s ? !!s.boarded : false, name: (s || l).name }; })()"
 
 async def main():
@@ -288,7 +294,7 @@ async def main():
         check('沒有程式錯誤（鍵盤）', not errs, errs)
         await ctx.close()
 
-        # ===== 9. 版面：1280×720（完整卡片）、844×390／667×375（手機狀態列＋薄卡） =====
+        # ===== 9. 版面：1280×720（完整卡片）、844×390／667×375（手機精簡最後登機小卡片，PR #94） =====
         for (w, h) in [(1280, 720), (844, 390), (667, 375)]:
             mob = h <= 430; tag = f'{w}x{h}'; pre = ('mobile_' if mob else 'desktop_') + tag
             for staff in ['idle', 'stroller']:
@@ -300,8 +306,8 @@ async def main():
                     bub = await ev(pg, "[...document.querySelectorAll('.bubble2')].filter((e) => e.offsetParent).length")
                     check(f'{tag} {staff}：排隊旅客的對話先隱藏，只留櫃檯這位（≤ 1 個泡泡）', bub <= 1, bub)
                     check(f'{tag} {staff}：最後廣播不另跳地勤訊息框', await pg.locator('.dlg.who-staff').count() == 0)
-                    bar = await pg.inner_text('.fc-bar')
-                    check(f'{tag} {staff}：狀態列一句話顯示現況', ('有協尋線索' in bar) if staff == 'idle' else ('交接娃娃車' in bar), bar)
+                    bar = await ev(pg, FC_STATUS)
+                    check(f'{tag} {staff}：狀態列一句話顯示現況', bar is not None and (('有協尋線索' in bar) if staff == 'idle' else ('交接娃娃車' in bar)), bar)
                     check(f'{tag} {staff}：協尋卡預設收起（沒有線索全文）', await pg.locator('.fc-clue').count() == 0)
                     await pg.screenshot(path=OUT + f'{pre}_calm_{staff}.png')
                     if staff == 'idle':
@@ -321,13 +327,15 @@ async def main():
                     check(f'{tag} {staff}：卡片不蓋住櫃檯按鈕', ov)
                     fit = await ev(pg, TEXT_FIT, '.fc-card button')
                     check(f'{tag} {staff}：最後登機卡按鈕的文字都在按鈕內', not fit, fit)
-                    check(f'{tag} {staff}：櫃檯有人：主按鈕上方「先處理眼前旅客」、左上卡片降成次要', await pg.locator('.next-tag').count() == 1 and '先處理眼前旅客' in await pg.inner_text('.next-tag') and await pg.locator('.fc-card.secondary').count() == 1)
+                    # 精簡卡片沒有 .secondary 樣式（PR #94 設計：手機卡片一律是收合的小標籤），「降成次要」改驗卡片是精簡小卡片且收合、沒有展開的詳情
+                    check(f'{tag} {staff}：櫃檯有人：主按鈕上方「先處理眼前旅客」、左上卡片是收合的精簡小卡片（次要）', await pg.locator('.next-tag').count() == 1 and '先處理眼前旅客' in await pg.inner_text('.next-tag') and await pg.locator('.fc-card.mini:not(.open)').count() == 1 and await pg.locator('.fc-body').count() == 0)
                     ok_scan0 = await ev(pg, "(() => { const b = document.querySelector('.act2 .u-scan, .act2 .talk-first, .act-grid .u-board'); if (!b) return 'none'; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(e) || (e && e.classList.contains('next-tag')); })()")
                     check(f'{tag} {staff}：櫃檯主按鈕沒被遮住、可以按', ok_scan0 is True, ok_scan0)
                     if staff == 'stroller':
                         await ev(pg, "__fmb.pax.forEach((p) => { if (!p.boarded && p.state !== 'done') { p.state = 'done'; p.boarded = true; p.status = 'boarded'; } })"); await pg.wait_for_timeout(400)
-                        bar = await pg.inner_text('.fc-bar')
-                        check(f'{tag}：櫃檯空了、同事忙：建議「可再次廣播」，再次廣播變主色', '可再次廣播' in bar and await pg.locator('.fc-call.suggest').count() == 1 and await pg.locator('.next-tag').count() == 0 and await pg.locator('.fc-card.secondary').count() == 0, bar)
+                        hint = await ev(pg, COUNTER_HINT); call_lb = await ev(pg, "(() => { const b = document.querySelector('.fc-card.mini .fc-call'); return b && !b.disabled ? b.getAttribute('aria-label') : null; })()")
+                        # 建議「可再次廣播」：櫃檯提示；喇叭（再次廣播）可按且 aria-label 顯示剩餘次數；不再標「先處理眼前旅客」。精簡卡片的喇叭沒有主色（.suggest）樣式
+                        check(f'{tag}：櫃檯空了、同事忙：建議「可再次廣播」（櫃檯提示），喇叭可按並顯示剩餘次數', hint is not None and '可以再次廣播' in hint and bool(call_lb) and call_lb.startswith('再次廣播（剩 ') and await pg.locator('.next-tag').count() == 0, (hint, call_lb))
                         await pg.screenshot(path=OUT + f'{pre}_calm_suggest_call.png')
                     fs = await ev(pg, MIN_FONT, '.fc-card')
                     check(f'{tag} {staff}：最後登機卡文字 ≥ 12px', fs >= 11.9, fs)
@@ -337,22 +345,25 @@ async def main():
                         check(f'{tag}：協尋面板開著時倒數繼續', await ev(pg, "__fmb.t") > t0)
                         await pg.click('.sp-close'); await pg.wait_for_timeout(150)
                         await ev(pg, "__fmb.pax.forEach((p) => { if (!p.boarded && p.state !== 'done') { p.state = 'done'; p.boarded = true; p.status = 'boarded'; } })"); await pg.wait_for_timeout(400)
-                        bar = await pg.inner_text('.fc-bar')
-                        check(f'{tag}：櫃檯空了、同事有空、時間夠：建議「可看線索協尋」，協尋鈕變主色', '可看線索協尋' in bar and await pg.locator('.fc-cluebtn.suggest').count() == 1 and await pg.locator('.next-tag').count() == 0, bar)
+                        hint = await ev(pg, COUNTER_HINT); bar = await ev(pg, FC_STATUS)
+                        # 建議「可看線索協尋」：櫃檯提示；狀態小行「有協尋線索」；放大鏡（協尋線索）在。精簡卡片的放大鏡沒有主色（.suggest）樣式
+                        check(f'{tag}：櫃檯空了、同事有空、時間夠：建議「可看線索協尋」（櫃檯提示＋狀態小行），放大鏡協尋鈕在', hint is not None and '可以依線索選擇協尋方式' in hint and bar is not None and '有協尋線索' in bar and await pg.locator('.fc-card.mini .fc-cluebtn').count() == 1 and await pg.locator('.next-tag').count() == 0, (hint, bar))
                         await pg.screenshot(path=OUT + f'{pre}_calm_suggest_send.png')
-                        await pg.click('.fc-more'); await pg.wait_for_timeout(250)
+                        await pg.click('.fc-card.mini .fc-tag'); await pg.wait_for_timeout(250)
                         v1 = await in_view(pg, '.fc-cluebtn'); v2 = await in_view(pg, '.fc-call')
-                        check(f'{tag}：展開「詳情」時操作鈕還在、完整在畫面內', await pg.locator('.fc-body').count() == 1 and v1 and v1['ok'] and v2 and v2['ok'] and '可看線索協尋' in await pg.inner_text('.fc-bar'), (v1, v2))
+                        hint = await ev(pg, COUNTER_HINT); bar = await ev(pg, FC_STATUS)
+                        check(f'{tag}：展開「詳情」時操作鈕還在、完整在畫面內', await pg.locator('.fc-body').count() == 1 and v1 and v1['ok'] and v2 and v2['ok'] and hint is not None and '可以依線索選擇協尋方式' in hint and bar is not None and '有協尋線索' in bar, (v1, v2, hint, bar))
                         ov2 = await ev(pg, "(() => { const c = document.querySelector('.fc-card').getBoundingClientRect(); const e = document.querySelector('.act2, .act-grid, .u-stop'); if (!e) return true; const s = e.getBoundingClientRect(); return c.right <= s.left + 1 || c.bottom <= s.top + 1; })()")
                         check(f'{tag}：展開「詳情」也不蓋住櫃檯區按鈕', ov2)
                         fit = await ev(pg, TEXT_FIT, '.fc-card button')
                         check(f'{tag}：展開「詳情」時按鈕文字都在框內', not fit, fit)
                         await pg.screenshot(path=OUT + f'{pre}_calm_detail.png')
-                        await pg.click('.fc-more'); await pg.wait_for_timeout(200)
+                        await pg.click('.fc-card.mini .fc-tag'); await pg.wait_for_timeout(200)
                         check(f'{tag}：櫃檯下方的提示和狀態列一致（選擇協尋方式）', '選擇協尋方式' in await ev(pg, "document.body.innerText"))
                         await pg.click('.fc-cluebtn'); await pg.wait_for_timeout(200)
                         await pg.click('.sp-opt[data-method=nearbyGate]'); await pg.wait_for_timeout(300)
-                        check(f'{tag}：選完自動收回，狀態列顯示協尋方法與秒數', await pg.locator('.sp-sheet').count() == 0 and '鄰近登機門查詢' in await pg.inner_text('.fc-bar'))
+                        bar = await ev(pg, FC_STATUS)
+                        check(f'{tag}：選完自動收回，狀態列顯示協尋方法與秒數', await pg.locator('.sp-sheet').count() == 0 and bar is not None and re.search(r'鄰近登機門查詢 \d+秒', bar) is not None, bar)
                         ok_scan = await ev(pg, "(() => { const b = document.querySelector('.act2 .u-scan, .act2 .talk-first, .act-grid .u-board'); if (!b) return 'none'; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(e); })()")
                         check(f'{tag}：櫃檯按鈕沒被遮住、可以按', ok_scan in (True, 'none'), ok_scan)
                 else:

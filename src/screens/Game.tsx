@@ -28,6 +28,7 @@ import { wheelchairTeachPending, canOpenWheelchair, chairPending, openWheelchair
 import { GateClosePanel } from './GateClosePanel';
 import { closeReportSummary } from '../gateCloseView';
 import { SearchPanel } from './SearchPanel';
+import { fcChipHintPending, useFcChipFirstHint } from '../fcChipHint';
 import { isNoShowRoute, isGateCheckRoute, NEVER, NO_SHOW, makeClue, canDispatch, dispatchSearch, resolveSearch, searchMethodInfo, searchFeedbackText, formatClueText, closeRows, canAct, requestOffload, tickOffload, allDone, delayPenalty, crewIdle, crewEta, CREW_STATUS, carryStroller, carryWheelchair, resolveCarry, shiftCrew, BAG_TEXT, type CrewTask, type Clue, type GateClose, type SearchMethodId } from '../noShow';
 import { readNoShowFixture, applyNoShowFixture, fixtureClue, type NoShowFixture } from '../noShowFixture';
 import { makeTutorialPax, tutorialExpected, coachText, wrongDecisionText, wrongChoiceText, TUTORIAL_PAX_N, TUTORIAL_LEARNED, type TutorialAction } from '../tutorial';
@@ -89,7 +90,7 @@ const SPRITE_H = SPRITE_W * 170 / 130;
 const FLOOR_Y = 386 - SPRITE_H;
 
 
-export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, onToggleSfx, onTutorialDone, onTutorialComplete, onStrollerHandover, onWheelchairHandover }: {
+export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, onToggleSfx, onTutorialDone, onTutorialComplete, onStrollerHandover, onWheelchairHandover, onFcChipHintSeen }: {
   dest: Destination; save: Save; tutorialMode?: boolean;
   onEnd: (r: FlightResult) => void; onQuit: () => void; onToggleSfx: () => void;
   /** 教學完成（只在 tutorialMode）：start＝接著開始正式東京航班、home＝回首頁 */
@@ -100,6 +101,8 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   onStrollerHandover?: () => void;
   /** V6.6：輪椅交接完成（寫入教學完成與成就） */
   onWheelchairHandover?: () => void;
+  /** 12/31：手機橫向精簡最後登機小卡片首次自動展開（或玩家自己點過）時呼叫一次，寫入存檔 fcChipHint */
+  onFcChipHintSeen?: () => void;
 }) {
   const up = save.upgrades;
   const hintsOn = save.settings.hints;
@@ -1113,6 +1116,9 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
   // 地勤的一般訊息（廣播、找人結果）收進最後登機狀態列；排隊旅客的對話泡泡先隱藏，只留櫃檯這位
   const phoneFc = !!document.querySelector('.frame.m960');
   const calm = !!g.noShow && !!g.finalCalled && phoneFc;
+  // 12/31 Iris：精簡小卡片第一次出現時自動展開約 3 秒（見 fcChipHint.ts）；事件卡、對話、托運／輪椅、協尋面板、暫停時先不展開
+  const fcHint = useFcChipFirstHint({ pending: fcChipHintPending(save), active: phoneFc && !tutorialMode && !g.ended && showFinalCallCard({ finalCalled: !!g.finalCalled, overtime: !!g.ot, closing, gateClose: !!g.gateClose }),
+    blocked: paused || !!g.modal || !!g.stroller || !!g.wc || clueOpen, setOpen: setFcOpen, onSeen: onFcChipHintSeen });
   // V6.6：已推往空橋、自有輪椅待交接的旅客（計時中收合畫面後，交接留在左上狀態列；最後登機時併進最後登機卡）
   const wcPend = g.wc ? null : g.pax.find(chairPending) ?? null;
   const wcRow = wcPend ? (() => {
@@ -1363,7 +1369,7 @@ export default function Game({ dest, save, tutorialMode = false, onEnd, onQuit, 
             : pending ? '有協尋線索' : null;
           const counts = `未抵達 ${sum.missing} 位・場內 ${sum.inScene} 位`;
           return (
-            <div className={`fc-card mini ${calm ? 'calm' : ''} ${fcOpen ? 'open' : ''} ${jfkUrgent ? 'jfk-urgent' : ''}`} aria-label="最後登機">
+            <div className={`fc-card mini ${calm ? 'calm' : ''} ${fcOpen ? 'open' : ''} ${jfkUrgent ? 'jfk-urgent' : ''}`} aria-label="最後登機" onClickCapture={fcHint.onCardClick}>
               <button className="fc-head fc-tag" aria-expanded={fcOpen} aria-label={`最後登機：${counts}${wcRow ? '；有輪椅待交接' : ''}${pending ? '；有協尋線索' : ''}。${fcOpen ? '收合' : '展開'}詳情`} title={counts} onClick={() => { audio.play('click'); setFcOpen((o) => !o); setClueOpen(false); }}>
                 <b>最後登機</b><span className="fc-num">・<em>{sum.missing}</em>／{sum.inScene}</span><i aria-hidden="true">{fcOpen ? '▴' : '▾'}</i>
               </button>

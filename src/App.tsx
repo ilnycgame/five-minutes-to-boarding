@@ -17,6 +17,7 @@ import { Img } from './art/Sprites';
 import { ART } from './art';
 import { saveAfterStroller } from './stroller';
 import { saveAfterWheelchair } from './wheelchair';
+import { saveAfterFcChipHint } from './fcChipHint';
 
 type Screen = 'home' | 'select' | 'staff' | 'records' | 'settings' | 'game' | 'result' | 'tutorial';
 
@@ -237,7 +238,7 @@ export default function App() {
       onEnd={() => { /* 教學不會走一般結算 */ }} onQuit={() => setScreen('home')} onTutorialDone={tutorialDone} onTutorialComplete={tutorialComplete}
       onToggleSfx={() => setSave({ ...save, settings: { ...save.settings, sfx: !save.settings.sfx } })} />; break;
     case 'game': body = dest && <Game key={gameKey} dest={dest} save={save}
-      onEnd={onEnd} onStrollerHandover={() => setSave(saveAfterStroller(save))} onWheelchairHandover={() => setSave(saveAfterWheelchair(save))} onQuit={() => { setSave({ ...save, tutorialSeen: true }); setScreen('home'); }}
+      onEnd={onEnd} onStrollerHandover={() => setSave(saveAfterStroller(save))} onWheelchairHandover={() => setSave(saveAfterWheelchair(save))} onFcChipHintSeen={() => { const n = saveAfterFcChipHint(save); if (n !== save) setSave(n); }} onQuit={() => { setSave({ ...save, tutorialSeen: true }); setScreen('home'); }}
       onToggleSfx={() => setSave({ ...save, settings: { ...save.settings, sfx: !save.settings.sfx } })} />; break;
     case 'result': body = result && <Result r={result} save={save} rankUp={rankUp} onAgain={() => setScreen('select')} onHome={() => setScreen('home')} onUpgrade={() => setScreen('staff')} />; break;
   }
