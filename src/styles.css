@@ -2313,6 +2313,9 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   /* --tap 換算後 = 44 CSS px；0.75 倍 ≈ 33 CSS px（點擊範圍 ≥ 32 CSS px），視覺上比原本的大按鈕小很多 */
   width: calc(var(--tap) * .75); height: calc(var(--tap) * .75); min-width: calc(var(--tap) * .75); min-height: calc(var(--tap) * .75); padding: 0; border-radius: 999px; overflow: visible; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-icbtn svg { width: 62%; height: 62%; }
+/* 12/31 札幌美術：喇叭改用 ic_reannounce（64×64 原圖，顯示約 20 CSS px＝按鈕 33px 的 62%，與原本的 SVG 同大小；尺寸跟按鈕走、不受字型影響）。
+   冷卻／停用時按鈕的 grayscale(1) opacity(.5) 會一併套在圖上，圖示本身也變灰 */
+.m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-spk .fc-ic.spk { width: 62%; height: 62%; pointer-events: none; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-spk:disabled { filter: grayscale(1) opacity(.5); box-shadow: 0 0 0 2px #D5D5DD; background: #EEEEF2; color: #8A8A96; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn { background: #F5F1FC; box-shadow: 0 0 0 2px #5B4385; border: 0; }
 .m960 .game2 .fc-card.mini.mini > .fc-foot > .fc-cluebtn .fc-ic { width: 70%; height: 70%; }
