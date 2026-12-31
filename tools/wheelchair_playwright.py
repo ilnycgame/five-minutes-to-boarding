@@ -4,7 +4,7 @@
 #   npm run build:qa && npx vite build
 #   python3 tools/wheelchair_playwright.py dist-qa/index.html dist/index.html <截圖資料夾>
 # 第 1 個參數是 QA 建置（晚段交會固定情境 ?qa=noshow&wc=1）；第 2 個是正式建置（?wc=1 測試參數、其他航線與舊存檔）。
-import asyncio, sys, os
+import asyncio, json, sys, os
 from playwright.async_api import async_playwright
 
 QA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'dist-qa/index.html')
@@ -61,9 +61,20 @@ async def talk_and_scan(pg):
     for _ in range(80):
         if await handle_modal(pg): continue
         if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
-        if await pg.locator('.act2 .u-scan:not([disabled])').count() and await ev(pg, "!__fmb.modal && !__fmb.scanning"): break
+        # 12/31：輪椅旅客一定要先對話（Issue #9），對話完成（talked）才掃描，避免按到畫面重畫前殘留的掃描鈕（同第 6 節）
+        # （需要對話＝今日故事、語言／行動協助、輪椅，同 src/talk.ts 預設規則 need）
+        if await pg.locator('.act2 .u-scan:not([disabled])').count() and await ev(pg, "(() => { const c = __fmb.pax.find((p) => p.state === 'counter'); return !__fmb.modal && !__fmb.scanning && !!c && (!!c.talked || !(c.featured || c.need || c.origIssue === 'wheelchair')); })()"): break
         await pg.wait_for_timeout(150)
-    await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.wc", 10000); await pg.wait_for_timeout(250)
+    await pg.click('.act2 .u-scan')
+    try: await wait(pg, "() => !!__fmb.wc", 10000)
+    except Exception:
+        # 12/31：最終版本重跑時偶發一次「交接畫面 10 秒沒開」就中斷，沒有現場資料。照舊中斷，但先印出狀態以便追查
+        print('DIAG talk_and_scan 交接畫面沒開：' + json.dumps(await ev(pg, """() => { const c = __fmb.pax.find((p) => p.state === 'counter');
+          return { t: __fmb.t, modal: __fmb.modal && { kind: __fmb.modal.kind, ev: __fmb.modal.ev, phase: __fmb.modal.phase }, scanning: !!__fmb.scanning, wc: !!__fmb.wc,
+            crew: __fmb.crew && __fmb.crew.kind, counter: c && { name: c.name, issue: c.issue, need: c.need, talked: c.talked, scanned: c.scanned, wcFlow: !!c.wcFlow, wcBoarded: !!c.wcBoarded },
+            act2: (document.querySelector('.act2') || {}).innerText, fb: (document.querySelector('.dlg') || {}).innerText }; }"""), ensure_ascii=False), flush=True)
+        raise
+    await pg.wait_for_timeout(250)
 
 async def board_counter(pg):
     """照一般流程處理櫃檯上的一般旅客：對話（若需要）→ 掃描 → 確認登機"""
@@ -293,7 +304,11 @@ async def main():
                     for _ in range(60):
                         if await handle_modal(pg): continue
                         if await pg.locator('.talk-first').count(): await pg.click('.talk-first'); await pg.wait_for_timeout(250); continue
-                        if await pg.locator('.act2 .u-scan:not([disabled])').count(): break
+                        # 12/31：輪椅旅客一定要先對話（Issue #9）才掃描。上面直接把前面的旅客改成已登機後，畫面還沒重畫時，
+                        # 看到的掃描鈕是前一位（不需對話）旅客的；按下時畫面已換成輪椅旅客的「與旅客對話」，結果跳對話視窗（斷言失敗）
+                        # 或掃描鈕消失、點擊逾時（腳本中斷）。基準版本與最終版本各遇到一次；重現紀錄：班次時間 t=0.15 秒時就看到可按的掃描鈕。
+                        # 改成遊戲狀態顯示對話完成（talked）且掃描鈕可按才掃描；斷言不變
+                        if await pg.locator('.act2 .u-scan:not([disabled])').count() and await ev(pg, "!!(__fmb.pax.find((p) => p.state === 'counter') || {}).talked"): break
                         await pg.wait_for_timeout(150)
                     if not await pg.locator('.act2 .u-scan:not([disabled])').count():
                         # 偶發：掃描鈕一直沒出現。留下現場（截圖＋狀態）再記失敗，不讓整支測試中斷
@@ -305,7 +320,15 @@ async def main():
                         check('舊輪椅事件（巴黎）：輪椅旅客到櫃檯後出現掃描鈕', False, diag)
                         continue
                     await pg.click('.act2 .u-scan'); await wait(pg, "() => !!__fmb.modal || !!__fmb.wc", 5000)
-                    check('舊輪椅事件（巴黎、沒抽中交接的班次）：掃描後仍跳「需要特殊登機協助」選項', await ev(pg, "!!__fmb.modal && __fmb.modal.ev === 'wheelchair'") and await ev(pg, "__fmb.wc") is None)
+                    old_ok = await ev(pg, "!!__fmb.modal && __fmb.modal.ev === 'wheelchair'") and await ev(pg, "__fmb.wc") is None
+                    # 12/31：基準版本曾偶發失敗一次（重跑通過），原本失敗時沒有任何現場資料。斷言不變，失敗時另附狀態與截圖以便追查
+                    old_diag = None if old_ok else await ev(pg, """() => { const c = __fmb.pax.find((p) => p.state === 'counter'); const w = __fmb.pax.find((p) => p.issue === 'wheelchair');
+                      return { t: __fmb.t, total: __fmb.total, modal: __fmb.modal && { kind: __fmb.modal.kind, ev: __fmb.modal.ev, phase: __fmb.modal.phase },
+                        wc: !!__fmb.wc, scanning: !!__fmb.scanning, globals: __fmb.globals,
+                        counter: c && { name: c.name, issue: c.issue, need: c.need, scanned: c.scanned, talked: c.talked, wcFlow: !!c.wcFlow },
+                        w: w && { name: w.name, state: w.state, scanned: w.scanned, need: w.need, wcFlow: !!w.wcFlow }, act2: (document.querySelector('.act2') || {}).innerText }; }""")
+                    if not old_ok: await pg.screenshot(path=OUT + 'old_event_after_scan.png')
+                    check('舊輪椅事件（巴黎、沒抽中交接的班次）：掃描後仍跳「需要特殊登機協助」選項', old_ok, old_diag)
                 if seen[cid] >= 3 and (cid != 'par' or old_done): break
         check('沒有 ?wc=1：巴黎、紐約都會自然出現輪椅交接', seen['par'] >= 1 and seen['nyc'] >= 1, {'seen': seen, 'runs': runs})
         check('舊輪椅事件在巴黎照常出現', old_done)

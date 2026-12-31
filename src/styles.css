@@ -1966,6 +1966,24 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
   .m960 .game2:has(.fc-card) .dlg { position-anchor: --fmb-fc-card; left: anchor(left); top: calc(anchor(bottom) + 8px); }
   .m960 .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg, .m960.tiny .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg { left: calc(anchor(right) + 8px); top: anchor(top); }
 }
+/* 12/31 上線前清理（staff_dlg_final_call 的 #88 廣播檢查）：卡片收合時，廣播泡泡本體在卡片下方 8px，
+   但標籤「地勤（你）」凸出泡泡上緣 12px，會蓋到最後登機卡片下緣約 4px（所有手機尺寸）。泡泡改放在卡片下方 16px，
+   標籤上緣離卡片 4px，標籤大小與位置（騎在泡泡上緣）不變。
+   667×375 等 16:9（沒有 --wxl）時，寬 520px 的泡泡右緣會伸到櫃檯旅客的泡泡與立繪上；一般手機寬度上限改為
+   400px＋0.75×--wxl（櫃檯隨 --wxl 往右移），右緣停在櫃檯旅客泡泡左邊，多換一行。極小螢幕維持 460px。
+   只改收合（卡片沒有輪椅列等附加內容）時的 .dlg-fc；附加內容時放在卡片右邊的規則與地勤平常的對話不變。 */
+.m960 .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc {
+  top: calc(84px + var(--tap) + 8px + 16px); max-width: min(520px, calc(400px + 0.75 * var(--wxl, 0px))); }
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc { max-width: 460px; }
+/* 極小螢幕的標籤字級較大（var(--fmin)），下緣在泡泡本體內 17px，第一行從上內距 18px 開始，只差 1px；標籤行高是 normal，
+   Huninn 沒載入、改用其他中文字型（Noto Sans／Serif／Mono CJK、Droid Sans）時標籤高約 7px，下緣蓋到第一行的字（tag-covers-text）。
+   標籤行高固定為 1.12（＝Huninn 的 normal 行高，Huninn 下大小不變，同第九輪頂部資訊的做法），上內距加 4px（字框較高的字型也留約 3 CSS px），
+   泡泡變高約 2.4 CSS px，仍在操作區之上。 */
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc .dlg-tag { line-height: 1.12; }
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc .dlg-body { padding-top: 22px; }
+@supports (anchor-name: --a) {
+  .m960 .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))) .dlg.dlg-fc { top: calc(anchor(bottom) + 16px); }
+}
 /* ===== 手機橫向：最後登機期間「地勤平常的對話」（12/30 Iris 札幌 FM 126 實機截圖）=====
    上面 PR #88 的規則套到所有 .dlg，連地勤平常的對話（例如「問題已解決。請再確認登機組別，完成登機流程。」）也被移到畫面最左邊的卡片下方，
    離右邊的地勤很遠，看不出是她說的。地勤平常的對話（.who-staff，不是最後登機廣播本身的 .dlg-fc）改放在：
@@ -2019,6 +2037,15 @@ button.set-row.set-btn { width: 100%; text-align: left; font: inherit; color: in
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-body::before { top: 10px; }
 .m960.tiny .game2:has(.fc-card) .dlg.who-staff:not(.dlg-fc) .dlg-text { font-size: 14px; line-height: 1.15; }
 .m960.tiny .game2:has(.fc-card):has(.dlg.who-staff:not(.dlg-fc)) .pax2.active .bubble2 { line-height: 1.02; padding-top: 2px; padding-bottom: 2px; }
+/* 12/31 上線前清理（staff_dlg_final_call「兩行上移旅客泡泡」）：568×320 地勤說話時，櫃檯旅客的泡泡若有 2～3 行
+   （香港趕轉機、札幌冬旅新手等上移的泡泡，最寬 330px 時是三行），泡泡從掃描槍上方往上長，整個蓋在地勤泡泡上。
+   地勤說話期間（與上一條行距收緊同時），櫃檯旅客泡泡改放在地勤泡泡下方、掃描槍左邊：右緣停在掃描槍左側，
+   最寬 420px（兩行），不上移、底緣略降（仍在旅客頭上的 ★ 之上），字級不變、不隱藏；尾巴的畫面位置與原本相同（仍指向櫃檯旅客的頭）。
+   卡片有輪椅列等附加內容時（卡片變寬、變高，左邊沒有空間）維持原本位置。
+   地勤的長句（兩行）加上兩行旅客泡泡在 568×320 放不下（垂直空間差約 8px），未解決，見 PR 說明。 */
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))):has(.dlg.who-staff:not(.dlg-fc)) .pax2.active .bubble2 { max-width: 420px; right: -154px; bottom: 240px; margin-bottom: 0; }
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))):has(.dlg.who-staff:not(.dlg-fc)) .pax2.active .bubble2::after { left: auto; right: 20px; }
+.m960.tiny .game2:has(.fc-card):not(:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot))):has(.dlg.who-staff:not(.dlg-fc)) .pax2.active:is(.pax-cts-open, .pax-cts-bounce) .bubble2::after { left: auto; right: 68px; }
 /* 第六輪（BLOCK 3）：卡片縮窄後，卡片有附加內容（輪椅列等）時 #88 廣播泡泡放在卡片右邊、位置左移，凸出的標籤會碰到置中的計時器 → 標籤只凸出 4px、字級 12px */
 .m960:not(.tiny) .game2:has(.fc-card > :not(.fc-head, .fc-bar, .fc-foot)) .dlg.dlg-fc .dlg-tag { top: -4px; font-size: 12px !important; padding: 0 10px; line-height: 1.25; }
 @supports (anchor-name: --a) {
